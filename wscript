@@ -135,6 +135,7 @@ def build(ctx):
     ctx.build_checker(ctx.path.ant_glob('src/wrappers/backward-cpp/**/*.cpp'), "wbackward", [ "BACKWARD" ])
     ctx.build_checker(ctx.path.ant_glob('src/wrappers/mpi/**/*.cpp'), "wmpi")
     ctx.build_checker(ctx.path.ant_glob('src/wrappers/papi/**/*.cpp'), "wpapi", [ "PAPI" ])
+    ctx.build_checker(ctx.path.ant_glob('src/wrappers/meric/**/*.cpp'), "wmeric", [ "MERIC" ])
 
     ctx.build_mesio(ctx.path.ant_glob('src/mesh/**/*.cpp'), "mesh")
     ctx.build_mesio(ctx.path.ant_glob('src/input/**/*.cpp'), "input")
@@ -422,6 +423,7 @@ def recurse(ctx):
     # ctx.recurse("src/wrappers/nvtx")
     ctx.recurse("src/wrappers/papi")
     ctx.recurse("src/wrappers/precice")
+    ctx.recurse("src/wrappers/meric")
 
 def get_commit():
     def is_git_directory(path = '.'):

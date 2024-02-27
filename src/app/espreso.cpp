@@ -14,8 +14,12 @@
 #include "basis/logging/timelogger.h"
 #include "basis/logging/papicounters.h"
 #include "basis/logging/profiler.h"
+<<<<<<< HEAD
 #include "basis/utilities/stacktimer.h"
 
+=======
+#include "basis/logging/energy.h"
+>>>>>>> 68c06b73b (ENH: MERIC wrapper)
 #include "config/reader/reader.h"
 #include "config/configuration.h"
 #include "mesh/mesh.h"
@@ -37,7 +41,7 @@ int main(int argc, char **argv)
     MPITools::init();
     profiler::synccheckpoint("mpi_init_tools");
 
-    eslog::init(new Logger<TimeLogger, ProgressTerminalLogger, ProgressFileLogger, PAPICounters>);
+    eslog::init(new Logger<TimeLogger, ProgressTerminalLogger, ProgressFileLogger, PAPICounters, Energy>);
     profiler::synccheckpoint("init_loggers");
     eslog::startln("ESPRESO: STARTED", "ESPRESO");
 

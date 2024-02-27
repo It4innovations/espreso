@@ -1,0 +1,5 @@
+def options(opt):
+    pass
+
+def configure(ctx):
+    ctx.check_cxx(mandatory=False, msg="Checking for 'meric'", okmsg="mericmpi", define_name="HAVE_MERIC", header_name="meric.h", lib="mericmpi", uselib_store="MERIC")
