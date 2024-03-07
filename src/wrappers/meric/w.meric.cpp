@@ -13,44 +13,46 @@ struct MERICWrapperData {
 
 void MERICWrapper::init()
 {
-    _data = new MERICWrapperData();
+	MERIC_Init();
+	//_data = new MERICWrapperData();
 }
 
 void MERICWrapper::start(const char* region)
 {
-
+	MERIC_MeasureStart(region);
 }
 
 void MERICWrapper::end(const char* region)
 {
-
+	MERIC_MeasureStop(region);
 }
 
 void MERICWrapper::finish()
 {
-    delete _data;
+	MERIC_Close();
+	//delete _data;
 }
 
 #else
 
 void MERICWrapper::init()
 {
-    printf("MERIC::init\n");
+	printf("MERIC::init\n");
 }
 
 void MERICWrapper::start(const char* region)
 {
-    printf("MERIC::start[%s]\n", region);
+	printf("MERIC::start[%s]\n", region);
 }
 
 void MERICWrapper::end(const char* region)
 {
-    printf("MERIC::end[%s]\n", region);
+	printf("MERIC::end[%s]\n", region);
 }
 
 void MERICWrapper::finish()
 {
-    printf("MERIC::finish\n");
+	printf("MERIC::finish\n");
 }
 
 #endif

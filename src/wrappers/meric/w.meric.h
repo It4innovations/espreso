@@ -2,6 +2,11 @@
 #ifndef SRC_WRAPPERS_MERIC_W_MERIC_H_
 #define SRC_WRAPPERS_MERIC_W_MERIC_H_
 
+#ifdef HAVE_MERIC
+#include <meric.h>
+#endif
+
+
 namespace espreso {
 
 struct MERICWrapperData;
