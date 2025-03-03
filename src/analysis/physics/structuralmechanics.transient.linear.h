@@ -6,6 +6,7 @@
 #include "analysis/assembler/structuralmechanics.h"
 #include "analysis/pattern/pattern.h"
 #include "analysis/linearsystem/linearsystem.h"
+#include "wrappers/precice/w.precice.h"
 
 namespace espreso {
 
@@ -34,6 +35,8 @@ public:
 
     Pattern<double> *pattern;
     LinearSystemSolver<double> *solver;
+
+    Precice precice;
 
 protected:
     void storeSystem(step::Step &step);

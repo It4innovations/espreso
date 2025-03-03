@@ -3,6 +3,7 @@
 #define SRC_WRAPPERS_PRECICE_W_PRECICE_H_
 
 #include "config/ecf/coupling.h"
+#include "mesh/store/nodestore.h"
 
 #include <string>
 
@@ -11,6 +12,8 @@ namespace espreso {
 struct PreciceWrapper;
 
 struct Precice {
+
+    static NodeData *displacement, *velocity;
 
     Precice(const CouplingConfiguration &configuration);
     ~Precice();

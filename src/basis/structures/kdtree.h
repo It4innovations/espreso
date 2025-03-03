@@ -27,6 +27,8 @@ public:
     KDTree(const std::vector<Point> &coordinates, size_t bucketsize = defaultBucketSize);
     KDTree(const std::vector<Point> &coordinates, Point &min, Point &max);
 
+    size_t find(const Point &p, double eps);
+
     esint begin(esint interval)
     {
         esint left = interval;
@@ -104,6 +106,7 @@ public:
 
 protected:
     void build(size_t bucketsize = defaultBucketSize);
+    size_t find(const Point &point, double eps, size_t si, size_t begin, size_t end);
 };
 
 }

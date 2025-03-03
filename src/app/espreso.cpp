@@ -21,7 +21,6 @@
 #include "mesh/mesh.h"
 #include "output/output.h"
 
-
 using namespace espreso;
 
 int main(int argc, char **argv)

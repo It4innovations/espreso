@@ -36,6 +36,44 @@ KDTree::KDTree(const std::vector<Point> &coordinates, Point &min, Point &max)
     build();
 }
 
+size_t KDTree::find(const Point &point, double eps)
+{
+    return find(point, eps, 1, 0, permutation.size());
+};
+
+size_t KDTree::find(const Point &point, double eps, size_t si, size_t begin, size_t end)
+{
+    if (si < splitters.size()) {
+        size_t left = permutation.size(), right = permutation.size();
+        if (point[splitters[si].d] < splitters[si].value + eps) {
+            left = find(point, eps, 2 * si, begin, splitters[si].index);
+        }
+        if (splitters[si].value - eps < point[splitters[si].d]) {
+            right = find(point, eps, 2 * si + 1, splitters[si].index, end);
+        }
+        if (left < permutation.size() && right < permutation.size()) {
+            if ((coordinates[left] - point).length() < (coordinates[right] - point).length()) {
+                return left;
+            } else {
+                return right;
+            }
+        }
+        if (left < permutation.size()) {
+            return left;
+        }
+        if (right < permutation.size()) {
+            return right;
+        }
+    } else {
+        for (size_t p = begin; p < end; ++p) {
+            if ((coordinates[permutation[p]] - point).length() < eps) {
+                return permutation[p];
+            }
+        }
+    }
+    return permutation.size(); // point does not exist
+}
+
 void KDTree::build(size_t bucketsize)
 {
     auto compxyz = [&] (esint i, esint j) {

@@ -12,7 +12,7 @@ DEFAULT_ARGS {
   5        3;
   6       15;
 
-  7  MKLPDSS;
+  7  SEQUENTIAL;
   
   8     0.01;
 }

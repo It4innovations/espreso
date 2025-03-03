@@ -167,7 +167,6 @@ def build(ctx):
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/nvpl_lapack/**/*.cpp'), "wnvpl_lapack", [ "WRAPPERS", "NVPL_LAPACK" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/mkl/**/*.cpp'), "wmkl", [ "WRAPPERS", "MKL" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/precice/**/*.cpp'), "wprecice", [ "PRECICE" ])
-    ctx.build_espreso(ctx.path.ant_glob('src/wrappers/precice-dummy/**/*.cpp'), "wprecicedummy", [ "PRECICE" ])
     if ctx.env.HAVE_CUDA:
         ctx.build_espreso(ctx.path.ant_glob('src/wrappers/cuda/**/*.(cu|cpp)'), "wcuda", [ "WRAPPERS", "CUDA" ])
 #     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/hypre/**/*.cpp'), "whypre", [ "HYPRE" ])

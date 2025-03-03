@@ -21,7 +21,8 @@ StructuralMechanicsTransientNonLinear::StructuralMechanicsTransientNonLinear(Str
   K{}, M{}, C{}, f{}, f_old{},
   R{}, R_old{}, dU{}, U{}, V{}, A{}, U_old{}, V_old{}, A_old{}, X{},
   dirichlet{},
-  pattern{}, solver{}
+  pattern{}, solver{},
+  precice(info::ecf->coupling)
 {
 
 }
@@ -106,7 +107,8 @@ bool StructuralMechanicsTransientNonLinear::analyze(step::Step &step)
 
 bool StructuralMechanicsTransientNonLinear::run(step::Step &step, Physics *prev)
 {
-    Precice precice(info::ecf->coupling);
+    Precice::displacement = StructuralMechanics::Results::displacement;
+    Precice::velocity = StructuralMechanics::Results::velocity;
 
     time.start = time.previous = time.current = 0;
     U->set(0);

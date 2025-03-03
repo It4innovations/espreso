@@ -3,13 +3,12 @@
 
 #include "analysis/assembler/structuralmechanics.h"
 #include "basis/containers/serializededata.h"
+#include "basis/structures/kdtree.h"
 #include "esinfo/mpiinfo.h"
 #include "esinfo/meshinfo.h"
 #include "esinfo/ecfinfo.h"
 #include "esinfo/eslog.h"
 #include "mesh/store/surfacestore.h"
-
-#include <iostream>
 
 #include <filesystem>
 
@@ -17,6 +16,10 @@
 #include <precice/precice.hpp>
 
 namespace espreso {
+
+NodeData* Precice::displacement = nullptr;
+NodeData* Precice::velocity = nullptr;
+
 struct PreciceWrapper {
     PreciceWrapper(const CouplingConfiguration &configuration)
     : configuration(configuration),
@@ -86,8 +89,7 @@ static void setMesh2D(PreciceWrapper &w)
 
 
      for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
-         if (data->second.direct) {
-             printf("add %s\n", data->first.c_str());
+         if (data->second.direct) { // we need to modify PreCICE to allow more meshes for direct coupling
              w.precice.setMeshAccessRegion(data->first, std::vector<double>{ min.x, max.x, min.y, max.y });
          }
      }
@@ -114,7 +116,61 @@ static void getMesh2D(PreciceWrapper &w)
         }
     }
 
+    if (nodes) {
+        std::vector<Point> my(info::mesh->surface->coordinates->datatarray().cbegin(), info::mesh->surface->coordinates->datatarray().cend());
+        std::vector<Point> other;
+        for (size_t i = 0; i < nodes->ids.size(); ++i) {
+            switch (info::mesh->dimension) {
+            case 2: other.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
+            case 3: other.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
+            }
+        }
 
+        KDTree tree(other);
+
+        std::vector<precice::VertexID> perm;
+        for (size_t n = 0; n < my.size(); ++n) {
+            size_t p = tree.find(my[n], 1e-6);
+            if (my.size() <= p) {
+                eslog::error("coupling of non-matching grids is not supported\n");
+            }
+            perm.push_back(p);
+        }
+        nodes->ids.swap(perm);
+    }
+
+    if (centers) {
+        std::vector<Point> my;
+        std::vector<Point> other;
+
+        for (auto e = info::mesh->surface->enodes->cbegin(); e != info::mesh->surface->enodes->cend(); ++e) {
+            Point c;
+            for (auto n = e->begin(); n != e->end(); ++n) {
+                c += info::mesh->surface->coordinates->datatarray()[*n];
+            }
+            c /= e->size();
+            my.push_back(c);
+        }
+
+        for (size_t i = 0; i < centers->ids.size(); ++i) {
+            switch (info::mesh->dimension) {
+            case 2: other.push_back(Point(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0)); break;
+            case 3: other.push_back(Point(centers->buffer[3 * i], centers->buffer[3 * i + 1], centers->buffer[3 * i + 2])); break;
+            }
+        }
+
+        KDTree tree(other);
+
+        std::vector<precice::VertexID> perm;
+        for (size_t n = 0; n < my.size(); ++n) {
+            size_t p = tree.find(my[n], 1e-6);
+            if (my.size() <= p) {
+                eslog::error("coupling of non-matching grids is not supported\n");
+            }
+            perm.push_back(p);
+        }
+        centers->ids.swap(perm);
+    }
 }
 
 static void setMesh3D(PreciceWrapper &w)
@@ -153,13 +209,22 @@ static void readData(PreciceWrapper &w, double dt)
 
 static void writeData(PreciceWrapper &w)
 {
-    auto write = [&] (const std::string &mesh, const std::string &data) {
+    auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin) {
+        for (size_t i = 0; i < w.mesh[mesh].ids.size(); ++i) {
+            for (int d = 0; d < info::mesh->dimension; ++d) {
+                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[info::mesh->surface->nIDs->datatarray()[i] * info::mesh->dimension + d];
+            }
+        }
         w.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
     };
 
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
-        if (data->second.write.displacement) { write(data->first, "Displacement");}
-        if (data->second.write.velocity)     { write(data->first, "Velocity"); }
+        if (!data->second.centers) {
+            if (data->second.write.displacement) { write(data->first, "Displacement", Precice::displacement); }
+            if (data->second.write.velocity)     { write(data->first, "Velocity", Precice::velocity); }
+        } else {
+            // TODO
+        }
     }
 }
 
@@ -265,8 +330,14 @@ void Precice::dummy()
 {
     if (wrapper == nullptr) { return; }
 #ifdef HAVE_PRECICE
-    auto _read = [&] () {
-//        wrapper.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
+    auto _write = [&] (const std::string &mesh, const std::string &data, int dim) {
+        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim, mesh.size() + data.size());
+        printf("WRITE: %s:%s = %f\n", mesh.c_str(), data.c_str(), wrapper->mesh[mesh].buffer.front());
+        wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
+    };
+    auto _read = [&] (const std::string &mesh, const std::string &data, int dim, double dt) {
+        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim);
+        wrapper->precice.readData(mesh, data, wrapper->mesh[mesh].ids, dt, wrapper->mesh[mesh].buffer);
     };
 
     while (wrapper->precice.isCouplingOngoing()) {
@@ -275,13 +346,13 @@ void Precice::dummy()
         }
         double dt = wrapper->precice.getMaxTimeStepSize();
 
-//        for (auto data = wrapper->configuration.exchange.cbegin(); data != wrapper->configuration.exchange.cend(); ++data) {
-//            if (data->second.read.force)         { resize(data->first, "Force"       , info::mesh->dimension, data->second.centers); }
-//            if (data->second.read.pressure)      { resize(data->first, "Pressure"    ,                     1, data->second.centers); }
-//            if (data->second.read.stress)        { resize(data->first, "Stress"      , info::mesh->dimension, data->second.centers); }
-//            if (data->second.write.displacement) { resize(data->first, "Displacement", info::mesh->dimension, data->second.centers); }
-//            if (data->second.write.velocity)     { resize(data->first, "Velocity"    , info::mesh->dimension, data->second.centers); }
-//        }
+        for (auto data = wrapper->configuration.exchange.cbegin(); data != wrapper->configuration.exchange.cend(); ++data) {
+            if (data->second.read.force)         { _write(data->first, "Force", info::mesh->dimension); }
+            if (data->second.read.pressure)      { _write(data->first, "Pressure", 1); }
+            if (data->second.read.stress)        { _write(data->first, "Stress", info::mesh->dimension); }
+            if (data->second.write.displacement) { _read(data->first, "Displacement", info::mesh->dimension, dt); }
+            if (data->second.write.velocity)     { _read(data->first, "Velocity", info::mesh->dimension, dt); }
+        }
         wrapper->precice.advance(dt);
 
         if (wrapper->precice.requiresReadingCheckpoint()) {

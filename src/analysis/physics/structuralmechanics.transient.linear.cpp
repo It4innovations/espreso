@@ -12,7 +12,6 @@
 #include "mesh/store/surfacestore.h"
 #include "output/output.h"
 #include "wrappers/mpi/communication.h"
-#include "wrappers/precice/w.precice.h"
 
 using namespace espreso;
 
@@ -21,7 +20,8 @@ StructuralMechanicsTransientLinear::StructuralMechanicsTransientLinear(Structura
   K{}, M{}, f{}, x{}, checkpoint{},
   U{}, dU{}, V{}, W{}, X{}, Y{}, Z{}, dTK{}, dTM{},
   dirichlet{},
-  pattern{}, solver{}
+  pattern{}, solver{},
+  precice(info::ecf->coupling)
 {
 
 }
@@ -99,7 +99,8 @@ bool StructuralMechanicsTransientLinear::analyze(step::Step &step)
 
 bool StructuralMechanicsTransientLinear::run(step::Step &step, Physics *prev)
 {
-    Precice precice(info::ecf->coupling);
+    Precice::displacement = StructuralMechanics::Results::displacement;
+    Precice::velocity = StructuralMechanics::Results::velocity;
 
     time.start = time.previous = time.current = 0;
     U->set(0);
