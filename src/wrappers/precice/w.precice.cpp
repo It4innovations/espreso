@@ -13,13 +13,15 @@
 #include <filesystem>
 #include <unordered_map>
 
+namespace espreso {
+NodeData* Precice::displacement = nullptr;
+NodeData* Precice::velocity = nullptr;
+}
+
 #ifdef HAVE_PRECICE
 #include <precice/precice.hpp>
 
 namespace espreso {
-
-NodeData* Precice::displacement = nullptr;
-NodeData* Precice::velocity = nullptr;
 
 struct PreciceWrapper {
     PreciceWrapper(const CouplingConfiguration &configuration)
