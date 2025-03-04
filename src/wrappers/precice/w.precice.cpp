@@ -11,6 +11,7 @@
 #include "mesh/store/surfacestore.h"
 
 #include <filesystem>
+#include <unordered_map>
 
 #ifdef HAVE_PRECICE
 #include <precice/precice.hpp>
@@ -46,40 +47,43 @@ static void setMesh2D(PreciceWrapper &w)
 {
     Point min(1e20, 1e20, 0), max(-1e20, -1e20, 0);
 
+    std::unordered_map<esint, esint> g2l;
+
     if (w.configuration.mesh.size()) {
-        size_t size = info::mesh->surface->nIDs->datatarray().size();
+        size_t size = w.surface->nodes->datatarray().size();
 
         std::vector<double> coords;
         coords.reserve(info::mesh->dimension * size);
         for (size_t n = 0; n < size; ++n) {
-            info::mesh->surface->coordinates->datatarray()[n].minmax(min, max);
-            coords.push_back(info::mesh->surface->coordinates->datatarray()[n].x);
-            coords.push_back(info::mesh->surface->coordinates->datatarray()[n].y);
+            g2l[w.surface->nodes->datatarray()[n]] = n;
+            const Point &p = info::mesh->nodes->coordinates->datatarray()[w.surface->nodes->datatarray()[n]];
+            p.minmax(min, max);
+            coords.push_back(p.x);
+            coords.push_back(p.y);
         }
         w.mesh[w.configuration.mesh].ids.resize(size);
         w.precice.setMeshVertices(w.configuration.mesh, coords, w.mesh[w.configuration.mesh].ids);
 
         std::vector<precice::VertexID> edges;
-        for (auto e = info::mesh->surface->enodes->cbegin(); e != info::mesh->surface->enodes->cend(); ++e) {
+        for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
             for (auto n = e->begin(); n != e->end(); ++n) {
-                edges.push_back(*n);
+                edges.push_back(g2l[*n]);
             }
         }
          w.precice.setMeshEdges(w.configuration.mesh, edges);
     }
 
      if (w.configuration.centers.size()) {
-         size_t size = info::mesh->surface->enodes->structures();
+         size_t size = w.surface->elements->structures();
 
          std::vector<double> coords;
          coords.reserve(info::mesh->dimension * size);
-         for (auto e = info::mesh->surface->enodes->cbegin(); e != info::mesh->surface->enodes->cend(); ++e) {
+         for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
              Point c;
              for (auto n = e->begin(); n != e->end(); ++n) {
-                 c += info::mesh->surface->coordinates->datatarray()[*n];
+                 c += info::mesh->nodes->coordinates->datatarray()[*n];
              }
              c /= e->size();
-             c.minmax(min, max);
              coords.push_back(c.x);
              coords.push_back(c.y);
          }
@@ -117,8 +121,13 @@ static void getMesh2D(PreciceWrapper &w)
     }
 
     if (nodes) {
-        std::vector<Point> my(info::mesh->surface->coordinates->datatarray().cbegin(), info::mesh->surface->coordinates->datatarray().cend());
+        std::vector<Point> my;
         std::vector<Point> other;
+
+        for (auto n = w.surface->nodes->datatarray().begin(); n != w.surface->nodes->datatarray().end(); ++n) {
+            my.push_back(info::mesh->nodes->coordinates->datatarray()[*n]);
+        }
+
         for (size_t i = 0; i < nodes->ids.size(); ++i) {
             switch (info::mesh->dimension) {
             case 2: other.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
@@ -143,10 +152,10 @@ static void getMesh2D(PreciceWrapper &w)
         std::vector<Point> my;
         std::vector<Point> other;
 
-        for (auto e = info::mesh->surface->enodes->cbegin(); e != info::mesh->surface->enodes->cend(); ++e) {
+        for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
             Point c;
             for (auto n = e->begin(); n != e->end(); ++n) {
-                c += info::mesh->surface->coordinates->datatarray()[*n];
+                c += info::mesh->nodes->coordinates->datatarray()[*n];
             }
             c /= e->size();
             my.push_back(c);
@@ -212,7 +221,7 @@ static void writeData(PreciceWrapper &w)
     auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin) {
         for (size_t i = 0; i < w.mesh[mesh].ids.size(); ++i) {
             for (int d = 0; d < info::mesh->dimension; ++d) {
-                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[info::mesh->surface->nIDs->datatarray()[i] * info::mesh->dimension + d];
+                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
             }
         }
         w.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
