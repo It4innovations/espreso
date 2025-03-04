@@ -153,7 +153,7 @@ public:
         t = (uv * wu - uu * wv) / d;
     }
 
-    void minmax(_Point &min, _Point &max)
+    void minmax(_Point &min, _Point &max) const
     {
         min.x = std::fmin(x, min.x);
         min.y = std::fmin(y, min.y);
@@ -163,7 +163,7 @@ public:
         max.z = std::fmax(z, max.z);
     }
 
-    void minmax(double *min, double *max)
+    void minmax(double *min, double *max) const
     {
         min[0] = std::fmin(x, min[0]);
         min[1] = std::fmin(y, min[1]);
