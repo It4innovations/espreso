@@ -39,6 +39,7 @@ struct PreciceWrapper {
     struct Mesh {
         std::map<std::string, BoundaryElementData* > data;
         std::vector<precice::VertexID> ids;
+        std::vector<precice::VertexID> empty; // nodes/edges that were not set by other participant
         std::vector<double> buffer; // used for exchange other data via PreCICE
     };
 
@@ -96,6 +97,8 @@ static void setMesh2D(PreciceWrapper &w)
 
      for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
          if (data->second.direct) { // we need to modify PreCICE to allow more meshes for direct coupling
+             min += (min - max) * .02;
+             max += (max - min) * .02;
              w.precice.setMeshAccessRegion(data->first, std::vector<double>{ min.x, max.x, min.y, max.y });
          }
      }
@@ -141,11 +144,13 @@ static void getMesh2D(PreciceWrapper &w)
 
         std::vector<precice::VertexID> perm;
         for (size_t n = 0; n < my.size(); ++n) {
-            size_t p = tree.find(my[n], 1e-6);
-            if (my.size() <= p) {
-                eslog::error("coupling of non-matching grids is not supported\n");
-            }
-            perm.push_back(p);
+            size_t p = tree.find(my[n], 1e-3);
+            if (p < other.size()) {
+                 perm.push_back(p);
+            } else {
+                 perm.push_back(0); // dummy that will be zeroed
+                 nodes->empty.push_back(n);
+	    }
         }
         nodes->ids.swap(perm);
     }
@@ -175,10 +180,12 @@ static void getMesh2D(PreciceWrapper &w)
         std::vector<precice::VertexID> perm;
         for (size_t n = 0; n < my.size(); ++n) {
             size_t p = tree.find(my[n], 1e-6);
-            if (my.size() <= p) {
-                eslog::error("coupling of non-matching grids is not supported\n");
-            }
-            perm.push_back(p);
+            if (p < other.size()) {
+                 perm.push_back(p);
+            } else {
+                 perm.push_back(0); // dummy that will be zeroed
+                 centers->empty.push_back(n);
+	    }
         }
         centers->ids.swap(perm);
     }
@@ -196,24 +203,30 @@ static void getMesh3D(PreciceWrapper &w)
 
 static void readData(PreciceWrapper &w, double dt)
 {
-    auto read = [&] (const std::string &mesh, const std::string &data) {
+    auto read = [&] (const std::string &mesh, const std::string &data, int dim) {
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].data[data]->data);
+        for (size_t i = 0; i < w.mesh[mesh].empty.size(); ++i) {
+            for (int d = 0; d < dim; ++d) {
+               w.mesh[mesh].data[data]->data[dim * w.mesh[mesh].empty[i] + d] = 0;
+            }
+        }
     };
 
-    auto readDirect = [&] (const std::string &mesh, const std::string &data) {
+    auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim) {
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].buffer);
         // mortar mapping
     };
 
+    int dim = info::mesh->dimension;
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (0 && data->second.direct) { // TODO: mortar mapping
-            if (data->second.read.force)    { readDirect(data->first, "Force"); }
-            if (data->second.read.pressure) { readDirect(data->first, "Pressure"); }
-            if (data->second.read.stress)   { readDirect(data->first, "Stress"); }
+            if (data->second.read.force)    { readDirect(data->first, "Force"   , dim); }
+            if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1); }
+            if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim); }
         } else {
-            if (data->second.read.force)    { read(data->first, "Force"); }
-            if (data->second.read.pressure) { read(data->first, "Pressure"); }
-            if (data->second.read.stress)   { read(data->first, "Stress"); }
+            if (data->second.read.force)    { read(data->first, "Force"   , dim); }
+            if (data->second.read.pressure) { read(data->first, "Pressure",   1); }
+            if (data->second.read.stress)   { read(data->first, "Stress"  , dim); }
         }
     }
 }
