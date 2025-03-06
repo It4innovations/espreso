@@ -16,6 +16,11 @@ DataExchangeConfiguration::DataExchangeConfiguration()
             .setdescription({ "Exchange data on edge/face centers." })
             .setdatatype({ ECFDataType::BOOL }));
 
+    scale = 1;
+    REGISTER(scale, ECFMetaData()
+            .setdescription({ "Scale read/write data." })
+            .setdatatype({ ECFDataType::FLOAT }));
+
     read.force = false;
     ecfdescription->registerParameter("force", read.force, ECFMetaData()
             .setdescription({ "Read FORCE." })

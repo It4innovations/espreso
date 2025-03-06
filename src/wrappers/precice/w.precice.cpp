@@ -203,8 +203,11 @@ static void getMesh3D(PreciceWrapper &w)
 
 static void readData(PreciceWrapper &w, double dt)
 {
-    auto read = [&] (const std::string &mesh, const std::string &data, int dim) {
+    auto read = [&] (const std::string &mesh, const std::string &data, int dim, double scale) {
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].data[data]->data);
+        for (size_t i = 0; i < w.mesh[mesh].data[data]->data.size(); ++i) {
+            w.mesh[mesh].data[data]->data[i] *= scale;
+        }
         for (size_t i = 0; i < w.mesh[mesh].empty.size(); ++i) {
             for (int d = 0; d < dim; ++d) {
                w.mesh[mesh].data[data]->data[dim * w.mesh[mesh].empty[i] + d] = 0;
@@ -212,31 +215,34 @@ static void readData(PreciceWrapper &w, double dt)
         }
     };
 
-    auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim) {
+    auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim, double scale) {
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].buffer);
+        for (size_t i = 0; i < w.mesh[mesh].data[data]->data.size(); ++i) {
+            w.mesh[mesh].data[data]->data[i] *= scale;
+        }
         // mortar mapping
     };
 
     int dim = info::mesh->dimension;
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (0 && data->second.direct) { // TODO: mortar mapping
-            if (data->second.read.force)    { readDirect(data->first, "Force"   , dim); }
-            if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1); }
-            if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim); }
+            if (data->second.read.force)    { readDirect(data->first, "Force"   , dim, data->second.scale); }
+            if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1, data->second.scale); }
+            if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim, data->second.scale); }
         } else {
-            if (data->second.read.force)    { read(data->first, "Force"   , dim); }
-            if (data->second.read.pressure) { read(data->first, "Pressure",   1); }
-            if (data->second.read.stress)   { read(data->first, "Stress"  , dim); }
+            if (data->second.read.force)    { read(data->first, "Force"   , dim, data->second.scale); }
+            if (data->second.read.pressure) { read(data->first, "Pressure",   1, data->second.scale); }
+            if (data->second.read.stress)   { read(data->first, "Stress"  , dim, data->second.scale); }
         }
     }
 }
 
 static void writeData(PreciceWrapper &w)
 {
-    auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin) {
+    auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin, double scale) {
         for (size_t i = 0; i < w.mesh[mesh].ids.size(); ++i) {
             for (int d = 0; d < info::mesh->dimension; ++d) {
-                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
+                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = scale * origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
             }
         }
         w.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
@@ -244,8 +250,8 @@ static void writeData(PreciceWrapper &w)
 
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (!data->second.centers) {
-            if (data->second.write.displacement) { write(data->first, "Displacement", Precice::displacement); }
-            if (data->second.write.velocity)     { write(data->first, "Velocity", Precice::velocity); }
+            if (data->second.write.displacement) { write(data->first, "Displacement", Precice::displacement, data->second.scale); }
+            if (data->second.write.velocity)     { write(data->first, "Velocity"    , Precice::velocity    , data->second.scale); }
         } else {
             // TODO
         }

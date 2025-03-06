@@ -24,6 +24,7 @@ struct DataExchangeConfiguration: public ECFDescription {
 
     bool direct;
     bool centers;
+    double scale;
     DataRead read;
     DataWrite write;
 
