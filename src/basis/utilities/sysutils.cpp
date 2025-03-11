@@ -81,6 +81,9 @@ std::string debugDirectory(const step::Step &step)
     path << info::ecf->outpath << "/DEBUG";
     path << "/loadstep" << step.loadstep;
     path << "/substep" << step.substep;
+    if (step.restart) {
+        path << "_" << step.restart;
+    }
     path << "/iteration" << step.iteration;
     path << "/" << info::mpi::rank;
     return path.str();

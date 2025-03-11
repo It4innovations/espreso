@@ -341,6 +341,7 @@ bool StructuralMechanicsTransientNonLinear::run(step::Step &step, Physics *prev)
             eslog::info("      =================================================================================== \n\n");
             eslog::checkpointln("SIMULATION: SOLUTION RESTARTED");
             time.current = time.previous;
+            ++step.restart;
         } else {
             info::mesh->output->updateSolution(step, time);
 
@@ -361,6 +362,7 @@ bool StructuralMechanicsTransientNonLinear::run(step::Step &step, Physics *prev)
             eslog::checkpointln("SIMULATION: SOLUTION PROCESSED");
             time.previous = time.current;
             ++step.substep;
+            step.restart = 0;
         }
     }
     return converged;

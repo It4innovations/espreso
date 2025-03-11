@@ -18,6 +18,7 @@ struct Step {
     int loadstep = 0, loadsteps = 1;
     int substep = 0, substeps = 1;
     int iteration = 0, iterations = 1;
+    int restart = 0;
 
     TYPE type = TYPE::TIME;
 };
