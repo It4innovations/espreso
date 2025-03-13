@@ -5,6 +5,7 @@
 #include "basis/containers/point.h"
 
 #include <vector>
+#include <array>
 #include <cstdio>
 
 namespace espreso {
@@ -27,7 +28,9 @@ public:
     KDTree(const std::vector<Point> &coordinates, size_t bucketsize = defaultBucketSize);
     KDTree(const std::vector<Point> &coordinates, Point &min, Point &max);
 
-    size_t find(const Point &p, double eps);
+    size_t                     get(const Point &p, double eps) const; // index
+    std::pair <size_t, double> getClosest(const Point &p) const; // index, distance
+    std::array<size_t, 2>      getLineFromCenter(const Point &p, double minRange, double maxRange) const; // line indices
 
     esint begin(esint interval)
     {
@@ -106,7 +109,6 @@ public:
 
 protected:
     void build(size_t bucketsize = defaultBucketSize);
-    size_t find(const Point &point, double eps, size_t si, size_t begin, size_t end);
 };
 
 }

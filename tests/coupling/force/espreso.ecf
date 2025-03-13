@@ -24,15 +24,15 @@ GENERATOR {
   SHAPE   GRID;
 
   GRID {
-    START_X                -0.05;
+    START_X                    0;
     START_Y                    0;
 
     LENGTH_X                  .1;
     LENGTH_Y                   1;
 
     NODES {
-      X0   <-0.05 , 0.05> <0 , 0> <0 , 0>;
-      X1   < 0.05 , 0.05> (0 , 1) <0 , 0>;
+      X0   <0   , 0.1> <0 , 0> <0 , 0>;
+      X1   <0.1 , 0.1> (0 , 1) <0 , 0>;
     }
 
     ELEMENT_TYPE          [ARG0];
@@ -117,13 +117,13 @@ STRUCTURAL_MECHANICS {
 
   LOAD_STEPS_SETTINGS {
     1 {
-      DURATION_TIME    .1;
+      DURATION_TIME    .01;
       TYPE      TRANSIENT;
       MODE      NONLINEAR;
       SOLVER       [ARG7];
 
       TRANSIENT_SOLVER {
-        TIME_STEP       .1;
+        TIME_STEP       .01;
       }
 
       FETI {

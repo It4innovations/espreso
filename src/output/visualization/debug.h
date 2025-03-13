@@ -23,6 +23,11 @@ public:
             const std::vector<esint> &celltypes,
             const std::vector<std::vector<double> > &celldata);
 
+    static void lines(
+                const std::string &name,
+                const std::vector<Point> &points,
+                const std::vector<esint> &lines);
+
     static void mesh(double clusterShrinkRatio = .9, double domainShrinkRatio = .95);
     static void faceNeighbors();
     static void meshDual(std::vector<esint> &frames, std::vector<esint> &neighbors);

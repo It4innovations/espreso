@@ -42,7 +42,8 @@ public:
     }
 
     TType norm() const { return length(); }
-    TType length() const { return std::sqrt(x * x + y * y + z * z); }
+    TType length() const { return std::sqrt(pow()); }
+    TType pow() const { return x * x + y * y + z * z; }
 
     const _Point operator-() const
     {

@@ -204,6 +204,37 @@ void DebugOutput::data(const std::string &name, const std::vector<Point> &points
     }
 }
 
+void DebugOutput::lines(const std::string &name, const std::vector<Point> &points, const std::vector<esint> &lines)
+{
+    if (!info::ecf->output.debug) {
+        return;
+    }
+
+    std::ofstream os(info::ecf->outpath + "/DEBUG_VISUALIZATION/" + std::string(name) + ".vtk");
+    os << "# vtk DataFile Version 2.0\n";
+    os << "CLIP\n";
+    os << "ASCII\n";
+    os << "DATASET UNSTRUCTURED_GRID\n\n";
+
+    os << "POINTS " << points.size() << " float\n";
+    for (size_t pp = 0; pp < points.size(); ++pp) {
+        os << points[pp].x << " " << points[pp].y << " " << points[pp].z << "\n";
+    }
+    os << "\n";
+
+    os << "CELLS " << lines.size() / 2 << " " << 3 * lines.size() / 2 << "\n";
+    for (size_t cc = 0; cc < lines.size(); cc += 2) {
+        os << 2 << " " << lines[cc] << " " << lines[cc + 1] << "\n";
+    }
+    os << "\n";
+
+    os << "CELL_TYPES " << lines.size() / 2 << "\n";
+    for (size_t cc = 0; cc < lines.size(); cc += 2) {
+        os << VTKASCIIWritter::ecode(Element::CODE::LINE2) << "\n";
+    }
+    os << "\n";
+}
+
 void DebugOutput::etypes(esint esize, esint nother)
 {
     if (Visualization::isRoot()) {

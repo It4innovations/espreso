@@ -9,6 +9,7 @@
 #include "esinfo/ecfinfo.h"
 #include "esinfo/eslog.h"
 #include "mesh/store/surfacestore.h"
+#include "output/visualization/debug.h"
 
 #include <filesystem>
 #include <unordered_map>
@@ -125,69 +126,34 @@ static void getMesh2D(PreciceWrapper &w)
         }
     }
 
-    if (nodes) {
-        std::vector<Point> my;
-        std::vector<Point> other;
-
-        for (auto n = w.surface->nodes->datatarray().begin(); n != w.surface->nodes->datatarray().end(); ++n) {
-            my.push_back(info::mesh->nodes->coordinates->datatarray()[*n]);
-        }
+    if (nodes && centers) {
+        // compute coupling interface
+        std::vector<Point> points;
+        std::vector<esint> lines;
 
         for (size_t i = 0; i < nodes->ids.size(); ++i) {
-            switch (info::mesh->dimension) {
-            case 2: other.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
-            case 3: other.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
-            }
+            points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0));
         }
 
-        KDTree tree(other);
-
-        std::vector<precice::VertexID> perm;
-        for (size_t n = 0; n < my.size(); ++n) {
-            size_t p = tree.find(my[n], 1e-3);
-            if (p < other.size()) {
-                 perm.push_back(p);
-            } else {
-                 perm.push_back(0); // dummy that will be zeroed
-                 nodes->empty.push_back(n);
-	    }
-        }
-        nodes->ids.swap(perm);
-    }
-
-    if (centers) {
-        std::vector<Point> my;
-        std::vector<Point> other;
-
-        for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
-            Point c;
-            for (auto n = e->begin(); n != e->end(); ++n) {
-                c += info::mesh->nodes->coordinates->datatarray()[*n];
-            }
-            c /= e->size();
-            my.push_back(c);
-        }
+        KDTree ntree(points);
 
         for (size_t i = 0; i < centers->ids.size(); ++i) {
-            switch (info::mesh->dimension) {
-            case 2: other.push_back(Point(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0)); break;
-            case 3: other.push_back(Point(centers->buffer[3 * i], centers->buffer[3 * i + 1], centers->buffer[3 * i + 2])); break;
+            Point c(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0);
+            auto closest = ntree.getClosest(c);
+            double minRange = 0, maxRange = closest.second * 1.001; // first try go with the closest points
+
+            while (maxRange < ntree.size.length()) {
+                std::array<size_t, 2 > line = ntree.getLineFromCenter(c, minRange, maxRange);
+
+                if (line[0] != ntree.permutation.size() && line[1] != ntree.permutation.size()) {
+                    lines.push_back(line[0]); lines.push_back(line[1]);
+                    break;
+                }
+                minRange = maxRange;
+                maxRange *= 2;
             }
         }
-
-        KDTree tree(other);
-
-        std::vector<precice::VertexID> perm;
-        for (size_t n = 0; n < my.size(); ++n) {
-            size_t p = tree.find(my[n], 1e-6);
-            if (p < other.size()) {
-                 perm.push_back(p);
-            } else {
-                 perm.push_back(0); // dummy that will be zeroed
-                 centers->empty.push_back(n);
-	    }
-        }
-        centers->ids.swap(perm);
+        DebugOutput::lines("couping_interface", points, lines);
     }
 }
 
