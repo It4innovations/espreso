@@ -9,6 +9,7 @@
 #include "esinfo/ecfinfo.h"
 #include "esinfo/eslog.h"
 #include "mesh/store/surfacestore.h"
+#include "mesh/algorithms.h"
 #include "output/visualization/debug.h"
 
 #include <filesystem>
@@ -129,7 +130,8 @@ static void getMesh2D(PreciceWrapper &w)
     if (nodes && centers) {
         // compute coupling interface
         std::vector<Point> points;
-        std::vector<esint> lines;
+        std::vector<esint> lines, offset = { 0 };
+        std::vector<Element*> epointers;
 
         for (size_t i = 0; i < nodes->ids.size(); ++i) {
             points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0));
@@ -146,7 +148,9 @@ static void getMesh2D(PreciceWrapper &w)
                 std::array<size_t, 2 > line = ntree.getLineFromCenter(c, minRange, maxRange);
 
                 if (line[0] != ntree.permutation.size() && line[1] != ntree.permutation.size()) {
+                    epointers.push_back(&Mesh::edata[static_cast<int>(Element::CODE::LINE2)]);
                     lines.push_back(line[0]); lines.push_back(line[1]);
+                    offset.push_back(lines.size());
                     break;
                 }
                 minRange = maxRange;
@@ -154,6 +158,11 @@ static void getMesh2D(PreciceWrapper &w)
             }
         }
         DebugOutput::lines("couping_interface", points, lines);
+
+        SimpleMesh2D from(epointers.size(), points.data(), offset.data(), lines.data(), epointers.data());
+        SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+        std::vector<SimpleInterfaceLine> interface;
+        mesh::getCommonInterface2D(from, to, 0.05, 30 * M_PI / 180, interface);
     }
 }
 

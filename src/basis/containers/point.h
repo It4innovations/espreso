@@ -57,11 +57,17 @@ public:
         z = -z;
     }
 
-    void abs()
+    _Point& abs()
     {
         x = std::fabs(x);
         y = std::fabs(y);
         z = std::fabs(z);
+        return *this;
+    }
+
+    _Point abs() const
+    {
+        return _Point(std::fabs(x), std::fabs(y), std::fabs(z));
     }
 
     _Point operator-(const _Point &p) const
