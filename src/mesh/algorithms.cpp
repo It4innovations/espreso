@@ -96,22 +96,24 @@ void mesh::getCommonInterface2D(const SimpleMesh2D &from, const SimpleMesh2D &to
 
     if (info::ecf->output.debug) {
         std::vector<Point> toPoints, fromPoints;
-        std::vector<esint> toLines, fromLines;
+        std::vector<esint> toElements, fromElements;
+        std::vector<esint> toOffsets = { 0 }, fromOffsets = { 0};
         for (size_t i = 0; i < interface.size(); ++i) {
-            auto add = [] (const SimpleMesh2D &mesh, esint e, double t1, double t2, std::vector<Point> &points, std::vector<esint> &lines) {
+            auto add = [] (const SimpleMesh2D &mesh, esint e, double t1, double t2, std::vector<Point> &points, std::vector<esint> &elements, std::vector<esint> &offsets) {
                 LinePV line(mesh.coordinates[mesh.nodes[mesh.offset[e]]], mesh.coordinates[mesh.nodes[mesh.offset[e] + 1]]);
-                lines.push_back(points.size());
+                elements.push_back(points.size());
                 points.push_back(line.p + line.v * t1);
-                lines.push_back(points.size());
+                elements.push_back(points.size());
                 points.push_back(line.p + line.v * t2);
+                offsets.push_back(elements.size());
             };
 
-            add(to, interface[i].to.element, interface[i].to.begin, interface[i].to.end, toPoints, toLines);
-            add(from, interface[i].from.element, interface[i].from.begin, interface[i].from.end, fromPoints, fromLines);
+            add(to, interface[i].to.element, interface[i].to.begin, interface[i].to.end, toPoints, toElements, toOffsets);
+            add(from, interface[i].from.element, interface[i].from.begin, interface[i].from.end, fromPoints, fromElements, toOffsets);
         }
 
-        DebugOutput::lines("common_interface_from", fromPoints, fromLines);
-        DebugOutput::lines("common_interface_to", toPoints, toLines);
+        DebugOutput::linearFaces("common_interface_from", fromPoints, fromElements, fromOffsets);
+        DebugOutput::linearFaces("common_interface_to", toPoints, toElements, toOffsets);
     }
 }
 

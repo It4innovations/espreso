@@ -204,7 +204,7 @@ void DebugOutput::data(const std::string &name, const std::vector<Point> &points
     }
 }
 
-void DebugOutput::lines(const std::string &name, const std::vector<Point> &points, const std::vector<esint> &lines)
+void DebugOutput::linearFaces(const std::string &name, const std::vector<Point> &points, const std::vector<esint> &offset, const std::vector<esint> &elements)
 {
     if (!info::ecf->output.debug) {
         return;
@@ -222,15 +222,23 @@ void DebugOutput::lines(const std::string &name, const std::vector<Point> &point
     }
     os << "\n";
 
-    os << "CELLS " << lines.size() / 2 << " " << 3 * lines.size() / 2 << "\n";
-    for (size_t cc = 0; cc < lines.size(); cc += 2) {
-        os << 2 << " " << lines[cc] << " " << lines[cc + 1] << "\n";
+    os << "CELLS " << offset.size() - 1 << " " << offset.size() - 1 + elements.size() << "\n";
+    for (size_t e = 1; e < offset.size(); ++e) {
+        os << offset[e] - offset[e - 1];
+        for (esint n = offset[e - 1]; n < offset[e]; ++n) {
+            os << " " << elements[n];
+        }
+        os << "\n";
     }
     os << "\n";
 
-    os << "CELL_TYPES " << lines.size() / 2 << "\n";
-    for (size_t cc = 0; cc < lines.size(); cc += 2) {
-        os << VTKASCIIWritter::ecode(Element::CODE::LINE2) << "\n";
+    os << "CELL_TYPES " << offset.size() - 1 << "\n";
+    for (size_t e = 1; e < offset.size(); ++e) {
+        switch (offset[e] - offset[e - 1]) {
+        case 2: os << VTKASCIIWritter::ecode(Element::CODE::LINE2) << "\n"; break;
+        case 3: os << VTKASCIIWritter::ecode(Element::CODE::TRIANGLE3) << "\n"; break;
+        case 4: os << VTKASCIIWritter::ecode(Element::CODE::SQUARE4) << "\n"; break;
+        }
     }
     os << "\n";
 }

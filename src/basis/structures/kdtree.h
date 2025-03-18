@@ -7,6 +7,7 @@
 #include <vector>
 #include <array>
 #include <cstdio>
+#include <functional>
 
 namespace espreso {
 
@@ -31,6 +32,7 @@ public:
     size_t                     get(const Point &p, double eps) const; // index
     std::pair <size_t, double> getClosest(const Point &p) const; // index, distance
     std::array<size_t, 2>      getLineFromCenter(const Point &p, double minRange, double maxRange) const; // line indices
+    std::vector<size_t> getEquidistantPoints(const Point &p, double minRange, double maxRange, std::function<bool(const std::vector<size_t>&)> guard) const;
 
     esint begin(esint interval)
     {

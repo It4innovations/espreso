@@ -28,7 +28,8 @@ namespace espreso {
 struct PreciceWrapper {
     PreciceWrapper(const CouplingConfiguration &configuration)
     : configuration(configuration),
-      precice(configuration.solver, std::filesystem::path(info::ecf->ecffile).parent_path().append(configuration.configuration).c_str(), info::mpi::rank, info::mpi::size)
+      precice(configuration.solver, std::filesystem::path(info::ecf->ecffile).parent_path().append(configuration.configuration).c_str(), info::mpi::rank, info::mpi::size),
+      min(1e20, 1e20, 1e20), max(-1e20, -1e20, -1e20)
     {
         surface = info::mesh->bregion("SURFACE");
     }
@@ -46,12 +47,11 @@ struct PreciceWrapper {
     };
 
     std::map<std::string, Mesh> mesh;
+    Point min, max;
 };
 
-static void setMesh2D(PreciceWrapper &w)
+static void setMesh(PreciceWrapper &w)
 {
-    Point min(1e20, 1e20, 0), max(-1e20, -1e20, 0);
-
     std::unordered_map<esint, esint> g2l;
 
     if (w.configuration.mesh.size()) {
@@ -62,21 +62,31 @@ static void setMesh2D(PreciceWrapper &w)
         for (size_t n = 0; n < size; ++n) {
             g2l[w.surface->nodes->datatarray()[n]] = n;
             const Point &p = info::mesh->nodes->coordinates->datatarray()[w.surface->nodes->datatarray()[n]];
-            p.minmax(min, max);
-            coords.push_back(p.x);
-            coords.push_back(p.y);
+            p.minmax(w.min, w.max);
+            for (int d = 0; d < info::mesh->dimension; ++d) {
+                coords.push_back(p[d]);
+            }
         }
         w.mesh[w.configuration.mesh].ids.resize(size);
         w.precice.setMeshVertices(w.configuration.mesh, coords, w.mesh[w.configuration.mesh].ids);
 
-        std::vector<precice::VertexID> edges;
-        for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
-            for (auto n = e->begin(); n != e->end(); ++n) {
-                edges.push_back(g2l[*n]);
+        switch (info::mesh->dimension) {
+        case 2: {
+            std::vector<precice::VertexID> edges;
+            for (auto e = w.surface->elements->cbegin(); e != w.surface->elements->cend(); ++e) {
+                for (auto n = e->begin(); n != e->end(); ++n) {
+                    edges.push_back(g2l[*n]);
+                }
             }
+             w.precice.setMeshEdges(w.configuration.mesh, edges);
+        } break;
+        case 3: {
+            // TODO:
+        } break;
         }
-         w.precice.setMeshEdges(w.configuration.mesh, edges);
     }
+    w.min += (w.min - w.max) * .02;
+    w.max += (w.max - w.min) * .02;
 
      if (w.configuration.centers.size()) {
          size_t size = w.surface->elements->structures();
@@ -89,37 +99,42 @@ static void setMesh2D(PreciceWrapper &w)
                  c += info::mesh->nodes->coordinates->datatarray()[*n];
              }
              c /= e->size();
-             coords.push_back(c.x);
-             coords.push_back(c.y);
+             for (int d = 0; d < info::mesh->dimension; ++d) {
+                 coords.push_back(c[d]);
+             }
          }
          w.mesh[w.configuration.centers].ids.resize(size);
          w.precice.setMeshVertices(w.configuration.centers, coords, w.mesh[w.configuration.centers].ids);
      }
 
-
      for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
          if (data->second.direct) { // we need to modify PreCICE to allow more meshes for direct coupling
-             min += (min - max) * .02;
-             max += (max - min) * .02;
-             w.precice.setMeshAccessRegion(data->first, std::vector<double>{ min.x, max.x, min.y, max.y });
+             switch (info::mesh->dimension) {
+             case 2: w.precice.setMeshAccessRegion(data->first, std::vector<double>{ w.min.x, w.max.x, w.min.y, w.max.y }); break;
+             case 3: w.precice.setMeshAccessRegion(data->first, std::vector<double>{ w.min.x, w.max.x, w.min.y, w.max.y, w.min.z, w.max.z }); break;
+             }
          }
      }
 }
 
-static void getMesh2D(PreciceWrapper &w)
+static void getMesh(PreciceWrapper &w)
 {
     PreciceWrapper::Mesh *nodes = nullptr;
     PreciceWrapper::Mesh *centers = nullptr;
 
+    double gap = 0, angle = 0;
+
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (data->second.direct) {
             w.mesh[data->first].ids.resize(w.precice.getMeshVertexSize(data->first));
-            w.mesh[data->first].buffer.resize(w.mesh[data->first].ids.size() * 2);
+            w.mesh[data->first].buffer.resize(w.mesh[data->first].ids.size() * info::mesh->dimension);
             w.precice.getMeshVertexIDsAndCoordinates(data->first, w.mesh[data->first].ids, w.mesh[data->first].buffer);
 
             if (data->second.centers) {
                 if (centers != nullptr) eslog::error("only one center mesh can be set.\n");
                 centers = &w.mesh[data->first];
+                gap = data->second.gap;
+                angle = data->second.angle;
             } else {
                 if (nodes != nullptr) eslog::error("only one node mesh can be set.\n");
                 nodes = &w.mesh[data->first];
@@ -130,50 +145,72 @@ static void getMesh2D(PreciceWrapper &w)
     if (nodes && centers) {
         // compute coupling interface
         std::vector<Point> points;
-        std::vector<esint> lines, offset = { 0 };
+        std::vector<esint> elements, offsets = { 0 };
         std::vector<Element*> epointers;
 
         for (size_t i = 0; i < nodes->ids.size(); ++i) {
-            points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0));
+            switch (info::mesh->dimension) {
+            case 2: points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
+            case 3: points.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
+            }
+            printf("%2lu <%.3f %.3f %.3f> \n", i, points.back().x, points.back().y, points.back().z);
         }
 
         KDTree ntree(points);
-
         for (size_t i = 0; i < centers->ids.size(); ++i) {
-            Point c(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0);
+            Point c;
+            switch (info::mesh->dimension) {
+            case 2: c = Point(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0); break;
+            case 3: c = Point(centers->buffer[3 * i], centers->buffer[3 * i + 1], centers->buffer[3 * i + 2]); break;
+            }
             auto closest = ntree.getClosest(c);
             double minRange = 0, maxRange = closest.second * 1.001; // first try go with the closest points
-
             while (maxRange < ntree.size.length()) {
-                std::array<size_t, 2 > line = ntree.getLineFromCenter(c, minRange, maxRange);
-
-                if (line[0] != ntree.permutation.size() && line[1] != ntree.permutation.size()) {
-                    epointers.push_back(&Mesh::edata[static_cast<int>(Element::CODE::LINE2)]);
-                    lines.push_back(line[0]); lines.push_back(line[1]);
-                    offset.push_back(lines.size());
+//                std::array<size_t, 2 > line = ntree.getLineFromCenter(c, minRange, maxRange);
+                printf("<%.3f %.3f %.3f> << %.3f >> \n", c.x, c.y, c.z, maxRange);
+                for (size_t ii = 0; ii < points.size(); ++ii) {
+                    printf(" << %2lu %e\n", ii, (points[ii] - c).length());
+                }
+                const std::vector<size_t> element = ntree.getEquidistantPoints(c, minRange, maxRange, [&] (const std::vector<size_t> &equidistant) {
+                    printf("bucket :: ");
+                    for (size_t j = 0; j < equidistant.size(); ++j) {
+                        printf(" %lu", equidistant[j]);
+                    }
+                    printf("\n");
+                    if (equidistant.size() < (size_t)info::mesh->dimension) { return false; }
+                    Point center;
+                    for (auto p = equidistant.cbegin(); p != equidistant.cend(); ++p) { center += points[*p]; }
+                    double dist = (c - (center / equidistant.size())).length();
+                    return dist < 1e-6;
+                });
+                if (element.size()) {
+//                    printf("<%.2f %.2f %.2f> :: ", c.x, c.y, c.z);
+                    for (size_t j = 0; j < element.size(); ++j) {
+                        elements.push_back(element[j]);
+//                        printf(" %lu", element[j]);
+                    }
+//                    printf("\n");
+                    offsets.push_back(elements.size());
                     break;
                 }
                 minRange = maxRange;
                 maxRange *= 2;
             }
         }
-        DebugOutput::lines("couping_interface", points, lines);
+        DebugOutput::linearFaces("couping_interface", points, offsets, elements);
 
-        SimpleMesh2D from(epointers.size(), points.data(), offset.data(), lines.data(), epointers.data());
-        SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
-        std::vector<SimpleInterfaceLine> interface;
-        mesh::getCommonInterface2D(from, to, 0.05, 30 * M_PI / 180, interface);
+        switch (info::mesh->dimension) {
+        case 2: {
+            SimpleMesh2D from(epointers.size(), points.data(), offsets.data(), elements.data(), epointers.data());
+            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            std::vector<SimpleInterfaceLine> interface;
+            mesh::getCommonInterface2D(from, to, gap, angle, interface);
+        } break;
+        case 3: {
+
+        } break;
+        }
     }
-}
-
-static void setMesh3D(PreciceWrapper &w)
-{
-
-}
-
-static void getMesh3D(PreciceWrapper &w)
-{
-
 }
 
 static void readData(PreciceWrapper &w, double dt)
@@ -247,17 +284,9 @@ Precice::Precice(const CouplingConfiguration &configuration)
 #ifdef HAVE_PRECICE
     wrapper = new PreciceWrapper(configuration);
 
-    switch (info::mesh->dimension) {
-    case 2: setMesh2D(*wrapper); break;
-    case 3: setMesh3D(*wrapper); break;
-    }
-
+    setMesh(*wrapper);
     wrapper->precice.initialize();
-
-    switch (info::mesh->dimension) {
-    case 2: getMesh2D(*wrapper); break;
-    case 3: getMesh3D(*wrapper); break;
-    }
+    getMesh(*wrapper);
 
     auto resize = [&] (const std::string &mesh, const std::string &data, int dim, bool center) {
         BoundaryElementData::Type type = center ? BoundaryElementData::Type::ELEMENTS : BoundaryElementData::Type::NODES;

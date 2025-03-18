@@ -2,6 +2,8 @@
 #include "coupling.h"
 #include "config/configuration.hpp"
 
+#include <cmath>
+
 using namespace espreso;
 
 DataExchangeConfiguration::DataExchangeConfiguration()
@@ -15,6 +17,16 @@ DataExchangeConfiguration::DataExchangeConfiguration()
     REGISTER(centers, ECFMetaData()
             .setdescription({ "Exchange data on edge/face centers." })
             .setdatatype({ ECFDataType::BOOL }));
+
+    gap = 0.05;
+    REGISTER(gap, ECFMetaData()
+            .setdescription({ "Maximal gap between interfaces." })
+            .setdatatype({ ECFDataType::FLOAT }));
+
+    angle = 30 * M_PI / 180;
+    REGISTER(angle, ECFMetaData()
+            .setdescription({ "Maximal angle between interfaces." })
+            .setdatatype({ ECFDataType::FLOAT }));
 
     scale = 1;
     REGISTER(scale, ECFMetaData()
