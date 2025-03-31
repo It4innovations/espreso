@@ -33,7 +33,7 @@ GENERATOR {
     LENGTH_Y                    1;
     LENGTH_Z                   .1;
 
-    PROJECTION_X    X - 0.2 * (1 - Y) * Y;
+    PROJECTION_X    X - 0.1 * (1 - Y) * Y;
 
     NODES {
       X0   <0 , 0> <0 , 100> <0 , 100>;

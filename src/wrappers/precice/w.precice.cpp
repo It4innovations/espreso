@@ -85,8 +85,8 @@ static void setMesh(PreciceWrapper &w)
         } break;
         }
     }
-    w.min += (w.min - w.max) * .02;
-    w.max += (w.max - w.min) * .02;
+    w.min += (w.min - w.max) * .2;
+    w.max += (w.max - w.min) * .2;
 
      if (w.configuration.centers.size()) {
          size_t size = w.surface->elements->structures();
@@ -153,49 +153,58 @@ static void getMesh(PreciceWrapper &w)
             case 2: points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
             case 3: points.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
             }
-            printf("%2lu <%.3f %.3f %.3f> \n", i, points.back().x, points.back().y, points.back().z);
         }
 
         KDTree ntree(points);
+        std::vector<size_t> closest;
         for (size_t i = 0; i < centers->ids.size(); ++i) {
             Point c;
             switch (info::mesh->dimension) {
             case 2: c = Point(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0); break;
             case 3: c = Point(centers->buffer[3 * i], centers->buffer[3 * i + 1], centers->buffer[3 * i + 2]); break;
             }
-            auto closest = ntree.getClosest(c);
-            double minRange = 0, maxRange = closest.second * 1.001; // first try go with the closest points
-            while (maxRange < ntree.size.length()) {
-//                std::array<size_t, 2 > line = ntree.getLineFromCenter(c, minRange, maxRange);
-                printf("<%.3f %.3f %.3f> << %.3f >> \n", c.x, c.y, c.z, maxRange);
-                for (size_t ii = 0; ii < points.size(); ++ii) {
-                    printf(" << %2lu %e\n", ii, (points[ii] - c).length());
-                }
-                const std::vector<size_t> element = ntree.getEquidistantPoints(c, minRange, maxRange, [&] (const std::vector<size_t> &equidistant) {
-                    printf("bucket :: ");
-                    for (size_t j = 0; j < equidistant.size(); ++j) {
-                        printf(" %lu", equidistant[j]);
-                    }
-                    printf("\n");
-                    if (equidistant.size() < (size_t)info::mesh->dimension) { return false; }
-                    Point center;
-                    for (auto p = equidistant.cbegin(); p != equidistant.cend(); ++p) { center += points[*p]; }
-                    double dist = (c - (center / equidistant.size())).length();
-                    return dist < 1e-6;
-                });
-                if (element.size()) {
-//                    printf("<%.2f %.2f %.2f> :: ", c.x, c.y, c.z);
-                    for (size_t j = 0; j < element.size(); ++j) {
-                        elements.push_back(element[j]);
-//                        printf(" %lu", element[j]);
-                    }
-//                    printf("\n");
-                    offsets.push_back(elements.size());
+            closest.clear();
+            // simple but not robust approach!!!
+            ntree.getNClosest(c, 4, closest);
+            Point cc;
+            for (size_t n = 0; n < closest.size(); ++n) {
+                elements.push_back(closest[n]);
+                cc += points[closest[n]];
+                if ((c - (cc / n)).pow() < 1e-8) {
                     break;
                 }
-                minRange = maxRange;
-                maxRange *= 2;
             }
+            if ((c - (cc / closest.size())).pow() >= 1e-8) {
+                eslog::error("surface element not found.\n");
+            }
+            if (elements.size() - offsets.back() == 4) { // square
+                Point &p0 = points[elements[offsets.back() + 0]];
+                Point &p1 = points[elements[offsets.back() + 1]];
+                Point &p2 = points[elements[offsets.back() + 2]];
+                Point &p3 = points[elements[offsets.back() + 3]];
+                Point normal = Point::cross(p0 - c, p1 - c).normalize().abs();
+                int dirs[2] = { 0, 1 }; // z is the larger
+                if (normal.x >= normal.y && normal.x >= normal.z) {
+                    dirs[0] = 1; dirs[1] = 2; // x is the larger
+                }
+                if (normal.y >= normal.x && normal.y >= normal.z) {
+                    dirs[1] = 2; // y is the larger
+                }
+                double angles[4] = {
+                        std::atan2((p0 - c)[dirs[0]], (p0 - c)[dirs[1]]),
+                        std::atan2((p1 - c)[dirs[0]], (p1 - c)[dirs[1]]),
+                        std::atan2((p2 - c)[dirs[0]], (p2 - c)[dirs[1]]),
+                        std::atan2((p3 - c)[dirs[0]], (p3 - c)[dirs[1]])};
+                int order[4] = { 0, 1, 2, 3 };
+                std::sort(order, order + 4, [&] (esint e1, esint e2) { return angles[e1] < angles[e2]; });
+                for (int ii = 0; ii < 4; ++ii) {
+                    order[ii] = elements[offsets.back() + order[ii]];
+                }
+                for (int ii = 0; ii < 4; ++ii) {
+                    elements[offsets.back() + ii] = order[ii];
+                }
+            }
+            offsets.push_back(elements.size());
         }
         DebugOutput::linearFaces("couping_interface", points, offsets, elements);
 
@@ -207,7 +216,10 @@ static void getMesh(PreciceWrapper &w)
             mesh::getCommonInterface2D(from, to, gap, angle, interface);
         } break;
         case 3: {
-
+            SimpleMesh3D from(epointers.size(), points.data(), offsets.data(), elements.data(), epointers.data());
+            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            std::vector<SimpleInterfaceTriangle> interface;
+            mesh::getCommonInterface3D(from, to, gap, angle, interface);
         } break;
         }
     }

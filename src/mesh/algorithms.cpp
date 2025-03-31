@@ -117,3 +117,8 @@ void mesh::getCommonInterface2D(const SimpleMesh2D &from, const SimpleMesh2D &to
     }
 }
 
+void mesh::getCommonInterface3D(const SimpleMesh3D &from, const SimpleMesh3D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceTriangle> &interface)
+{
+
+}
+

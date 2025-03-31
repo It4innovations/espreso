@@ -50,7 +50,25 @@ struct SimpleMesh2D {
     : size(size), coordinates(coordinates), offset(offset), nodes(nodes), epointer(epointer) {}
 };
 
+struct SimpleMesh3D {
+    esint size;
+    Point *coordinates;
+    esint *offset;
+    esint *nodes;
+    Element **epointer;
+
+    SimpleMesh3D(esint size, Point *coordinates, esint *offset, esint *nodes, Element **epointer)
+    : size(size), coordinates(coordinates), offset(offset), nodes(nodes), epointer(epointer) {}
+};
+
 struct SimpleInterfaceLine {
+    struct {
+        esint element;
+        double begin, end;
+    } from, to;
+};
+
+struct SimpleInterfaceTriangle {
     struct {
         esint element;
         double begin, end;
@@ -62,6 +80,7 @@ namespace mesh {
 bool getSimpleInterfaceLine(const LineP2 &from, const LinePVN &to, double maxGap, double maxAngle, SimpleInterfaceLine &interface);
 
 void getCommonInterface2D(const SimpleMesh2D &from, const SimpleMesh2D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceLine> &interface);
+void getCommonInterface3D(const SimpleMesh3D &from, const SimpleMesh3D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceTriangle> &interface);
 
 }
 

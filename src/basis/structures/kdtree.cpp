@@ -6,6 +6,7 @@
 #include <cmath>
 #include <algorithm>
 #include <map>
+#include <queue>
 #include <numeric>
 #include <cstdio>
 #include <functional>
@@ -110,6 +111,43 @@ std::pair<size_t, double> KDTree::getClosest(const Point &point) const
     return closest;
 };
 
+static void _getNClosest(const KDTree &tree, const Point &point, size_t n, std::priority_queue<std::pair<double, size_t> > &closest, size_t si, size_t begin, size_t end)
+{
+    if (si < tree.splitters.size()) {
+        if (point[tree.splitters[si].d] < tree.splitters[si].value) {
+            _getNClosest(tree, point, n, closest, 2 * si, begin, tree.splitters[si].index);
+            if (closest.size() < n || closest.top().second >= point[tree.splitters[si].d] - tree.splitters[si].value) {
+                _getNClosest(tree, point, n, closest, 2 * si + 1, tree.splitters[si].index, end);
+            }
+        } else {
+            _getNClosest(tree, point, n, closest, 2 * si + 1, tree.splitters[si].index, end);
+            if (closest.size() < n || closest.top().second >= tree.splitters[si].value - point[tree.splitters[si].d]) {
+                _getNClosest(tree, point, n, closest, 2 * si, begin, tree.splitters[si].index);
+            }
+        }
+    } else {
+        for (size_t p = begin; p < end; ++p) {
+            double pow = (tree.coordinates[tree.permutation[p]] - point).pow();
+            if (closest.size() < n || closest.top().first > pow) {
+                closest.push(std::make_pair(pow, tree.permutation[p]));
+            }
+            if (closest.size() > n) {
+                closest.pop();
+            }
+        }
+    }
+}
+
+void KDTree::getNClosest(const Point &p, size_t n, std::vector<size_t> &closest) const
+{
+    std::priority_queue<std::pair<double, size_t> > nclosest;
+    _getNClosest(*this, p, n, nclosest, 1, 0, permutation.size());
+    while (nclosest.size()) {
+        closest.push_back(nclosest.top().second);
+        nclosest.pop();
+    }
+}
+
 static size_t _getLine(const KDTree &tree, const Point &point, std::map<size_t, std::vector<size_t> > &buckets, double minRange, double maxRange, size_t mult, size_t si, size_t begin, size_t end)
 {
     double minPow = minRange * minRange, maxPow = maxRange * maxRange;
@@ -160,12 +198,9 @@ static size_t _getLine(const KDTree &tree, const Point &point, std::map<size_t, 
                     }
                 }
                 if (pair != tree.permutation.size()) {
-//                    Point c = (tree.coordinates[node] + tree.coordinates[pair]) / 2;
-//                    printf("PAIR %.15e\n", (c - point).pow());
                     buckets[0] = { node, pair };
                     return 0;
                 } else {
-//                    printf("PUSH %3lu  %.3f %.3f\n", node, tree.coordinates[node].x, tree.coordinates[node].y);
                     buckets[b].push_back(node);
                 }
             }
@@ -185,44 +220,6 @@ std::array<size_t, 2> KDTree::getLineFromCenter(const Point &p, double minRange,
     } else {
         return std::array<size_t, 2>{ permutation.size(), permutation.size() };
     }
-}
-
-static void _getEquidistantPoints(const KDTree &tree, const Point &point, std::map<size_t, std::vector<size_t> > &buckets, double minRange, double maxRange, size_t mult, size_t si, size_t begin, size_t end)
-{
-    double minPow = minRange * minRange, maxPow = maxRange * maxRange;
-    if (si < tree.splitters.size()) {
-        if (point[tree.splitters[si].d] < tree.splitters[si].value + maxRange) {
-            _getEquidistantPoints(tree, point, buckets, minRange, maxRange, mult, 2 * si, begin, tree.splitters[si].index);
-        }
-        if (tree.splitters[si].value - maxRange < point[tree.splitters[si].d]) {
-            _getEquidistantPoints(tree, point, buckets, minRange, maxRange, mult, 2 * si + 1, tree.splitters[si].index, end);
-        }
-    } else {
-        for (size_t p = begin; p < end; ++p) {
-            size_t node = tree.permutation[p];
-            double pow = (tree.coordinates[node] - point).pow();
-            if (minPow - 1e-8 <= pow && pow < maxPow) {
-                size_t b = std::round(mult * pow), bl = std::round(mult * pow - 1e-6), bu = std::round(mult * pow + 1e-6);
-                buckets[b].push_back(node);
-                if (bl != b) { buckets[bl].push_back(node); }
-                if (bu != b) { buckets[bu].push_back(node); }
-            }
-        }
-    }
-}
-
-std::vector<size_t> KDTree::getEquidistantPoints(const Point &p, double minRange, double maxRange, std::function<bool(const std::vector<size_t>&)> guard) const
-{
-    std::map<size_t, std::vector<size_t> > buckets;
-    size_t mult = std::numeric_limits<size_t>::max() / std::max(2.0, 2 * size.pow()) / 1e6;
-
-    _getEquidistantPoints(*this, p, buckets, minRange, maxRange, mult, 1, 0, permutation.size());
-    for (auto it = buckets.begin(); it != buckets.end(); ++it) {
-        if (guard(it->second)) {
-            return it->second;
-        }
-    }
-    return std::vector<size_t>{};
 }
 
 void KDTree::build(size_t bucketsize)
