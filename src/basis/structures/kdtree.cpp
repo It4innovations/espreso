@@ -142,8 +142,9 @@ void KDTree::getNClosest(const Point &p, size_t n, std::vector<size_t> &closest)
 {
     std::priority_queue<std::pair<double, size_t> > nclosest;
     _getNClosest(*this, p, n, nclosest, 1, 0, permutation.size());
-    while (nclosest.size()) {
-        closest.push_back(nclosest.top().second);
+    closest.resize(nclosest.size());
+    for (auto c = closest.rbegin(); c != closest.rend(); ++c) {
+        *c = nclosest.top().second;
         nclosest.pop();
     }
 }

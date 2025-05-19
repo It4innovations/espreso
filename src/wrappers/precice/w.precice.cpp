@@ -12,6 +12,7 @@
 #include "mesh/algorithms.h"
 #include "output/visualization/debug.h"
 
+#include <numeric>
 #include <filesystem>
 #include <unordered_map>
 
@@ -45,6 +46,15 @@ struct PreciceWrapper {
         std::vector<precice::VertexID> empty; // nodes/edges that were not set by other participant
         std::vector<double> buffer; // used for exchange other data via PreCICE
     };
+
+    struct CouplingInterface {
+        std::vector<Point> points;
+        std::vector<esint> elements, offsets;
+        std::vector<Element*> epointers;
+    } couplingInterface;
+
+    std::vector<SimpleInterfaceLine> interface2D;
+    std::vector<SimpleInterfaceTriangle> interface3D;
 
     std::map<std::string, Mesh> mesh;
     Point min, max;
@@ -144,18 +154,16 @@ static void getMesh(PreciceWrapper &w)
 
     if (nodes && centers) {
         // compute coupling interface
-        std::vector<Point> points;
-        std::vector<esint> elements, offsets = { 0 };
-        std::vector<Element*> epointers;
+        w.couplingInterface.offsets.push_back(0);
 
         for (size_t i = 0; i < nodes->ids.size(); ++i) {
             switch (info::mesh->dimension) {
-            case 2: points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
-            case 3: points.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
+            case 2: w.couplingInterface.points.push_back(Point(nodes->buffer[2 * i], nodes->buffer[2 * i + 1], 0)); break;
+            case 3: w.couplingInterface.points.push_back(Point(nodes->buffer[3 * i], nodes->buffer[3 * i + 1], nodes->buffer[3 * i + 2])); break;
             }
         }
 
-        KDTree ntree(points);
+        KDTree ntree(w.couplingInterface.points);
         std::vector<size_t> closest;
         for (size_t i = 0; i < centers->ids.size(); ++i) {
             Point c;
@@ -166,22 +174,20 @@ static void getMesh(PreciceWrapper &w)
             closest.clear();
             // simple but not robust approach!!!
             ntree.getNClosest(c, 4, closest);
-            Point cc;
-            for (size_t n = 0; n < closest.size(); ++n) {
-                elements.push_back(closest[n]);
-                cc += points[closest[n]];
-                if ((c - (cc / n)).pow() < 1e-8) {
-                    break;
-                }
+            Point cc; bool hasCenter = false;
+            for (size_t n = 0; !hasCenter && n < closest.size();) {
+                w.couplingInterface.elements.push_back(closest[n]);
+                cc += w.couplingInterface.points[closest[n++]];
+                hasCenter = (c - (cc / n)).pow() < 1e-8;
             }
-            if ((c - (cc / closest.size())).pow() >= 1e-8) {
+            if (!hasCenter) {
                 eslog::error("surface element not found.\n");
             }
-            if (elements.size() - offsets.back() == 4) { // square
-                Point &p0 = points[elements[offsets.back() + 0]];
-                Point &p1 = points[elements[offsets.back() + 1]];
-                Point &p2 = points[elements[offsets.back() + 2]];
-                Point &p3 = points[elements[offsets.back() + 3]];
+            if (w.couplingInterface.elements.size() - w.couplingInterface.offsets.back() == 4) { // square
+                Point &p0 = w.couplingInterface.points[w.couplingInterface.elements[w.couplingInterface.offsets.back() + 0]];
+                Point &p1 = w.couplingInterface.points[w.couplingInterface.elements[w.couplingInterface.offsets.back() + 1]];
+                Point &p2 = w.couplingInterface.points[w.couplingInterface.elements[w.couplingInterface.offsets.back() + 2]];
+                Point &p3 = w.couplingInterface.points[w.couplingInterface.elements[w.couplingInterface.offsets.back() + 3]];
                 Point normal = Point::cross(p0 - c, p1 - c).normalize().abs();
                 int dirs[2] = { 0, 1 }; // z is the larger
                 if (normal.x >= normal.y && normal.x >= normal.z) {
@@ -198,28 +204,33 @@ static void getMesh(PreciceWrapper &w)
                 int order[4] = { 0, 1, 2, 3 };
                 std::sort(order, order + 4, [&] (esint e1, esint e2) { return angles[e1] < angles[e2]; });
                 for (int ii = 0; ii < 4; ++ii) {
-                    order[ii] = elements[offsets.back() + order[ii]];
+                    order[ii] = w.couplingInterface.elements[w.couplingInterface.offsets.back() + order[ii]];
                 }
                 for (int ii = 0; ii < 4; ++ii) {
-                    elements[offsets.back() + ii] = order[ii];
+                    w.couplingInterface.elements[w.couplingInterface.offsets.back() + ii] = order[ii];
                 }
+                w.couplingInterface.epointers.push_back(&Mesh::edata[static_cast<int>(Element::CODE::SQUARE4)]);
             }
-            offsets.push_back(elements.size());
+            if (w.couplingInterface.elements.size() - w.couplingInterface.offsets.back() == 3) {
+                w.couplingInterface.epointers.push_back(&Mesh::edata[static_cast<int>(Element::CODE::TRIANGLE3)]);
+            }
+            if (w.couplingInterface.elements.size() - w.couplingInterface.offsets.back() == 2) {
+                w.couplingInterface.epointers.push_back(&Mesh::edata[static_cast<int>(Element::CODE::LINE2)]);
+            }
+            w.couplingInterface.offsets.push_back(w.couplingInterface.elements.size());
         }
-        DebugOutput::linearFaces("couping_interface", points, offsets, elements);
+        DebugOutput::linearFaces("couping_interface", w.couplingInterface.points, w.couplingInterface.offsets, w.couplingInterface.elements);
 
         switch (info::mesh->dimension) {
         case 2: {
-            SimpleMesh2D from(epointers.size(), points.data(), offsets.data(), elements.data(), epointers.data());
+            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
             SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
-            std::vector<SimpleInterfaceLine> interface;
-            mesh::getCommonInterface2D(from, to, gap, angle, interface);
+            mesh::getCommonInterface(from, to, gap, angle, w.interface2D);
         } break;
         case 3: {
-            SimpleMesh3D from(epointers.size(), points.data(), offsets.data(), elements.data(), epointers.data());
+            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
             SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
-            std::vector<SimpleInterfaceTriangle> interface;
-            mesh::getCommonInterface3D(from, to, gap, angle, interface);
+            mesh::getCommonInterface(from, to, gap, angle, w.interface3D);
         } break;
         }
     }
@@ -240,16 +251,25 @@ static void readData(PreciceWrapper &w, double dt)
     };
 
     auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim, double scale) {
+        w.mesh[mesh].buffer.resize(w.mesh[mesh].ids.size() * dim);
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].buffer);
-        for (size_t i = 0; i < w.mesh[mesh].data[data]->data.size(); ++i) {
-            w.mesh[mesh].data[data]->data[i] *= scale;
+        switch (info::mesh->dimension) {
+        case 2: {
+            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            mesh::fromFacesToNodes(w.interface2D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
+        } break;
+        case 3: {
+            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            mesh::fromFacesToNodes(w.interface3D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
+        } break;
         }
-        // mortar mapping
     };
 
     int dim = info::mesh->dimension;
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
-        if (0 && data->second.direct) { // TODO: mortar mapping
+        if (data->second.direct) {
             if (data->second.read.force)    { readDirect(data->first, "Force"   , dim, data->second.scale); }
             if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1, data->second.scale); }
             if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim, data->second.scale); }
@@ -266,7 +286,8 @@ static void writeData(PreciceWrapper &w)
     auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin, double scale) {
         for (size_t i = 0; i < w.mesh[mesh].ids.size(); ++i) {
             for (int d = 0; d < info::mesh->dimension; ++d) {
-                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = scale * origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
+//                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = scale * origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
+                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
             }
         }
         w.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
@@ -377,8 +398,17 @@ void Precice::dummy()
     if (wrapper == nullptr) { return; }
 #ifdef HAVE_PRECICE
     auto _write = [&] (const std::string &mesh, const std::string &data, int dim) {
-        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim, mesh.size() + data.size());
-        printf("WRITE: %s:%s = %f\n", mesh.c_str(), data.c_str(), wrapper->mesh[mesh].buffer.front());
+        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim);
+        auto enodes = wrapper->surface->elements->cbegin();
+        for (size_t e = 0; e < wrapper->surface->elements->structures(); ++e, ++enodes) {
+            Point c;
+            for (auto n = enodes->begin(); n != enodes->end(); ++n) {
+                c += info::mesh->nodes->coordinates->datatarray()[*n];
+            }
+            c /= enodes->size();
+            wrapper->mesh[mesh].buffer[dim * e] = (.1 - c.x) * 10 * c.y;
+        }
+        printf("WRITE: %s:%s = 10 * c.y\n", mesh.c_str(), data.c_str());
         wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
     };
     auto _read = [&] (const std::string &mesh, const std::string &data, int dim, double dt) {

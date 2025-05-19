@@ -570,8 +570,7 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     ThicknessFromNodes<nodes, ndim> thickness(operators.thickness);
     ThicknessToGp<nodes, ndim> thicknessToGPs(operators.thickness);
     IntegrationKernel<nodes, ndim, edim> integration(operators.integration);
-    ForceSetter<nodes, ndim> forceSetter(operators.force);
-    ForceKernel<nodes, ndim> force(operators.force);
+    NormalPressureSetter<nodes> normalPressureSetter(operators.normalPressure);
     NormalKernel<nodes, ndim, edim> normal(operators.normal);
     NormalPressureKernel<nodes, ndim> normalPressure(operators.normalPressure);
     PressureKernel<nodes, ndim> pressure(operators.pressure);
@@ -593,11 +592,9 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     thickness.setActiveness(action);
     displacement.setActiveness(action);
     normal.setActiveness(action);
+    normalPressureSetter.setActiveness(action);
     normalPressure.setActiveness(action);
     pressure.setActiveness(action);
-    forceSetter.setActiveness(action);
-    force.setActiveness(action);
-
     outReRHS.setActiveness(action);
     outImRHS.setActiveness(action);
 
@@ -610,6 +607,10 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
 
         if (thickness.isactive) {
             thickness.simd(element);
+        }
+
+        if (normalPressureSetter.isactive) {
+            normalPressureSetter.simd(element);
         }
 
         for (size_t gp = 0; gp < gps; ++gp) {
@@ -637,14 +638,6 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
             if (pressure.isactive) {
                 pressure.simd(element, gp);
             }
-        }
-
-        if (forceSetter.isactive) {
-            forceSetter.simd(element);
-        }
-
-        if (force.isactive) {
-            force.simd(element);
         }
 
         if (normal.isactive) {

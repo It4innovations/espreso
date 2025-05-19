@@ -15,6 +15,7 @@ namespace espreso {
 template <typename TEBoundaries, typename TEData> class serializededata;
 struct Element;
 
+
 struct BoundaryElementData: public NamedData {
     enum class Type {
         NODES,

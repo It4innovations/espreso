@@ -270,18 +270,18 @@ bool StructuralMechanics::analyze(const step::Step &step)
             if (info::mesh->dimension == 2) {
                 switch (settings.element_behaviour) {
                 case StructuralMechanicsConfiguration::ELEMENT_BEHAVIOUR::PLANE_STRAIN:
-                    eslog::info("     ELEMENT BEHAVIOR:                                                           PLANE STRAIN \n");
+                    eslog::info("    ELEMENT BEHAVIOR:                                                            PLANE STRAIN \n");
                     break;
                 case StructuralMechanicsConfiguration::ELEMENT_BEHAVIOUR::PLANE_STRESS:
-                    eslog::info("     ELEMENT BEHAVIOR:                                                           PLANE STRESS \n");
+                    eslog::info("    ELEMENT BEHAVIOR:                                                            PLANE STRESS \n");
                     break;
                 case StructuralMechanicsConfiguration::ELEMENT_BEHAVIOUR::PLANE_STRESS_WITH_THICKNESS:
-                    eslog::info("     ELEMENT BEHAVIOR:                                            PLANE STRESS WITH THICKNESS \n");
-                    correct &= checkElementParameter("THICKNESS", settings.thickness);
+                    eslog::info("    ELEMENT BEHAVIOR:                                             PLANE STRESS WITH THICKNESS \n");
+                    correct &= checkElementParameter("  THICKNESS", settings.thickness);
                     break;
                 case StructuralMechanicsConfiguration::ELEMENT_BEHAVIOUR::AXISYMMETRIC:
-                    eslog::info("     ELEMENT BEHAVIOR:                                                           AXISYMMETRIC \n");
-                    correct &= checkElementParameter("THICKNESS", settings.thickness);
+                    eslog::info("    ELEMENT BEHAVIOR:                                                            AXISYMMETRIC \n");
+                    correct &= checkElementParameter("  THICKNESS", settings.thickness);
                     break;
                 }
                 eslog::info("                                                                                               \n");
@@ -293,16 +293,16 @@ bool StructuralMechanics::analyze(const step::Step &step)
 
             switch (mat->elasticity_properties.material_model) {
             case ElasticityPropertiesConfiguration::MATERIAL_MODEL::KIRCHHOFF:
-                eslog::info("       MATERIAL MODEL:                                                               KIRCHHOFF \n");
-                eslog::info("                                                                                               \n");
+                eslog::info("       MATERIAL MODEL:                                                              KIRCHHOFF \n");
+                eslog::info("                                                                                              \n");
                 break;
             case ElasticityPropertiesConfiguration::MATERIAL_MODEL::NEO_HOOKEAN_CMP:
-                eslog::info("       MATERIAL MODEL:                                                COMPRESSIBLE NEO-HOOKEAN \n");
-                eslog::info("                                                                                               \n");
+                eslog::info("       MATERIAL MODEL:                                               COMPRESSIBLE NEO-HOOKEAN \n");
+                eslog::info("                                                                                              \n");
                 break;
             case ElasticityPropertiesConfiguration::MATERIAL_MODEL::BONET_WOOD:
-                eslog::info("       MATERIAL MODEL:                                                              BONET-WOOD \n");
-                eslog::info("                                                                                               \n");
+                eslog::info("       MATERIAL MODEL:                                                             BONET-WOOD \n");
+                eslog::info("                                                                                              \n");
                 break;
             }
             correct &= checkExpression("EX", mat->elasticity_properties.young_modulus.get(0, 0));
@@ -375,6 +375,14 @@ bool StructuralMechanics::analyze(const step::Step &step)
                 eslog::info("  %s%*s \n", region->name.c_str(), 91 - region->name.size(), "");
                 eslog::info("   %25s:  %62s \n", "FORCE", "EXTERNAL");
             }
+            if (StringCompare::caseInsensitiveEq(region->data[i]->name, "PRESSURE")) {
+                eslog::info("  %s%*s \n", region->name.c_str(), 91 - region->name.size(), "");
+                eslog::info("   %25s:  %62s \n", "PRESSURE", "EXTERNAL");
+            }
+            if (StringCompare::caseInsensitiveEq(region->data[i]->name, "STRESS")) {
+                eslog::info("  %s%*s \n", region->name.c_str(), 91 - region->name.size(), "");
+                eslog::info("   %25s:  %62s \n", "STRESS", "EXTERNAL");
+            }
         }
     }
     for (auto pressure = configuration.pressure.begin(); pressure != configuration.pressure.end(); ++pressure) {
@@ -445,10 +453,16 @@ bool StructuralMechanics::analyze(const step::Step &step)
 
     for(size_t r = 1; r < info::mesh->boundaryRegions.size(); ++r) {
         const BoundaryRegionStore *region = info::mesh->boundaryRegions[r];
-        BoundaryElementData *force = nullptr;
+        BoundaryElementData *externalForce = nullptr, *externalPressure = nullptr, *externalStress = nullptr;
         for (size_t i = 0; i < region->data.size(); ++i) {
             if (StringCompare::caseInsensitiveEq(region->data[i]->name, "FORCE")) {
-                force = region->data[i];
+                externalForce = region->data[i];
+            }
+            if (StringCompare::caseInsensitiveEq(region->data[i]->name, "PRESSURE")) {
+                externalPressure = region->data[i];
+            }
+            if (StringCompare::caseInsensitiveEq(region->data[i]->name, "STRESS")) {
+                externalStress = region->data[i];
             }
         }
         if (info::mesh->boundaryRegions[r]->dimension) {
@@ -460,8 +474,11 @@ bool StructuralMechanics::analyze(const step::Step &step)
                 if (pressure != configuration.pressure.end()) {
                     faceKernels[r][i].pressure.activate(pressure->second.pressure, pressure->second.direction, settings.element_behaviour);
                 }
-                if (force) {
-                    faceKernels[r][i].force.activate(force->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
+                if (externalPressure) {
+                    faceKernels[r][i].normalPressure.activate(externalPressure->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
+                }
+                if (externalStress) {
+                    faceKernels[r][i].pressure.activate(externalStress->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
                 }
             }
         }
@@ -469,8 +486,8 @@ bool StructuralMechanics::analyze(const step::Step &step)
             nodeKernels[r][t].force.activate(getExpression(region->name, configuration.force));
             nodeKernels[r][t].harmonicForce.activate(getExpression(region->name, configuration.harmonic_force), settings.element_behaviour);
             nodeKernels[r][t].coordinates.activate(region->nodes->cbegin(t), region->nodes->cend(), false);
-            if (force && info::mesh->boundary[r]->dimension == 0) {
-                nodeKernels[r][t].force.activate(force->data.data(), 0, 0, region->nodes->cbegin(t), region->nodes->cend(t));
+            if (externalForce) {
+                faceKernels[r][t].force.activate(externalForce->data.data(), region->nodes->cbegin(t), region->nodes->cend(t));
             }
         }
     }
@@ -497,6 +514,8 @@ bool StructuralMechanics::analyze(const step::Step &step)
             faceKernels[r][i].surface = surface[r];
         }
     }
+
+    eslog::info("  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  -  \n");
     printElementVolume(volume);
     printBoundarySurface(surface);
 

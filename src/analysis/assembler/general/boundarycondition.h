@@ -18,14 +18,18 @@ struct BoundaryCondition: public SubKernel {
     ECFExpressionVector *expressionVector;
 
     // external
-    serializededata<esint, esint>::const_iterator enodes, end;
     double *source;
-    esint offset, size;
+    struct {
+        serializededata<esint, esint>::const_iterator enodes = info::mesh->boundaryRegions.front()->nodes->cbegin();
+        serializededata<esint, esint>::const_iterator end = info::mesh->boundaryRegions.front()->nodes->cend();
+    } map;
+    struct {
+        esint begin = 0, end = 0;
+    } interval;
 
     BoundaryCondition()
     : expression(nullptr), expressionVector(nullptr),
-      enodes(info::mesh->boundaryRegions.front()->nodes->cbegin()), end(info::mesh->boundaryRegions.front()->nodes->cbegin()),
-      source(nullptr), offset(0), size(0)
+      source(nullptr)
     {
         isconst = false;
         action = SubKernel::ASSEMBLE | SubKernel::REASSEMBLE | SubKernel::ITERATION;
@@ -51,22 +55,21 @@ struct BoundaryCondition: public SubKernel {
         }
     }
 
-    void activate(double *source, esint offset, esint size, serializededata<esint, esint>::const_iterator enodes, serializededata<esint, esint>::const_iterator end)
+    void activate(double *source, serializededata<esint, esint>::const_iterator enodes, serializededata<esint, esint>::const_iterator end)
     {
         this->source = source;
-        this->offset = offset;
-        this->size = size;
-        this->enodes = enodes;
-        this->end = end;
+        map.enodes = enodes;
+        map.end = end;
+        interval.begin = interval.end = 0;
         this->isconst = false;
         this->isactive = 1;
     }
 
-    void activate(double *source, esint offset, esint size)
+    void activate(double *source, esint begin, esint end)
     {
         this->source = source;
-        this->offset = offset;
-        this->size = size;
+        interval.begin = begin;
+        interval.end = end;
         this->isconst = false;
         this->isactive = 1;
     }

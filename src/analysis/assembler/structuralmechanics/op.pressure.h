@@ -7,7 +7,7 @@
 
 namespace espreso {
 
-struct Pressure: public SubKernel {
+struct Pressure: public BoundaryCondition {
     BoundaryCondition pressure;
     BoundaryCondition direction;
 
@@ -27,7 +27,29 @@ struct Pressure: public SubKernel {
         this->needCoordinates = this->pressure.needCoordinates && this->direction.needCoordinates;
     }
 
+    void activate(double *source, esint begin, esint end)
+    {
+        BoundaryCondition::activate(source, begin, end);
+    }
+
     StructuralMechanicsGlobalSettings::ELEMENT_BEHAVIOUR behaviour;
+};
+
+template <size_t nodes, size_t ndim>
+struct pressureSetter: Pressure {
+    pressureSetter(const Pressure &base): Pressure(base) {}
+
+    template <typename Element>
+    void simd(Element &element)
+    {
+        for (size_t s = 0; s < SIMD::size; ++s, ++interval.begin) {
+            if (interval.begin == interval.end) break;
+            element.ecf.pressure.pressure[s] = 1;
+            for (size_t d = 0; d < ndim; ++d) {
+                element.ecf.pressure.direction[d][s] = source[ndim * interval.begin + d];
+            }
+        }
+    }
 };
 
 template <size_t nodes, size_t ndim> struct PressureKernel;

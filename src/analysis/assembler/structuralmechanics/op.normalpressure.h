@@ -21,7 +21,26 @@ struct NormalPressure: BoundaryCondition {
         BoundaryCondition::activate(expression);
     }
 
+    void activate(double *source, esint begin, esint end)
+    {
+        BoundaryCondition::activate(source, begin, end);
+    }
+
     StructuralMechanicsGlobalSettings::ELEMENT_BEHAVIOUR behaviour;
+};
+
+template <size_t nodes>
+struct NormalPressureSetter: NormalPressure {
+    NormalPressureSetter(const NormalPressure &base): NormalPressure(base) {}
+
+    template <typename Element>
+    void simd(Element &element)
+    {
+        for (size_t s = 0; s < SIMD::size; ++s, ++interval.begin) {
+            if (interval.begin == interval.end) break;
+            element.ecf.normalPressure[s] = source[interval.begin];
+        }
+    }
 };
 
 template <size_t nodes, size_t ndim> struct NormalPressureKernel;

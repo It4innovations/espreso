@@ -17,6 +17,7 @@
 
 namespace espreso {
 
+// from x to X
 static void tria3ReferenceCoords(const Matrix_Dense<double> &vertices, const Matrix_Dense<double> &points, Matrix_Dense<double> &result)
 {
     // assume non-zero denominator

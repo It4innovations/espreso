@@ -173,7 +173,7 @@ bool Assembler::checkExpression(const std::string &name, ECFExpression &expressi
         }
         expression.evaluator = Evaluator::create(expression.value);
     }
-    if (expression.evaluator->parameters.size()) {
+    if (expression.evaluator->parameters.size() > 1) {
         eslog::info("   %25s:  %62s \n", name.c_str(), expression.value.c_str());
     } else {
         eslog::info("   %25s:  %62g \n", name.c_str(), expression.evaluator->evaluate());
@@ -196,6 +196,10 @@ bool Assembler::checkElementParameter(const std::string &name, std::map<std::str
 {
     for (auto s = settings.begin(); s != settings.end(); ++s) {
         info::mesh->eregion(s->first);
+    }
+    if (settings.size() == 0) {
+        eslog::warning("  %s%*s \n", name.c_str(), 91 - name.size(), "UNKNOWN");
+        return false;
     }
     if (settings.size() == 1 && StringCompare::caseInsensitiveEq(settings.begin()->first, "ALL_ELEMENTS")) {
         return checkExpression(name, settings.begin()->second);

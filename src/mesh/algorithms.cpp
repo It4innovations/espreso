@@ -43,7 +43,7 @@ bool mesh::getSimpleInterfaceLine(const LineP2 &from, const LinePVN &to, double 
     return true;
 }
 
-void mesh::getCommonInterface2D(const SimpleMesh2D &from, const SimpleMesh2D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceLine> &interface)
+void mesh::getCommonInterface(const SimpleMesh2D &from, const SimpleMesh2D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceLine> &interface)
 {
     auto minmax = [] (const SimpleMesh2D &mesh, esint e) {
         Point min = mesh.coordinates[mesh.nodes[mesh.offset[e]]], max = min;
@@ -117,8 +117,32 @@ void mesh::getCommonInterface2D(const SimpleMesh2D &from, const SimpleMesh2D &to
     }
 }
 
-void mesh::getCommonInterface3D(const SimpleMesh3D &from, const SimpleMesh3D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceTriangle> &interface)
+void mesh::fromFacesToNodes(std::vector<SimpleInterfaceLine> &interface, const SimpleMesh2D &from, const std::vector<double> &dataFrom, const SimpleMesh2D &to, std::vector<double> &dataTo)
+{
+//    printf("FROM:\n");
+//    for (esint i = 0; i < from.size; ++i) {
+//        printf("%d: %.4f\n", i, dataFrom[i]);
+//    }
+    for (size_t i = 0; i < interface.size(); ++i) {
+//        printf("INTERFACE %3d %.3f %.3f TO %3d %.3f %.3f\n", interface[i].from.element, interface[i].from.begin, interface[i].from.end, interface[i].to.element, interface[i].to.begin, interface[i].to.end);
+        dataTo[interface[i].to.element] += (interface[i].to.end - interface[i].to.begin) * dataFrom[interface[i].from.element];
+    }
+//
+//    printf("TO:\n");
+//    for (esint i = 0; i < to.size; ++i) {
+//        printf("%d: %.4f\n", i, dataTo[i]);
+//    }
+}
+
+void mesh::getCommonInterface(const SimpleMesh3D &from, const SimpleMesh3D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceTriangle> &interface)
 {
 
+}
+
+void mesh::fromFacesToNodes(std::vector<SimpleInterfaceTriangle> &interface, const SimpleMesh3D &from, const std::vector<double> &dataFrom, const SimpleMesh3D &to, std::vector<double> &dataTo)
+{
+    for (size_t i = 0; i < interface.size(); ++i) {
+        printf("FROM %3d %.3f %.3f TO %3d %.3f %.3f\n", interface[i].from.element, interface[i].from.begin, interface[i].from.end, interface[i].to.element, interface[i].to.begin, interface[i].to.end);
+    }
 }
 
