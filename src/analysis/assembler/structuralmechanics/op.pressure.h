@@ -35,9 +35,9 @@ struct Pressure: public BoundaryCondition {
     StructuralMechanicsGlobalSettings::ELEMENT_BEHAVIOUR behaviour;
 };
 
-template <size_t nodes, size_t ndim>
-struct pressureSetter: Pressure {
-    pressureSetter(const Pressure &base): Pressure(base) {}
+template <size_t ndim>
+struct PressureSetter: Pressure {
+    PressureSetter(const Pressure &base): Pressure(base) {}
 
     template <typename Element>
     void simd(Element &element)

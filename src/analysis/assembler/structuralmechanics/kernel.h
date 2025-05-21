@@ -573,6 +573,7 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     NormalPressureSetter<nodes> normalPressureSetter(operators.normalPressure);
     NormalKernel<nodes, ndim, edim> normal(operators.normal);
     NormalPressureKernel<nodes, ndim> normalPressure(operators.normalPressure);
+    PressureSetter<ndim> pressureSetter(operators.pressure);
     PressureKernel<nodes, ndim> pressure(operators.pressure);
     RHSFillerKernel<nodes> outReRHS(operators.reRHSfiller);
     RHSFillerKernel<nodes> outImRHS(operators.imRHSfiller);
@@ -594,6 +595,7 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     normal.setActiveness(action);
     normalPressureSetter.setActiveness(action);
     normalPressure.setActiveness(action);
+    pressureSetter.setActiveness(action);
     pressure.setActiveness(action);
     outReRHS.setActiveness(action);
     outImRHS.setActiveness(action);
@@ -611,6 +613,9 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
 
         if (normalPressureSetter.isactive) {
             normalPressureSetter.simd(element);
+        }
+        if (pressureSetter.isactive) {
+            pressureSetter.simd(element);
         }
 
         for (size_t gp = 0; gp < gps; ++gp) {
