@@ -467,7 +467,7 @@ bool StructuralMechanics::analyze(const step::Step &step)
         }
         if (info::mesh->boundaryRegions[r]->dimension) {
             for (size_t i = 0; i < info::mesh->boundaryRegions[r]->eintervals.size(); ++i) {
-                faceKernels[r][i].coordinates.activate(region->elements->cbegin() + region->eintervals[i].begin, region->elements->cbegin() + region->eintervals[i].end, settings.element_behaviour == StructuralMechanicsGlobalSettings::ELEMENT_BEHAVIOUR::AXISYMMETRIC);
+                faceKernels[r][i].coordinates.activate(region->elements->cbegin() + region->eintervals[i].begin, region->elements->cbegin() + region->eintervals[i].end, true);
                 faceKernels[r][i].normalPressure.activate(getExpression(region->name, configuration.normal_pressure), settings.element_behaviour);
                 faceKernels[r][i].displacement.activate(region->elements->cbegin() + region->eintervals[i].begin, region->elements->cbegin() + region->eintervals[i].end, Results::displacement->data.data());
                 auto pressure = configuration.pressure.find(region->name);
@@ -485,9 +485,9 @@ bool StructuralMechanics::analyze(const step::Step &step)
         for (size_t t = 0; t < region->nodes->threads(); ++t) {
             nodeKernels[r][t].force.activate(getExpression(region->name, configuration.force));
             nodeKernels[r][t].harmonicForce.activate(getExpression(region->name, configuration.harmonic_force), settings.element_behaviour);
-            nodeKernels[r][t].coordinates.activate(region->nodes->cbegin(t), region->nodes->cend(), false);
+            nodeKernels[r][t].coordinates.activate(region->nodes->cbegin(t), region->nodes->cend(), true);
             if (externalForce) {
-                faceKernels[r][t].force.activate(externalForce->data.data(), region->nodes->cbegin(t), region->nodes->cend(t));
+                nodeKernels[r][t].force.activate(externalForce->data.data(), region->nodes->cbegin(t), region->nodes->cend(t));
             }
         }
     }
@@ -565,13 +565,14 @@ void StructuralMechanics::connect(Matrix_Base<double> *K, Matrix_Base<double> *M
     }
 
     for(size_t r = 1; r < info::mesh->boundaryRegions.size(); ++r) {
+        size_t interval = 0;
         if (info::mesh->boundaryRegions[r]->dimension) {
-            for (size_t i = 0; i < info::mesh->boundaryRegions[r]->eintervals.size(); ++i) {
-                faceKernels[r][i].reRHSfiller.activate(r, i, info::mesh->dimension, faceKernels[r][i].elements, f);
+            for (size_t i = 0; i < info::mesh->boundaryRegions[r]->eintervals.size(); ++i, ++interval) {
+                faceKernels[r][i].reRHSfiller.activate(r, interval, info::mesh->dimension, faceKernels[r][i].elements, f);
             }
         }
-        for (size_t t = 0; t < info::mesh->boundaryRegions[r]->nodes->threads(); ++t) {
-            nodeKernels[r][t].reRHSfiller.activate(r, t, info::mesh->dimension, nodeKernels[r][t].elements, f);
+        for (size_t t = 0; t < info::mesh->boundaryRegions[r]->nodes->threads(); ++t, ++interval) {
+            nodeKernels[r][t].reRHSfiller.activate(r, interval, info::mesh->dimension, nodeKernels[r][t].elements, f);
         }
     }
     for (auto it = configuration.displacement.begin(); it != configuration.displacement.end(); ++it) {
@@ -596,15 +597,16 @@ void StructuralMechanics::connect(Matrix_Base<double> *K, Matrix_Base<double> *M
     }
 
     for(size_t r = 1; r < info::mesh->boundaryRegions.size(); ++r) {
+        size_t interval = 0;
         if (info::mesh->boundaryRegions[r]->dimension) {
-            for (size_t i = 0; i < info::mesh->boundaryRegions[r]->eintervals.size(); ++i) {
-                faceKernels[r][i].reRHSfiller.activate(r, i, info::mesh->dimension, faceKernels[r][i].elements, ref);
-                faceKernels[r][i].imRHSfiller.activate(r, i, info::mesh->dimension, faceKernels[r][i].elements, imf);
+            for (size_t i = 0; i < info::mesh->boundaryRegions[r]->eintervals.size(); ++i, ++interval) {
+                faceKernels[r][i].reRHSfiller.activate(r, interval, info::mesh->dimension, faceKernels[r][i].elements, ref);
+                faceKernels[r][i].imRHSfiller.activate(r, interval, info::mesh->dimension, faceKernels[r][i].elements, imf);
             }
         }
-        for (size_t t = 0; t < info::mesh->boundaryRegions[r]->nodes->threads(); ++t) {
-            nodeKernels[r][t].reRHSfiller.activate(r, t, info::mesh->dimension, nodeKernels[r][t].elements, ref);
-            nodeKernels[r][t].imRHSfiller.activate(r, t, info::mesh->dimension, nodeKernels[r][t].elements, imf);
+        for (size_t t = 0; t < info::mesh->boundaryRegions[r]->nodes->threads(); ++t, ++interval) {
+            nodeKernels[r][t].reRHSfiller.activate(r, interval, info::mesh->dimension, nodeKernels[r][t].elements, ref);
+            nodeKernels[r][t].imRHSfiller.activate(r, interval, info::mesh->dimension, nodeKernels[r][t].elements, imf);
         }
     }
     for (auto it = configuration.displacement.begin(); it != configuration.displacement.end(); ++it) {

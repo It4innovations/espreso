@@ -15,14 +15,13 @@ namespace espreso {
 template <typename TEBoundaries, typename TEData> class serializededata;
 struct Element;
 
-
 struct BoundaryElementData: public NamedData {
     enum class Type {
         NODES,
         ELEMENTS
-    };
+    } type;
 
-    BoundaryElementData(int dimension, Type type, DataType datatype, const std::string &name): NamedData(dimension, datatype, name) {}
+    BoundaryElementData(int dimension, Type type, DataType datatype, const std::string &name): NamedData(dimension, datatype, name), type(type) {}
 };
 
 struct BoundaryRegionStore: public RegionStore {

@@ -1,5 +1,7 @@
 
 #include "algorithms.h"
+#include "analysis/assembler/general/basefunctions.h"
+#include "analysis/assembler/general/op.integration.h"
 #include "basis/structures/intervaltree.h"
 #include "esinfo/eslog.h"
 #include "esinfo/ecfinfo.h"
@@ -32,8 +34,8 @@ bool mesh::getSimpleInterfaceLine(const LineP2 &from, const LinePVN &to, double 
     if (b2 < b1) {
         interface.from.begin = 1 < b1 ? (b1 - 1) / (b1 - b2) : 0;
         interface.from.end   = b2 < 0 ? (b1 - 0) / (b1 - b2) : 1;
-        interface.to.begin = b2 < 0 ? 0 : b2;
-        interface.to.end   = 1 < b1 ? 1 : b1;
+        interface.to.end   = b2 < 0 ? 0 : b2;
+        interface.to.begin = 1 < b1 ? 1 : b1;
     } else {
         interface.from.begin = b1 < 0 ? (0 - b1) / (b2 - b1) : 0;
         interface.from.end   = 1 < b2 ? (1 - b1) / (b2 - b1) : 1;
@@ -54,7 +56,7 @@ void mesh::getCommonInterface(const SimpleMesh2D &from, const SimpleMesh2D &to, 
     };
 
     std::vector<Point> emin, emax;
-    for (esint e = 0; e < from.size; ++e) {
+    for (esint e = 0; e < from.esize; ++e) {
         auto [min, max] = minmax(from, e);
         emin.push_back(min);
         emax.push_back(max);
@@ -64,7 +66,7 @@ void mesh::getCommonInterface(const SimpleMesh2D &from, const SimpleMesh2D &to, 
     SimpleInterfaceLine interfaceLine;
 
     std::vector<esint> intervals;
-    for (esint e = 0; e < to.size; ++e) {
+    for (esint e = 0; e < to.esize; ++e) {
         auto [min, max] = minmax(to, e);
         interfaceLine.to.element = e;
         switch (to.epointer[e]->code) {
@@ -117,21 +119,78 @@ void mesh::getCommonInterface(const SimpleMesh2D &from, const SimpleMesh2D &to, 
     }
 }
 
-void mesh::fromFacesToNodes(std::vector<SimpleInterfaceLine> &interface, const SimpleMesh2D &from, const std::vector<double> &dataFrom, const SimpleMesh2D &to, std::vector<double> &dataTo)
+template <Element::CODE> static void PHI(double N[], double dN[][1], double r);
+template <Element::CODE> static void PSI(double N[], double dN[][1], double r);
+
+template<>
+void PHI<Element::CODE::LINE2>(double N[], double dN[][1], double r)
 {
-//    printf("FROM:\n");
-//    for (esint i = 0; i < from.size; ++i) {
-//        printf("%d: %.4f\n", i, dataFrom[i]);
-//    }
-    for (size_t i = 0; i < interface.size(); ++i) {
-//        printf("INTERFACE %3d %.3f %.3f TO %3d %.3f %.3f\n", interface[i].from.element, interface[i].from.begin, interface[i].from.end, interface[i].to.element, interface[i].to.begin, interface[i].to.end);
-        dataTo[interface[i].to.element] += (interface[i].to.end - interface[i].to.begin) * dataFrom[interface[i].from.element];
+    N[0]     = 0.5 * (1 - r);
+    N[1]     = 0.5 * (1 + r);
+    dN[0][0] = 0.5 * (  - 1);
+    dN[1][0] = 0.5 * (  + 1);
+}
+
+void mesh::nonUniformMappingFacesToNodes(std::vector<SimpleInterfaceLine> &interface, const SimpleMesh2D &from, const std::vector<double> &dataFrom, const SimpleMesh2D &to, std::vector<double> &dataTo)
+{
+    int dim = dataFrom.size() / from.esize;
+    constexpr Element::CODE code = Element::CODE::LINE2;
+    constexpr size_t nodes = 2;
+    constexpr size_t gps = 2;
+    constexpr size_t ndim = 2;
+    constexpr size_t edim = 1;
+    GeneralBoundary<nodes, gps, ndim, edim> phi, phiTo;
+    IntegrationKernel<nodes, ndim, edim> integration;
+
+    for (size_t gp = 0; gp < gps; ++gp) {
+        phi.w[gp] = GaussePoints<gps>::w[gp];
+        PHI<code>(phi.N[gp], phi.dN[gp], GaussePoints<gps>::gps[gp]);
     }
-//
-//    printf("TO:\n");
-//    for (esint i = 0; i < to.size; ++i) {
-//        printf("%d: %.4f\n", i, dataTo[i]);
-//    }
+
+    constexpr bool print = false;
+    if constexpr (print) {
+        printf("FROM:\n");
+        for (esint i = 0; i < from.esize; ++i) {
+            for (int d = 0; d < dim; ++d) {
+                printf(" %+8.4e", dataFrom[dim * i + d]);
+            }
+            printf("\n");
+        }
+    }
+
+    std::fill(dataTo.begin(), dataTo.end(), 0);
+    for (size_t i = 0; i < interface.size(); ++i) {
+        esint s = interface[i].to.element;
+        esint f = interface[i].from.element;
+
+        // generalize to other elements
+        LinePV pv(to.coordinates[to.nodes[to.offset[s]]], to.coordinates[to.nodes[to.offset[s] + 1]]);
+        Point p0 = pv.p + pv.v * interface[i].to.begin, p1 = pv.p + pv.v * interface[i].to.end;
+
+        phi.coords.node[0][0][0] = p0.x; phi.coords.node[1][0][0] = p1.x;
+        phi.coords.node[0][1][0] = p0.y; phi.coords.node[1][1][0] = p1.y;
+
+        for (size_t gp = 0; gp < gps; ++gp) {
+            PHI<code>(phiTo.N[gp], phiTo.dN[gp], 2 * interface[i].to.begin + (GaussePoints<gps>::gps[gp] + 1) * (interface[i].to.end - interface[i].to.begin) - 1);
+            integration.coords(phi, gp);
+            for (int n = 0; n < to.epointer[s]->nodes; ++n) {
+                esint I = to.nodes[to.offset[s] + n];
+                for (int d = 0; d < dim; ++d) {
+                    dataTo[I * dim + d] += phi.det[0] * phi.w[gp] * phiTo.N[gp][n] * dataFrom[f * dim + d];
+                }
+            }
+        }
+    }
+
+    if constexpr (print) {
+        printf("TO:\n");
+        for (esint i = 0; i < to.nsize; ++i) {
+            for (int d = 0; d < dim; ++d) {
+                printf(" %+8.4e", dataTo[dim * i + d]);
+            }
+            printf("\n");
+        }
+    }
 }
 
 void mesh::getCommonInterface(const SimpleMesh3D &from, const SimpleMesh3D &to, double maxGap, double maxAngle, std::vector<SimpleInterfaceTriangle> &interface)
@@ -139,10 +198,11 @@ void mesh::getCommonInterface(const SimpleMesh3D &from, const SimpleMesh3D &to, 
 
 }
 
-void mesh::fromFacesToNodes(std::vector<SimpleInterfaceTriangle> &interface, const SimpleMesh3D &from, const std::vector<double> &dataFrom, const SimpleMesh3D &to, std::vector<double> &dataTo)
+void mesh::nonUniformMapping(std::vector<SimpleInterfaceTriangle> &interface, const SimpleMesh3D &from, const std::vector<double> &dataFrom, const SimpleMesh3D &to, std::vector<double> &dataTo)
 {
     for (size_t i = 0; i < interface.size(); ++i) {
         printf("FROM %3d %.3f %.3f TO %3d %.3f %.3f\n", interface[i].from.element, interface[i].from.begin, interface[i].from.end, interface[i].to.element, interface[i].to.begin, interface[i].to.end);
     }
 }
+
 

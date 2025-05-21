@@ -28,10 +28,9 @@ DataExchangeConfiguration::DataExchangeConfiguration()
             .setdescription({ "Maximal angle between interfaces." })
             .setdatatype({ ECFDataType::FLOAT }));
 
-    scale = 1;
-    REGISTER(scale, ECFMetaData()
-            .setdescription({ "Scale read/write data." })
-            .setdatatype({ ECFDataType::FLOAT }));
+    dummy_function.x.value = "1";
+    REGISTER(dummy_function, ECFMetaData()
+            .setdescription({ "Dummy function written by dummy coupler." }));
 
     read.force = false;
     ecfdescription->registerParameter("force", read.force, ECFMetaData()

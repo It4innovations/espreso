@@ -2,9 +2,11 @@
 #include "boundaryregionstore.h"
 
 #include "esinfo/envinfo.h"
+#include "esinfo/meshinfo.h"
 #include "basis/containers/serializededata.h"
 #include "basis/utilities/packing.h"
 #include "mesh/mesh.h"
+#include "mesh/store/nodestore.h"
 #include "wrappers/simd/simd.h"
 
 using namespace espreso;
@@ -59,7 +61,7 @@ BoundaryElementData* BoundaryRegionStore::appendData(int dimension, BoundaryElem
 {
     this->data.push_back(new BoundaryElementData(dimension, type, datatype, toOutput ? name : std::string()));
     data.back()->restriction = restriction;
-    size_t size = type == BoundaryElementData::Type::NODES ? nodes->structures() : elements->structures();
+    size_t size = type == BoundaryElementData::Type::NODES ? info::mesh->nodes->size : elements->structures();
     data.back()->data.reserve((size + SIMD::size) * dimension);
     data.back()->data.resize(size * dimension);
     return this->data.back();

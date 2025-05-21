@@ -28,13 +28,13 @@ GENERATOR {
     START_Y                    0;
 
     LENGTH_X                  .1;
-    LENGTH_Y                   1;
+    LENGTH_Y                   2;
 
 #    PROJECTION_X    X - 0.2 * (1 - Y) * Y;
 
     NODES {
-      X0   <0   , 0.1> <0 , 0> <0 , 0>;
-      X1   <0.1 , 0.1> (0 , 1) <0 , 0>;
+      X0   <0  , .1> <0 , 0> <0 , 0>;
+      X1   <.1 , .1> (0 , 2) <0 , 0>;
     }
 
     ELEMENT_TYPE          [ARG0];
@@ -63,20 +63,11 @@ COUPLING {
   CONFIGURATION      precice-config.xml;
   SOLVER                          Solid;
   MESH                       Solid-Mesh;
-#  CENTERS            Solid-Mesh-Centers;
 
   EXCHANGE {
     Solid-Mesh {
       DISPLACEMENT;
-    }
-    Fluid-Mesh-Nodes {
-      DIRECT;
-    }
-    Fluid-Mesh-Centers {
-      DIRECT;
-      CENTERS;
-
-      PRESSURE;
+      FORCE;
     }
   }
 }
@@ -84,15 +75,16 @@ COUPLING {
 COUPLING_DUMMY {
   CONFIGURATION      precice-config.xml;
   SOLVER                          Fluid;
-  MESH                 Fluid-Mesh-Nodes;
-  CENTERS            Fluid-Mesh-Centers;
+  MESH                       Fluid-Mesh;
 
   EXCHANGE {
-    Fluid-Mesh-Nodes {
+    Fluid-Mesh {
       DISPLACEMENT;
     }
-    Fluid-Mesh-Centers {
-      PRESSURE;
+    Fluid-Mesh {
+      DUMMY_FUNCTION { X COORDINATE_X < 0.01 ? 1e2 * COORDINATE_Y : 0; }
+
+      FORCE;
     }
   }
 }

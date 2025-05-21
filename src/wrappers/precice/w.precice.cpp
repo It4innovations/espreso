@@ -171,9 +171,11 @@ static void getMesh(PreciceWrapper &w)
             case 2: c = Point(centers->buffer[2 * i], centers->buffer[2 * i + 1], 0); break;
             case 3: c = Point(centers->buffer[3 * i], centers->buffer[3 * i + 1], centers->buffer[3 * i + 2]); break;
             }
+//            printf("CENTER: %.2f %.2f\n", c.x, c.y);
             closest.clear();
             // simple but not robust approach!!!
-            ntree.getNClosest(c, 4, closest);
+            ntree.getNClosest(c, 8, closest);
+            closest.erase(std::unique(closest.begin(), closest.end(), [&] (size_t i, size_t j) { return w.couplingInterface.points[i] == w.couplingInterface.points[j]; }), closest.end());
             Point cc; bool hasCenter = false;
             for (size_t n = 0; !hasCenter && n < closest.size();) {
                 w.couplingInterface.elements.push_back(closest[n]);
@@ -223,8 +225,8 @@ static void getMesh(PreciceWrapper &w)
 
         switch (info::mesh->dimension) {
         case 2: {
-            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
-            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().size(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
             mesh::getCommonInterface(from, to, gap, angle, w.interface2D);
         } break;
         case 3: {
@@ -238,31 +240,30 @@ static void getMesh(PreciceWrapper &w)
 
 static void readData(PreciceWrapper &w, double dt)
 {
-    auto read = [&] (const std::string &mesh, const std::string &data, int dim, double scale) {
-        w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].data[data]->data);
-        for (size_t i = 0; i < w.mesh[mesh].data[data]->data.size(); ++i) {
-            w.mesh[mesh].data[data]->data[i] *= scale;
-        }
-        for (size_t i = 0; i < w.mesh[mesh].empty.size(); ++i) {
+    auto read = [&] (const std::string &mesh, const std::string &data, int dim) {
+        w.mesh[mesh].buffer.resize(w.mesh[mesh].ids.size() * dim);
+        w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].buffer);
+        std::fill(w.mesh[mesh].data[data]->data.begin(), w.mesh[mesh].data[data]->data.end(), 0);
+        for (size_t n = 0; n < w.surface->nodes->datatarray().size(); ++n) {
             for (int d = 0; d < dim; ++d) {
-               w.mesh[mesh].data[data]->data[dim * w.mesh[mesh].empty[i] + d] = 0;
+                w.mesh[mesh].data[data]->data[dim * w.surface->nodes->datatarray()[n] + d] = w.mesh[mesh].buffer[dim * n + d];
             }
         }
     };
 
-    auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim, double scale) {
+    auto readDirect = [&] (const std::string &mesh, const std::string &data, int dim) {
         w.mesh[mesh].buffer.resize(w.mesh[mesh].ids.size() * dim);
         w.precice.readData(mesh, data, w.mesh[mesh].ids, dt, w.mesh[mesh].buffer);
         switch (info::mesh->dimension) {
         case 2: {
-            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
-            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
-            mesh::fromFacesToNodes(w.interface2D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
+            SimpleMesh2D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh2D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().size(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            mesh::nonUniformMappingFacesToNodes(w.interface2D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
         } break;
         case 3: {
             SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
             SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
-            mesh::fromFacesToNodes(w.interface3D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
+            mesh::nonUniformMapping(w.interface3D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
         } break;
         }
     };
@@ -270,33 +271,32 @@ static void readData(PreciceWrapper &w, double dt)
     int dim = info::mesh->dimension;
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (data->second.direct) {
-            if (data->second.read.force)    { readDirect(data->first, "Force"   , dim, data->second.scale); }
-            if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1, data->second.scale); }
-            if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim, data->second.scale); }
+            if (data->second.read.force)    { readDirect(data->first, "Force"   , dim); }
+            if (data->second.read.pressure) { readDirect(data->first, "Pressure",   1); }
+            if (data->second.read.stress)   { readDirect(data->first, "Stress"  , dim); }
         } else {
-            if (data->second.read.force)    { read(data->first, "Force"   , dim, data->second.scale); }
-            if (data->second.read.pressure) { read(data->first, "Pressure",   1, data->second.scale); }
-            if (data->second.read.stress)   { read(data->first, "Stress"  , dim, data->second.scale); }
+            if (data->second.read.force)    { read(data->first, "Force"   , dim); }
+            if (data->second.read.pressure) { read(data->first, "Pressure",   1); }
+            if (data->second.read.stress)   { read(data->first, "Stress"  , dim); }
         }
     }
 }
 
 static void writeData(PreciceWrapper &w)
 {
-    auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin, double scale) {
+    auto write = [&] (const std::string &mesh, const std::string &data, NodeData *origin) {
         for (size_t i = 0; i < w.mesh[mesh].ids.size(); ++i) {
             for (int d = 0; d < info::mesh->dimension; ++d) {
-//                w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = scale * origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
                 w.mesh[mesh].data[data]->data[i * info::mesh->dimension + d] = origin->data[w.surface->nodes->datatarray()[i] * info::mesh->dimension + d];
             }
         }
-        w.precice.writeData(mesh, data, w.mesh[mesh].ids, w.mesh[mesh].data[data]->data);
+        w.precice.writeData(mesh, data, w.mesh[mesh].ids, precice::span(w.mesh[mesh].data[data]->data.data(), w.mesh[mesh].ids.size() * info::mesh->dimension));
     };
 
     for (auto data = w.configuration.exchange.cbegin(); data != w.configuration.exchange.cend(); ++data) {
         if (!data->second.centers) {
-            if (data->second.write.displacement) { write(data->first, "Displacement", Precice::displacement, data->second.scale); }
-            if (data->second.write.velocity)     { write(data->first, "Velocity"    , Precice::velocity    , data->second.scale); }
+            if (data->second.write.displacement) { write(data->first, "Displacement", Precice::displacement); }
+            if (data->second.write.velocity)     { write(data->first, "Velocity"    , Precice::velocity    ); }
         } else {
             // TODO
         }
@@ -322,9 +322,13 @@ Precice::Precice(const CouplingConfiguration &configuration)
     getMesh(*wrapper);
 
     auto resize = [&] (const std::string &mesh, const std::string &data, int dim, bool center) {
-        BoundaryElementData::Type type = center ? BoundaryElementData::Type::ELEMENTS : BoundaryElementData::Type::NODES;
-        NamedData::DataType datatype = dim == 1 ? NamedData::DataType::SCALAR : NamedData::DataType::VECTOR;
-        wrapper->mesh[mesh].data[data] = wrapper->surface->appendData(dim, type, datatype, data);
+        if (center) {
+            // data in centers are always converted to Force by mortar interface
+            wrapper->mesh[mesh].data[data] = wrapper->surface->appendData(dim, BoundaryElementData::Type::NODES, NamedData::DataType::VECTOR, "Force");
+        } else {
+            NamedData::DataType datatype = dim == 1 ? NamedData::DataType::SCALAR : NamedData::DataType::VECTOR;
+            wrapper->mesh[mesh].data[data] = wrapper->surface->appendData(dim, BoundaryElementData::Type::NODES, datatype, data);
+        }
     };
 
     for (auto data = configuration.exchange.cbegin(); data != configuration.exchange.cend(); ++data) {
@@ -397,18 +401,23 @@ void Precice::dummy()
 {
     if (wrapper == nullptr) { return; }
 #ifdef HAVE_PRECICE
-    auto _write = [&] (const std::string &mesh, const std::string &data, int dim) {
-        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim);
+    auto _write = [&] (const std::string &mesh, const std::string &data, const ECFExpressionVector &fnc, int dim) {
+        wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim, 0);
         auto enodes = wrapper->surface->elements->cbegin();
+
         for (size_t e = 0; e < wrapper->surface->elements->structures(); ++e, ++enodes) {
             Point c;
             for (auto n = enodes->begin(); n != enodes->end(); ++n) {
                 c += info::mesh->nodes->coordinates->datatarray()[*n];
             }
             c /= enodes->size();
-            wrapper->mesh[mesh].buffer[dim * e] = (.1 - c.x) * 10 * c.y;
+            for (int d = 0; d < dim; ++d) {
+                fnc.data[d].evaluator->getCoordinateX() = c.x;
+                fnc.data[d].evaluator->getCoordinateY() = c.y;
+                fnc.data[d].evaluator->getCoordinateZ() = c.z;
+                wrapper->mesh[mesh].buffer[dim * e + d] = fnc.data[d].evaluator->evaluate();
+            }
         }
-        printf("WRITE: %s:%s = 10 * c.y\n", mesh.c_str(), data.c_str());
         wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
     };
     auto _read = [&] (const std::string &mesh, const std::string &data, int dim, double dt) {
@@ -421,13 +430,12 @@ void Precice::dummy()
             // checkpoint
         }
         double dt = wrapper->precice.getMaxTimeStepSize();
-
         for (auto data = wrapper->configuration.exchange.cbegin(); data != wrapper->configuration.exchange.cend(); ++data) {
-            if (data->second.read.force)         { _write(data->first, "Force", info::mesh->dimension); }
-            if (data->second.read.pressure)      { _write(data->first, "Pressure", 1); }
-            if (data->second.read.stress)        { _write(data->first, "Stress", info::mesh->dimension); }
+            if (data->second.read.force)         { _write(data->first, "Force"      , data->second.dummy_function, info::mesh->dimension); }
+            if (data->second.read.pressure)      { _write(data->first, "Pressure"   , data->second.dummy_function, 1); }
+            if (data->second.read.stress)        { _write(data->first, "Stress"     , data->second.dummy_function, info::mesh->dimension); }
             if (data->second.write.displacement) { _read(data->first, "Displacement", info::mesh->dimension, dt); }
-            if (data->second.write.velocity)     { _read(data->first, "Velocity", info::mesh->dimension, dt); }
+            if (data->second.write.velocity)     { _read(data->first, "Velocity"    , info::mesh->dimension, dt); }
         }
         wrapper->precice.advance(dt);
 

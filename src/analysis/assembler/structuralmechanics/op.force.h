@@ -52,8 +52,6 @@ struct ForceSetter<1, ndim>: Force {
     }
 };
 
-
-
 template <size_t ndim> struct ForceKernel<1, ndim>: public Force {
     ForceKernel(const Force &base): Force(base) {}
 

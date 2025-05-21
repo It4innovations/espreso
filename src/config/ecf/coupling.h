@@ -3,6 +3,7 @@
 #define SRC_CONFIG_ECF_COUPLING_H_
 
 #include "config/description.h"
+#include "config/holders/expression.h"
 
 #include <string>
 #include <map>
@@ -25,9 +26,9 @@ struct DataExchangeConfiguration: public ECFDescription {
     bool direct;
     bool centers;
     double gap, angle;
-    double scale;
     DataRead read;
     DataWrite write;
+    ECFExpressionVector dummy_function;
 
     DataExchangeConfiguration();
 

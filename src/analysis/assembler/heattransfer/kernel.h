@@ -216,7 +216,7 @@ void setElementKernel(HeatTransferElementOperators &operators, SubKernel::Action
     }
 
     SIMD volume;
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     for (size_t c = 0; c < operators.chunks; ++c) {
         coordinates.simd(element);
         thickness.simd(element);
@@ -293,7 +293,7 @@ void runElementKernel(const step::Step &step, const HeatTransferElementOperators
     }
 
     // pre-processing of possible constant parameters from ecf
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     conductivity.simd(element);
     thickness.simd(element, 0);
 
@@ -424,7 +424,7 @@ void setBoundaryKernel(HeatTransferBoundaryOperators &operators, SubKernel::Acti
     IntegrationKernel<nodes, ndim, edim> integration(operators.integration);
 
     SIMD surface;
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     for (size_t c = 0; c < operators.chunks; ++c) {
         coordinates.simd(element);
         for (size_t gp = 0; gp < gps; ++gp) {
@@ -462,7 +462,7 @@ void runBoundaryKernel(const HeatTransferBoundaryOperators &operators, SubKernel
         }
     }
 
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     thickness.setActiveness(action);
 
     outRHS.setActiveness(action);

@@ -31,7 +31,7 @@ struct BaseFunctions<Element::CODE::TRIANGLE3, 6> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double w[gps] = { 0.111690794839005, 0.111690794839005, 0.111690794839005, 0.054975871827661, 0.054975871827661, 0.054975871827661 };
         double r[gps] = { 0.445948490915965, 0.445948490915965, 0.108103018168070, 0.091576213509771, 0.091576213509771, 0.816847572980459 };
@@ -78,7 +78,7 @@ struct BaseFunctions<Element::CODE::TRIANGLE6, 6> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double w[gps] = { 0.109951743655322, 0.109951743655322, 0.109951743655322, 0.223381589678011, 0.223381589678011, 0.223381589678011 };
         double r[gps] = { 0.091576213509771, 0.816847572980459, 0.091576213509771, 0.445948490915965, 0.108103018168070, 0.445948490915965 };
@@ -127,7 +127,7 @@ struct BaseFunctions<Element::CODE::TETRA4, 4> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double r[gps] = { 0.5854101966249685, 0.1381966011250105, 0.1381966011250105, 0.1381966011250105 };
         double s[gps] = { 0.1381966011250105, 0.1381966011250105, 0.1381966011250105, 0.5854101966249685 };
@@ -198,7 +198,7 @@ struct BaseFunctions<Element::CODE::TETRA10, 15> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double w[gps] = {
                 0.030283678097089 , 0.006026785714286 , 0.006026785714286 , 0.006026785714286 ,
@@ -305,7 +305,7 @@ struct BaseFunctions<Element::CODE::PYRAMID13, 14> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double v1 = 0.758786910639329015;
         double v2 = 0.795822425754222018;
@@ -376,7 +376,7 @@ struct BaseFunctions<Element::CODE::PRISMA6, 9> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double v1 = 1.0 / 6.0;
         double v2 = 4.0 / 6.0;
@@ -476,7 +476,7 @@ struct BaseFunctions<Element::CODE::PRISMA15, 9> {
     }
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         double v1 = 1.0 / 6.0;
         double v2 = 4.0 / 6.0;
@@ -524,22 +524,22 @@ double constexpr sqrt(double x)
     return sqrtNewtonRaphson(x, x, 0);
 }
 
-template <size_t gps> struct GGaussePoints;
+template <size_t gps> struct GaussePoints;
 
-template <> struct GGaussePoints<1> {
+template <> struct GaussePoints<1> {
 
     constexpr static std::array<double, 1> gps{ 0 };
     constexpr static std::array<double, 1> w  { 2 };
 };
 
-template <> struct GGaussePoints<2> {
+template <> struct GaussePoints<2> {
     constexpr static double qa = 1 / sqrt(3);
 
     constexpr static std::array<double, 2> gps{ -qa, qa };
     constexpr static std::array<double, 2> w  {   1,  1 };
 };
 
-template <> struct GGaussePoints<3> {
+template <> struct GaussePoints<3> {
     constexpr static double wa = 5 / 9.;
     constexpr static double wb = 8 / 9.;
     constexpr static double qa = sqrt(3 / 5.);
@@ -549,7 +549,7 @@ template <> struct GGaussePoints<3> {
     constexpr static std::array<double, 3> w  {  wa, wb, wa };
 };
 
-template <> struct GGaussePoints<4> {
+template <> struct GaussePoints<4> {
     constexpr static double wa = (18. - sqrt(30)) / 36.;
     constexpr static double wb = (18. + sqrt(30)) / 36.;
     constexpr static double qa = sqrt(3 / 7. + sqrt(6 / 5.) * 2 / 7.);
@@ -559,7 +559,7 @@ template <> struct GGaussePoints<4> {
     constexpr static std::array<double, 4> w  {  wa,  wb, wb, wa };
 };
 
-template <> struct GGaussePoints<5> {
+template <> struct GaussePoints<5> {
     constexpr static double wa = (322. - 13. * sqrt(70.)) / 900.;
     constexpr static double wb = (322. + 13. * sqrt(70.)) / 900.;
     constexpr static double wc = 128 / 225.;
@@ -571,7 +571,7 @@ template <> struct GGaussePoints<5> {
     constexpr static std::array<double, 5> w  {  wa,  wb, wc, wb, wa };
 };
 
-template <> struct GGaussePoints<6> {
+template <> struct GaussePoints<6> {
     constexpr static double wa = 0.171324492379170;
     constexpr static double wb = 0.360761573048139;
     constexpr static double wc = 0.467913934572691;
@@ -583,7 +583,7 @@ template <> struct GGaussePoints<6> {
     constexpr static std::array<double, 6> w  {  wa,  wb,  wc, wc, wb, wa };
 };
 
-template <> struct GGaussePoints<7> {
+template <> struct GaussePoints<7> {
     constexpr static double wa = 0.129484966168870;
     constexpr static double wb = 0.279705391489277;
     constexpr static double wc = 0.381830050505119;
@@ -597,7 +597,7 @@ template <> struct GGaussePoints<7> {
     constexpr static std::array<double, 7> w  {  wa,  wb,  wc, wd, wc, wb, wa };
 };
 
-template <> struct GGaussePoints<8> {
+template <> struct GaussePoints<8> {
     constexpr static double wa = 0.101228536290376;
     constexpr static double wb = 0.222381034453374;
     constexpr static double wc = 0.313706645877887;
@@ -972,11 +972,11 @@ template<typename E, size_t nodes>
 struct GaussPointsDegraded<E, nodes, 1>: GaussPointsDegradedSetter<E, nodes, 1> {
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         for (size_t r = 0, gp = 0; r < E::order; ++r, ++gp) {
-            element.w[gp] = GGaussePoints<E::order>::w[r];
-            GaussPointsDegradedSetter<E, nodes, 1>::set(element.N[gp], element.dN[gp], GGaussePoints<E::order>::gps[r]);
+            element.w[gp] = GaussePoints<E::order>::w[r];
+            GaussPointsDegradedSetter<E, nodes, 1>::set(element.N[gp], element.dN[gp], GaussePoints<E::order>::gps[r]);
         }
 
         double nn[3] = { -1, 1, 0 };
@@ -991,12 +991,12 @@ template<typename E, size_t nodes>
 struct GaussPointsDegraded<E, nodes, 2>: GaussPointsDegradedSetter<E, nodes, 2> {
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         for (size_t r = 0, gp = 0; r < E::order; ++r) {
             for (size_t s = 0; s < E::order; ++s, ++gp) {
-                element.w[gp] = GGaussePoints<E::order>::w[r] * GGaussePoints<E::order>::w[s];
-                GaussPointsDegradedSetter<E, nodes, 2>::set(element.N[gp], element.dN[gp], GGaussePoints<E::order>::gps[r], GGaussePoints<E::order>::gps[s]);
+                element.w[gp] = GaussePoints<E::order>::w[r] * GaussePoints<E::order>::w[s];
+                GaussPointsDegradedSetter<E, nodes, 2>::set(element.N[gp], element.dN[gp], GaussePoints<E::order>::gps[r], GaussePoints<E::order>::gps[s]);
             }
         }
 
@@ -1019,13 +1019,13 @@ template<typename E, size_t nodes>
 struct GaussPointsDegraded<E, nodes, 3>: GaussPointsDegradedSetter<E, nodes, 3> {
 
     template <typename Element>
-    static void simd(Element &element)
+    static void fill(Element &element)
     {
         for (size_t r = 0, gp = 0; r < E::order; ++r) {
             for (size_t s = 0; s < E::order; ++s) {
                 for (size_t t = 0; t < E::order; ++t, ++gp) {
-                    element.w[gp] = GGaussePoints<E::order>::w[r] * GGaussePoints<E::order>::w[s] * GGaussePoints<E::order>::w[t];
-                    GaussPointsDegradedSetter<E, nodes, 3>::set(element.N[gp], element.dN[gp], GGaussePoints<E::order>::gps[r], GGaussePoints<E::order>::gps[s], GGaussePoints<E::order>::gps[t]);
+                    element.w[gp] = GaussePoints<E::order>::w[r] * GaussePoints<E::order>::w[s] * GaussePoints<E::order>::w[t];
+                    GaussPointsDegradedSetter<E, nodes, 3>::set(element.N[gp], element.dN[gp], GaussePoints<E::order>::gps[r], GaussePoints<E::order>::gps[s], GaussePoints<E::order>::gps[t]);
                 }
             }
         }

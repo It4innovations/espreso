@@ -266,7 +266,7 @@ void setElementKernel(StructuralMechanicsElementOperators &operators, SubKernel:
     }
 
     SIMD volume;
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     for (size_t c = 0; c < operators.chunks; ++c) {
         coordinates.simd(element);
         thickness.simd(element);
@@ -352,7 +352,7 @@ void runElementKernel(const step::Step &step, StructuralMechanicsElementOperator
     }
 
     // pre-processing of possible constant parameters from ecf
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     thickness.simd(element, 0);
 
     coordinatesToGPs.setActiveness(action);
@@ -537,7 +537,7 @@ void setBoundaryKernel(StructuralMechanicsFaceOperators &operators, SubKernel::A
     normal.setActiveness(action);
 
     SIMD surface;
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
     for (size_t c = 0; c < operators.chunks; ++c) {
         coordinates.simd(element);
         for (size_t gp = 0; gp < gps; ++gp) {
@@ -588,7 +588,7 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
         }
     }
 
-    BaseFunctions<code, gps>::simd(element);
+    BaseFunctions<code, gps>::fill(element);
 
     thickness.setActiveness(action);
     displacement.setActiveness(action);

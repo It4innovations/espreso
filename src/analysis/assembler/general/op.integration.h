@@ -278,6 +278,7 @@ struct IntegrationKernel<nodes, 3, 1>: Integration {
 
 template <size_t nodes>
 struct IntegrationKernel<nodes, 2, 1>: Integration {
+    IntegrationKernel() {}
     IntegrationKernel(const Integration &base): Integration(base) {}
 
     template <typename Element>
