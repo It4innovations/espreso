@@ -88,6 +88,10 @@ HEAT_TRANSFER {
     ALL_ELEMENTS 300;
   }
 
+  THICKNESS {
+    ALL_ELEMENTS   1;
+  }
+
   STABILIZATION   CAU;
   SIGMA             0;
 
