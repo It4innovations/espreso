@@ -230,8 +230,8 @@ static void getMesh(PreciceWrapper &w)
             mesh::getCommonInterface(from, to, gap, angle, w.interface2D);
         } break;
         case 3: {
-            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
-            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().size(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
             mesh::getCommonInterface(from, to, gap, angle, w.interface3D);
         } break;
         }
@@ -261,8 +261,8 @@ static void readData(PreciceWrapper &w, double dt)
             mesh::nonUniformMappingFacesToNodes(w.interface2D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
         } break;
         case 3: {
-            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
-            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
+            SimpleMesh3D from(w.couplingInterface.epointers.size(), w.couplingInterface.points.size(), w.couplingInterface.points.data(), w.couplingInterface.offsets.data(), w.couplingInterface.elements.data(), w.couplingInterface.epointers.data());
+            SimpleMesh3D to(w.surface->elements->structures(), info::mesh->nodes->coordinates->datatarray().size(), info::mesh->nodes->coordinates->datatarray().data(), w.surface->elements->boundarytarray().data(), w.surface->elements->datatarray().data(), w.surface->epointers->datatarray().data());
             mesh::nonUniformMapping(w.interface3D, from, w.mesh[mesh].buffer, to, w.mesh[mesh].data[data]->data);
         } break;
         }
