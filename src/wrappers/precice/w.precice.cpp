@@ -401,24 +401,36 @@ void Precice::dummy()
 {
     if (wrapper == nullptr) { return; }
 #ifdef HAVE_PRECICE
-    auto _write = [&] (const std::string &mesh, const std::string &data, const ECFExpressionVector &fnc, int dim) {
+    auto _write = [&] (const std::string &mesh, const std::string &data, const ECFExpressionVector &fnc, bool centers, int dim) {
         wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim, 0);
-        auto enodes = wrapper->surface->elements->cbegin();
-
-        for (size_t e = 0; e < wrapper->surface->elements->structures(); ++e, ++enodes) {
-            Point c;
-            for (auto n = enodes->begin(); n != enodes->end(); ++n) {
-                c += info::mesh->nodes->coordinates->datatarray()[*n];
+        if (centers) {
+            auto enodes = wrapper->surface->elements->cbegin();
+            for (size_t e = 0; e < wrapper->surface->elements->structures(); ++e, ++enodes) {
+                Point c;
+                for (auto n = enodes->begin(); n != enodes->end(); ++n) {
+                    c += info::mesh->nodes->coordinates->datatarray()[*n];
+                }
+                c /= enodes->size();
+                for (int d = 0; d < dim; ++d) {
+                    fnc.data[d].evaluator->getCoordinateX() = c.x;
+                    fnc.data[d].evaluator->getCoordinateY() = c.y;
+                    fnc.data[d].evaluator->getCoordinateZ() = c.z;
+                    wrapper->mesh[mesh].buffer[dim * e + d] = fnc.data[d].evaluator->evaluate();
+                }
             }
-            c /= enodes->size();
-            for (int d = 0; d < dim; ++d) {
-                fnc.data[d].evaluator->getCoordinateX() = c.x;
-                fnc.data[d].evaluator->getCoordinateY() = c.y;
-                fnc.data[d].evaluator->getCoordinateZ() = c.z;
-                wrapper->mesh[mesh].buffer[dim * e + d] = fnc.data[d].evaluator->evaluate();
+            wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
+        } else {
+            for (size_t n = 0; n < wrapper->surface->nodes->datatarray().size(); ++n) {
+                const Point &p = info::mesh->nodes->coordinates->datatarray()[wrapper->surface->nodes->datatarray()[n]];
+                for (int d = 0; d < dim; ++d) {
+                    fnc.data[d].evaluator->getCoordinateX() = p.x;
+                    fnc.data[d].evaluator->getCoordinateY() = p.y;
+                    fnc.data[d].evaluator->getCoordinateZ() = p.z;
+                    wrapper->mesh[mesh].buffer[dim * n + d] = fnc.data[d].evaluator->evaluate();
+                }
             }
+            wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
         }
-        wrapper->precice.writeData(mesh, data, wrapper->mesh[mesh].ids, wrapper->mesh[mesh].buffer);
     };
     auto _read = [&] (const std::string &mesh, const std::string &data, int dim, double dt) {
         wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim);
@@ -431,9 +443,9 @@ void Precice::dummy()
         }
         double dt = wrapper->precice.getMaxTimeStepSize();
         for (auto data = wrapper->configuration.exchange.cbegin(); data != wrapper->configuration.exchange.cend(); ++data) {
-            if (data->second.read.force)         { _write(data->first, "Force"      , data->second.dummy_function, info::mesh->dimension); }
-            if (data->second.read.pressure)      { _write(data->first, "Pressure"   , data->second.dummy_function, 1); }
-            if (data->second.read.stress)        { _write(data->first, "Stress"     , data->second.dummy_function, info::mesh->dimension); }
+            if (data->second.read.force)         { _write(data->first, "Force"      , data->second.dummy_function, data->second.centers, info::mesh->dimension); }
+            if (data->second.read.pressure)      { _write(data->first, "Pressure"   , data->second.dummy_function, data->second.centers, 1); }
+            if (data->second.read.stress)        { _write(data->first, "Stress"     , data->second.dummy_function, data->second.centers, info::mesh->dimension); }
             if (data->second.write.displacement) { _read(data->first, "Displacement", info::mesh->dimension, dt); }
             if (data->second.write.velocity)     { _read(data->first, "Velocity"    , info::mesh->dimension, dt); }
         }
