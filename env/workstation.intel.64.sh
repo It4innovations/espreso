@@ -13,6 +13,7 @@ fi
 
 . /opt/intel/oneapi/setvars.sh
 
+ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
 . env/dependencies/gklib.sh "${build_name}" icx ifx
 . env/dependencies/metis.sh "${build_name}" icx 64

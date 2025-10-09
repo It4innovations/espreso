@@ -18,6 +18,7 @@ ml Eigen/3.4.0-GCCcore-13.2.0
 ml Python/3.11.5-GCCcore-13.2.0
 ml Boost.Python-NumPy
 
+ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
 . env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
 . env/dependencies/gklib.sh "${build_name}" gcc

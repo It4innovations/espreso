@@ -11,6 +11,7 @@ fi
 
 
 
+ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
 . env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
 . env/dependencies/gklib.sh "${build_name}" gcc

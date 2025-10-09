@@ -12,6 +12,6 @@ Source the appropriate environment script before compiling and/or running ESPRES
 
 ### Dependencies
 
-Internally, most of the environment scripts source several third-party software dependencies scripts, located in the `env/dependencies` directory. By default, the dependency scripts only setup the environment variables (like `PATH`) to make the dependency visible - if the dependency is not installed, an error is printed. To also download and install the dependencies, set `ESPRESO_DEPENDENCIES_STAGE=all` before sourcing the environment script.
+Internally, most of the environment scripts source several third-party software dependencies scripts, located in the `env/dependencies` directory. Their main purpose is to setup the environment variables (like `PATH`) to make the third-party dependencies available. Some environment scripts also download and install the dependencies without warning, and some require the user to explicitly allow the download and installation by setting `ESPRESO_DEPENDENCIES_STAGE=all` before running the environment script.
 
-The source code and binaries of the dependencies will be downloaded and installed in the `dependencies` directory. It is allowed be a symlink to some other better-suited filesystem.
+The source code and binaries of the dependencies are downloaded and installed in the `dependencies` directory. It is allowed be a symlink to some other better-suited filesystem.

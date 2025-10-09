@@ -14,6 +14,7 @@ ml OpenMPI/4.1.4-GCC-11.3.0
 ml OpenBLAS/0.3.20-GCC-11.3.0
 ml CMake/3.23.1-GCCcore-11.3.0
 
+ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
 . env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
 . env/dependencies/gklib.sh "${build_name}" gcc
