@@ -1,22 +1,23 @@
 
-buildname="build-workstation-openmpi-mkl-64"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-if [ -d build ]; then
-  curr_buildname="$(readlink -f build)"
-fi
-if [ "${curr_buildname}" != "${buildname}" ]
+build_name="workstation-openmpi-mkl-64"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
 
-. env/dependencies/install.suitesparse.sh mkl gcc gfortran
-. env/dependencies/install.gklib.sh mkl gcc
-. env/dependencies/install.metis64.sh mkl gcc
-. env/dependencies/install.parmetis64.sh mkl mpicc
-. env/dependencies/install.precice.sh mkl mpic++
+. env/dependencies/_prologue.sh
+. env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
+. env/dependencies/gklib.sh "${build_name}" gcc
+. env/dependencies/metis.sh "${build_name}" gcc 64
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/precice.sh "${build_name}" mpic++
+. env/dependencies/_epilogue.sh
 
 export CXX=mpic++
 export ES_INT_WIDTH=64

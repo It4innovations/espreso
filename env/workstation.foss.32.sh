@@ -1,22 +1,23 @@
 
-buildname="build-workstation-foss-32"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-if [ -d build ]; then
-  curr_buildname="$(readlink -f build)"
-fi
-if [ "${curr_buildname}" != "${buildname}" ]
+build_name="workstation-foss-32"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
 
-. env/dependencies/install.suitesparse.sh foss gcc gfortran
-. env/dependencies/install.gklib.sh foss gcc
-. env/dependencies/install.metis32.sh foss gcc
-. env/dependencies/install.parmetis32.sh foss mpicc
-. env/dependencies/install.precice.sh foss mpic++
+. env/dependencies/_prologue.sh
+. env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
+. env/dependencies/gklib.sh "${build_name}" gcc
+. env/dependencies/metis.sh "${build_name}" gcc 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/precice.sh "${build_name}" mpic++
+. env/dependencies/_epilogue.sh
 
 export CXX=mpic++
 export ES_INT_WIDTH=32

@@ -1,12 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-buildname="build-csc-lumi-hipcc-mpich-mkl-rocm"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+build_name="csc-lumi-hipcc-mpich-mkl-rocm"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -24,13 +25,15 @@ source dependencies/oneAPI-2024.2.0/install/setvars.sh
 
 
 
-. env/dependencies/install.cmake.sh hipcc_mpich_mkl_rocm x86_64
-. env/dependencies/install.hwloc.sh hipcc_mpich_mkl_rocm hipcc
-. env/dependencies/install.gklib.sh hipcc_mpich_mkl_rocm hipcc
-. env/dependencies/install.metis32.sh hipcc_mpich_mkl_rocm hipcc
-. env/dependencies/install.parmetis32.sh hipcc_mpich_mkl_rocm mpicc
-. env/dependencies/install.suitesparse.sh hipcc_mpich_mkl_rocm hipcc hipfc
-. env/dependencies/install.pastix.sh hipcc_mpich_mkl_rocm hipcc hipcc hipfc Intel10_64lp_seq
+. env/dependencies/_prologue.sh
+. env/dependencies/cmake.sh "${build_name}" x86_64
+. env/dependencies/hwloc.sh "${build_name}" hipcc
+. env/dependencies/gklib.sh "${build_name}" hipcc
+. env/dependencies/metis.sh "${build_name}" hipcc 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/suitesparse.sh "${build_name}" hipcc hipfc
+. env/dependencies/pastix.sh "${build_name}" hipcc hipcc hipfc Intel10_64lp_seq
+. env/dependencies/_epilogue.sh
 
 
 

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 cudaversionname="${1}"
 cudaversion=""
@@ -18,14 +18,15 @@ fi
 
 
 
-# build-institution-machine-compiler-mpi-blas-specialname
-buildname="build-it4i-karolina-gcc-ompi-mkl-cuda${cudaversionname}"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+# institution-machine-compiler-mpi-blas-specialname
+build_name="it4i-karolina-gcc-ompi-mkl-cuda${cudaversionname}"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -40,19 +41,15 @@ if [ "${cudaversionname}" = "modern" ]; then
     ml CMake/3.29.3-GCCcore-13.3.0
     ml OpenMPI/5.0.3-GCC-13.3.0
 fi
-
 ml "CUDA/${cudaversion}"
 
-. env/dependencies/install.gklib.sh gcc_ompi_mkl_cuda gcc
-. env/dependencies/install.metis32.sh gcc_ompi_mkl_cuda gcc
-. env/dependencies/install.parmetis32.sh gcc_ompi_mkl_cuda mpicc
-. env/dependencies/install.suitesparse.sh gcc_ompi_mkl_cuda gcc gfortran
-# . env/dependencies/install.mumps.sh gcc_ompi_mkl_cuda mpicc mpifort "-lmkl_intel_lp64 -lmkl_sequential -lmkl_core" "-lmkl_scalapack_lp64 -lmkl_blacs_openmpi_lp64 -lmkl_intel_lp64 -lmkl_sequential -lmkl_core" "-lmkl_intel_lp64 -lmkl_sequential -lmkl_core"
-# . env/dependencies/install.strumpack.sh gcc_ompi_mkl_cuda g++ gcc gfortran "-lmkl_intel_lp64 -lmkl_sequential -lmkl_core" "-lmkl_intel_lp64 -lmkl_sequential -lmkl_core"
-. env/dependencies/install.pastix.sh gcc_ompi_mkl_cuda g++ gcc gfortran Intel10_64lp_seq
-# . env/dependencies/install.superlu_dist.sh gcc_ompi_mkl_cuda g++ gcc "-lmkl_intel_lp64 -lmkl_sequential -lmkl_core"
-
-
+. env/dependencies/_prologue.sh
+. env/dependencies/gklib.sh "${build_name}" gcc
+. env/dependencies/metis.sh "${build_name}" gcc 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
+. env/dependencies/pastix.sh "${build_name}" g++ gcc gfortran Intel10_64lp_seq
+. env/dependencies/_epilogue.sh
 
 export CXX=mpic++
 export ES_INT_WIDTH=32

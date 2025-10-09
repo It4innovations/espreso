@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [ $# -lt 1 ]
 then
@@ -16,13 +16,14 @@ fi
 
 
 
-buildname="build-intel-tiber-oneapi-${cpu_spsolver}"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+build_name="intel-tiber-oneapi-${cpu_spsolver}"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -36,14 +37,16 @@ source dependencies/oneAPI-2024.2.0/install/setvars.sh
 
 
 
-. env/dependencies/install.cmake.sh oneapi x86_64
+. env/dependencies/_prologue.sh
+. env/dependencies/cmake.sh "${build_name}" x86_64
 if [ "${cpu_spsolver}" == "suitesparse" ]
 then
-    . env/dependencies/install.suitesparse.sh oneapi icx ifx
+    . env/dependencies/suitesparse.sh "${build_name}" icx ifx
 fi
-. env/dependencies/install.gklib.sh oneapi icx
-. env/dependencies/install.metis32.sh oneapi icx
-. env/dependencies/install.parmetis32.sh oneapi mpiicx
+. env/dependencies/gklib.sh "${build_name}" icx
+. env/dependencies/metis.sh "${build_name}" icx 32
+. env/dependencies/parmetis.sh "${build_name}" mpiicx
+. env/dependencies/_epilogue.sh
 
 
 

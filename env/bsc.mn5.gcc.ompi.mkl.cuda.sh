@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 cudaversionname="${1}"
 cudaversion=""
@@ -18,14 +18,15 @@ fi
 
 
 
-# build-institution-machine-compiler-mpi-blas-specialname
-buildname="build-bsc-mn5-gcc-ompi-mkl-cuda${cudaversionname}"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+# institution-machine-compiler-mpi-blas-specialname
+build_name="bsc-mn5-gcc-ompi-mkl-cuda${cudaversionname}"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -35,11 +36,13 @@ ml cmake/3.30.5
 ml openmpi/4.1.5-gcc
 ml mkl/2024.2
 
-. env/dependencies/install.gklib.sh gcc_ompi_mkl_cuda gcc
-. env/dependencies/install.metis32.sh gcc_ompi_mkl_cuda gcc
-. env/dependencies/install.parmetis32.sh gcc_ompi_mkl_cuda mpicc
-. env/dependencies/install.suitesparse.sh gcc_ompi_mkl_cuda gcc gfortran
-. env/dependencies/install.pastix.sh gcc_ompi_mkl_cuda g++ gcc gfortran Intel10_64lp_seq
+. env/dependencies/_prologue.sh
+. env/dependencies/gklib.sh "${build_name}" gcc
+. env/dependencies/metis.sh "${build_name}" gcc 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/suitesparse.sh "${build_name}" gcc gfortran
+. env/dependencies/pastix.sh "${build_name}" g++ gcc gfortran Intel10_64lp_seq
+. env/dependencies/_epilogue.sh
 
 export CUDA_ROOT="${PWD}/dependencies/cuda-${cudaversion}"
 if [ ! -d "${CUDA_ROOT}" ]

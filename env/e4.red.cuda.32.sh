@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [[ "$(hostname)" != *"ngnode"* ]]
 then
@@ -16,13 +16,14 @@ fi
 
 
 
-buildname="build-e4-red-cuda${cusparse_version}-32"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+build_name="e4-red-cuda${cusparse_version}-32"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -77,12 +78,13 @@ export LD_LIBRARY_PATH="/opt/share/libs/nvidia/hpc_sdk/Linux_aarch64/23.11/compi
 
 
 
-
-. env/dependencies/install.cmake.sh cuda aarch64
-. env/dependencies/install.suitesparse.sh cuda gcc gfortran "-DBLAS_LIBRARIES=libblas.so -DLAPACK_LIBRARIES=liblapack.so"
-. env/dependencies/install.gklib.sh cuda gcc
-. env/dependencies/install.metis32.sh cuda gcc
-. env/dependencies/install.parmetis32.sh cuda mpicc
+. env/dependencies/_prologue.sh
+. env/dependencies/cmake.sh "${build_name}" aarch64
+. env/dependencies/suitesparse.sh "${build_name}" gcc gfortran "-DBLAS_LIBRARIES=libblas.so -DLAPACK_LIBRARIES=liblapack.so"
+. env/dependencies/gklib.sh "${build_name}" gcc
+. env/dependencies/metis.sh "${build_name}" gcc 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/_epilogue.sh
 
 
 

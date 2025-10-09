@@ -2,14 +2,15 @@
 
 
 
-# build-institution-machine-compiler-mpi-blas-specialname
-buildname="build-anl-aurora-intel-mpich-mkl-oneapi"
-export WAFLOCK=".lock-waf_linux_${buildname}"
-curr_buildname="$(readlink build)"
-if [ "${curr_buildname}" != "${buildname}" ]
+# machine-compiler-mpi-blas-specialname
+build_name="anl-aurora-intel-mpich-mkl-oneapi"
+build_dir_name="build-${build_name}"
+export WAFLOCK=".lock-waf_linux_${build_dir_name}"
+curr_build_dir_name="$(readlink build || true)"
+if [ "${curr_build_dir_name}" != "${build_dir_name}" ]
 then
     rm -rf build
-    ln -s "${buildname}" build
+    ln -s "${build_dir_name}" build
 fi
 
 
@@ -39,13 +40,15 @@ export MPICH_FC=ifx
 
 
 
-. env/dependencies/install.cmake.sh intel_mpich_mkl_oneapi x86_64
-. env/dependencies/install.elfutils.sh intel_mpich_mkl_oneapi icx
-. env/dependencies/install.gklib.sh intel_mpich_mkl_oneapi icx
-. env/dependencies/install.metis32.sh intel_mpich_mkl_oneapi icx
-. env/dependencies/install.parmetis32.sh intel_mpich_mkl_oneapi mpicc
-. env/dependencies/install.suitesparse.sh intel_mpich_mkl_oneapi icx ifx
-. env/dependencies/install.pastix.sh intel_mpich_mkl_oneapi icpx icx ifx Intel10_64lp_seq
+. env/dependencies/_prologue.sh
+. env/dependencies/cmake.sh "${build_name}" x86_64
+. env/dependencies/elfutils.sh "${build_name}" icx
+. env/dependencies/gklib.sh "${build_name}" icx
+. env/dependencies/metis.sh "${build_name}" icx 32
+. env/dependencies/parmetis.sh "${build_name}" mpicc
+. env/dependencies/suitesparse.sh "${build_name}" icx ifx
+. env/dependencies/pastix.sh "${build_name}" icpx icx ifx Intel10_64lp_seq
+. env/dependencies/_epilogue.sh
 
 
 
