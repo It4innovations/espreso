@@ -118,6 +118,8 @@ struct FETIConfiguration: public ECFDescription {
 
     AutoOptimizationConfiguration auto_optimization;
 
+    bool print_gpu_mem_info;
+
     DualOperatorGpuConfig dual_operator_gpu_config;
 
     DualopTotalfetiExplicitGeneralSchurCpuConfig dualop_totalfeti_explicit_generalschur_cpu_config;

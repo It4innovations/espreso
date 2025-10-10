@@ -8,6 +8,7 @@
 #include "esinfo/eslog.hpp"
 #include "esinfo/systeminfo.h"
 #include "wrappers/mpi/communication.h"
+#include "basis/utilities/minmaxavg.h"
 
 namespace espreso {
 
@@ -85,11 +86,36 @@ bool FETI<T>::set(const step::Step &step)
         size_t total_wss_internal = 0;
         total_wss_internal += dualOperator->get_wss_gpu_internal();
         total_wss_internal += preconditioner->get_wss_gpu_internal();
+        size_t total_wss_persistent = 0;
+        total_wss_persistent += dualOperator->get_wss_gpu_persistent();
+        total_wss_persistent += preconditioner->get_wss_gpu_persistent();
         
         size_t free_mem = gpu::mgm::get_device_memory_free();
         size_t mem_capacity = gpu::mgm::get_device_memory_capacity();
         size_t reserve = (mem_capacity * 5) / 100;
         size_t to_alloc = utils::round_down(free_mem - reserve - total_wss_internal, gpu::mgm::get_natural_pitch_align());
+        if(configuration.print_gpu_mem_info) {
+            ssize_t wss_cbmba = (ssize_t)to_alloc - (ssize_t)total_wss_persistent;
+            eslog::info(" = ----------------------------------------------------------------------------------------- = \n");
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(mem_capacity >> 20)                            .to_string("GPU memory capacity [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(free_mem >> 20)                                .to_string("GPU memory free [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(reserve >> 20)                                 .to_string("GPU memory reserved [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(total_wss_internal >> 20)                      .to_string("GPU memory internal workspace total [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(dualOperator->get_wss_gpu_internal() >> 20)    .to_string("GPU memory internal workspace dualop [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(preconditioner->get_wss_gpu_internal() >> 20)  .to_string("GPU memory internal workspace precond [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(total_wss_persistent >> 20)                    .to_string("GPU memory persistent workspace total [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(dualOperator->get_wss_gpu_persistent() >> 20)  .to_string("GPU memory persistent workspace dualop [MiB]").c_str());
+            eslog::info(minmaxavg<size_t>::compute_from_allranks(preconditioner->get_wss_gpu_persistent() >> 20).to_string("GPU memory persistent workspace precond [MiB]").c_str());
+            eslog::info(minmaxavg<ssize_t>::compute_from_allranks(wss_cbmba >> 20)                              .to_string("GPU memory left for tmp allocator [MiB]").c_str());
+            eslog::info(" = ----------------------------------------------------------------------------------------- = \n");
+        }
+        if(free_mem < reserve + total_wss_internal) {
+            eslog::error("Not enough GPU memory\n");
+        }
+        if(to_alloc < total_wss_persistent) {
+            eslog::error("Not enough GPU memory for persistent data\n");
+        }
+
         gpu_mem_allocd = gpu::mgm::memalloc_device(to_alloc);
         ator_gpu_arena = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
         ator_gpu_arena->set(gpu_mem_allocd, to_alloc);

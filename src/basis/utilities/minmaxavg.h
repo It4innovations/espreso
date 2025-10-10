@@ -95,6 +95,7 @@ namespace espreso {
             else if constexpr(std::is_same_v<T,long long>)          snprintf(str, sizeof(str), " = %-55s    %8lld <%8lld - %8lld> = \n", description, avg, min, max);
             else if constexpr(std::is_same_v<T,unsigned long long>) snprintf(str, sizeof(str), " = %-55s    %8llu <%8llu - %8llu> = \n", description, avg, min, max);
             else if constexpr(std::is_same_v<T,size_t>)             snprintf(str, sizeof(str), " = %-55s    %8zu <%8zu - %8zu> = \n", description, avg, min, max);
+            else if constexpr(std::is_same_v<T,ssize_t>)            snprintf(str, sizeof(str), " = %-55s    %8zd <%8zd - %8zd> = \n", description, avg, min, max);
             else static_assert(sizeof(T*) == 0 /* aka false */, "minmaxavg is unable to print the type"); // https://stackoverflow.com/questions/38304847/constexpr-if-and-static-assert, https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2593r0.html
             return std::string(str);
         }
@@ -111,6 +112,7 @@ namespace espreso {
             else if constexpr(std::is_same_v<T,long long>)          snprintf(str, sizeof(str), "%8lld <%8lld - %8lld>", avg, min, max);
             else if constexpr(std::is_same_v<T,unsigned long long>) snprintf(str, sizeof(str), "%8llu <%8llu - %8llu>", avg, min, max);
             else if constexpr(std::is_same_v<T,size_t>)             snprintf(str, sizeof(str), "%8zu <%8zu - %8zu>", avg, min, max);
+            else if constexpr(std::is_same_v<T,ssize_t>)            snprintf(str, sizeof(str), "%8zd <%8zd - %8zd>", avg, min, max);
             else static_assert(sizeof(T*) == 0 /* aka false */, "minmaxavg is unable to print the type"); // https://stackoverflow.com/questions/38304847/constexpr-if-and-static-assert, https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2593r0.html
             return std::string(str);
         }

@@ -222,6 +222,11 @@ espreso::FETIConfiguration::FETIConfiguration()
 
     REGISTER(auto_optimization, ECFMetaData().setdescription({ "Automatic optimization of FETI solver parameters." }));
 
+    print_gpu_mem_info = true;
+    REGISTER(print_gpu_mem_info, ECFMetaData()
+            .setdescription({ "If GPU is used, print information about memory utilization." })
+            .setdatatype({ ECFDataType::BOOL }));
+
     REGISTER(dual_operator_gpu_config, ECFMetaData()
         .setdescription({ "Dual operator on GPU configuration." })
         .setcollapsed());

@@ -187,6 +187,10 @@ public:
     {
         return align_B;
     }
+    size_t get_capacity()
+    {
+        return capacity;
+    }
     size_t get_remaining_capacity()
     {
         return utils::round_down(capacity - curr_used, align_B);
