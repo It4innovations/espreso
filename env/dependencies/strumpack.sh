@@ -28,7 +28,7 @@ internal_install()
     rm -rf "${builddir_name}"
     mkdir "${builddir_name}"
     cd "${builddir_name}"
-    cmake -DTPL_BLAS_LIBRARIES="${my_strumpack_blas_link}" -DTPL_LAPACK_LIBRARIES="${my_strumpack_blas_linkNK}" -DBUILD_SHARED_LIBS=ON -DSTRUMPACK_USE_MPI=OFF -DSTRUMPACK_USE_OPENMP=OFF -DSTRUMPACK_USE_CUDA=OFF -DCMAKE_CXX_STANDARD_LIBRARIES="-lGKlib" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="${install_dir}" -DCMAKE_CXX_COMPILER="${compiler_CXX}" -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_Fortran_COMPILER="${compiler_F}" ..
+    cmake -DTPL_BLAS_LIBRARIES="${my_strumpack_blas_link}" -DTPL_LAPACK_LIBRARIES="${my_strumpack_blas_linkNK}" -DBUILD_SHARED_LIBS=ON -DSTRUMPACK_USE_MPI=OFF -DSTRUMPACK_USE_OPENMP=OFF -DSTRUMPACK_USE_CUDA=OFF -DCMAKE_CXX_STANDARD_LIBRARIES="-lGKlib" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="${install_dir}" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_CXX_COMPILER="${compiler_CXX}" -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_Fortran_COMPILER="${compiler_F}" ..
     cmake --build . -j $(nproc)
     cmake --install .
 }
@@ -38,8 +38,8 @@ internal_install()
 internal_source()
 {
     prepend_to_CPATH="${install_dir}/include"
-    prepend_to_LIBRARY_PATH="${install_dir}/lib64"
-    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib64"
+    prepend_to_LIBRARY_PATH="${install_dir}/lib"
+    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib"
     export CPATH="${prepend_to_CPATH}:${CPATH}"
     export LIBRARY_PATH="${prepend_to_LIBRARY_PATH}:${LIBRARY_PATH}"
     export LD_LIBRARY_PATH="${prepend_to_LD_LIBRARY_PATH}:${LD_LIBRARY_PATH}"

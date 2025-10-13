@@ -25,7 +25,7 @@ internal_install()
     rm -rf "${builddir_name}"
     mkdir "${builddir_name}"
     cd "${builddir_name}"
-    cmake -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_Fortran_COMPILER="${compiler_F}" -DENABLE_CUDA=false -DSUITESPARSE_ENABLE_PROJECTS="cholmod;umfpack" ${more_cmake_options} -DCMAKE_INSTALL_PREFIX=${install_dir} ..
+    cmake -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_Fortran_COMPILER="${compiler_F}" -DENABLE_CUDA=false -DSUITESPARSE_ENABLE_PROJECTS="cholmod;umfpack" ${more_cmake_options} -DCMAKE_INSTALL_PREFIX="${install_dir}" -DCMAKE_INSTALL_LIBDIR=lib ..
     cmake --build . -j $(nproc)
     cmake --install .
 }
@@ -35,8 +35,8 @@ internal_install()
 internal_source()
 {
     prepend_to_CPATH="${install_dir}/include"
-    prepend_to_LIBRARY_PATH="${install_dir}/lib64"
-    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib64"
+    prepend_to_LIBRARY_PATH="${install_dir}/lib"
+    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib"
     export CPATH="${prepend_to_CPATH}:${CPATH}"
     export LIBRARY_PATH="${prepend_to_LIBRARY_PATH}:${LIBRARY_PATH}"
     export LD_LIBRARY_PATH="${prepend_to_LD_LIBRARY_PATH}:${LD_LIBRARY_PATH}"
