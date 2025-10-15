@@ -158,9 +158,15 @@ namespace utils {
     }
 
     template<typename ITER_IN, typename ITER_OUT, typename OP>
-    inline void transform_n(ITER_IN begin, size_t n, ITER_OUT end, OP op)
+    inline void transform_n(ITER_IN begin_in, size_t n, ITER_OUT begin_out, OP op)
     {
-        std::transform(begin, begin + n, end, op);
+        std::transform(begin_in, begin_in + n, begin_out, op);
+    }
+
+    template<typename ITER, typename PRED>
+    inline size_t count_if_n(ITER begin, size_t count, PRED pred)
+    {
+        return std::count_if(begin, begin + count, pred);
     }
 
     template<typename T>

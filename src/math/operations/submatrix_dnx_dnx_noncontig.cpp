@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T, typename I>
-void submatrix_dnx_dnx_noncontig<T,I>::set_matrix_source(MatrixDenseView_new<T> * M_src_)
+void submatrix_dnx_dnx_noncontig<T,I>::set_matrix_src(MatrixDenseView_new<T> * M_src_)
 {
     if(M_src != nullptr) eslog::error("matrix M_src is already set\n");
 
@@ -25,7 +25,7 @@ void submatrix_dnx_dnx_noncontig<T,I>::set_matrix_source(MatrixDenseView_new<T> 
 
 
 template<typename T, typename I>
-void submatrix_dnx_dnx_noncontig<T,I>::set_matrix_destination(MatrixDenseView_new<T> * M_dst_)
+void submatrix_dnx_dnx_noncontig<T,I>::set_matrix_dst(MatrixDenseView_new<T> * M_dst_)
 {
     if(M_dst != nullptr) eslog::error("matrix M_dst is already set\n");
 
@@ -121,8 +121,8 @@ template<typename T, typename I>
 void submatrix_dnx_dnx_noncontig<T,I>::do_all(MatrixDenseView_new<T> * M_src, MatrixDenseView_new<T> * M_dst, VectorDenseView_new<I> * row_map, VectorDenseView_new<I> * col_map)
 {
     submatrix_dnx_dnx_noncontig<T,I> instance;
-    instance.set_matrix_source(M_src);
-    instance.set_matrix_destination(M_dst);
+    instance.set_matrix_src(M_src);
+    instance.set_matrix_dst(M_dst);
     instance.set_row_map(row_map);
     instance.set_col_map(col_map);
     instance.perform();

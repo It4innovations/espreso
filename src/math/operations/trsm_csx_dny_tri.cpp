@@ -9,6 +9,7 @@
 #include "math/primitives_new/allocator_new.h"
 #include "math/operations/pivots_trails_csx.h"
 #include "math/operations/auxiliary/tri_partition_trsm.h"
+#include "math/operations/pruning_subset_csx.h"
 #include "basis/utilities/stacktimer.h"
 
 

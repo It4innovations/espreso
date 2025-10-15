@@ -5,14 +5,17 @@
 #include "math/primitives_new/matrix_csx_data_new.h"
 #include "math/primitives_new/matrix_dense_data_new.h"
 #include "math/primitives_new/vector_dense_view_new.h"
-#include "math/operations/gemm_csx_dny_dnz.h"
-#include "math/operations/gemm_csx_dny_dny_prune.h"
 #include "math/operations/submatrix_csx_csy.h"
 #include "math/operations/submatrix_csx_dny.h"
+#include "math/operations/submatrix_csx_csy_prune.h"
+#include "math/operations/submatrix_csx_dny_prune.h"
 #include "math/operations/submatrix_dnx_dnx_view.h"
 #include "math/operations/trsm_csx_dny_dny.h"
 #include "math/operations/trsm_dnx_dny.h"
+#include "math/operations/gemm_csx_dny_dnz.h"
 #include "math/operations/gemm_dnx_dny_dnz.h"
+#include "math/operations/submatrix_dnx_dnx_noncontig.h"
+#include "math/operations/supermatrix_dnx_dnx_noncontig.h"
 
 
 
@@ -60,23 +63,31 @@ private:
     bool set_config_called = false;
     bool set_range_called = false;
     bool preprocess_called = false;
+    bool prune_rows = false;
+    bool prune_cols = false;
     MatrixCsxData_new<T,I> sub_L_top_sp;
     MatrixDenseData_new<T> sub_L_top_dn;
-    MatrixCsxData_new<T,I> sub_L_bot_sp;
-    MatrixDenseData_new<T> sub_L_bot_dn;
     MatrixDenseView_new<T> sub_X_top;
     MatrixDenseView_new<T> sub_X_bot;
     submatrix_csx_csy<T,I> op_submatrix_L_top_sp;
     submatrix_csx_dny<T,I> op_submatrix_L_top_dn;
-    submatrix_csx_csy<T,I> op_submatrix_L_bot_sp;
-    submatrix_csx_dny<T,I> op_submatrix_L_bot_dn;
     submatrix_dnx_dnx_view<T> op_submatrix_X_top;
     submatrix_dnx_dnx_view<T> op_submatrix_X_bot;
     trsm_csx_dny_dny<T,I> op_trsm_sp;
     trsm_dnx_dny<T> op_trsm_dn;
-    gemm_csx_dny_dnz<T,I> op_gemm_normal_sp;
-    gemm_dnx_dny_dnz<T> op_gemm_normal_dn;
-    gemm_csx_dny_dny_prune<T,I> op_gemm_prune;
+    MatrixCsxData_new<T,I> sub_L_bot_sp;
+    MatrixDenseData_new<T> sub_L_bot_dn;
+    std::unique_ptr<submatrix_csx_csy_prune<T,I>> op_sub_L_bot_sp;
+    std::unique_ptr<submatrix_csx_dny_prune<T,I>> op_sub_L_bot_dn;
+    VectorDenseData_new<I> sub_L_bot_nonempty_rows;
+    VectorDenseData_new<I> sub_L_bot_nonempty_cols;
+    MatrixDenseData_new<T> sub_X_top_pruned;
+    MatrixDenseData_new<T> sub_X_bot_pruned;
+    submatrix_dnx_dnx_noncontig<T,I> op_prune_X_top;
+    submatrix_dnx_dnx_noncontig<T,I> op_prune_X_bot;
+    supermatrix_dnx_dnx_noncontig<T,I> op_deprune_X_bot;
+    gemm_csx_dny_dnz<T,I> op_gemm_sp;
+    gemm_dnx_dny_dnz<T> op_gemm_dn;
 };
 
 

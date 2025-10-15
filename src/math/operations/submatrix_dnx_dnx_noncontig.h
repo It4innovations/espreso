@@ -24,8 +24,8 @@ public:
     submatrix_dnx_dnx_noncontig & operator=(submatrix_dnx_dnx_noncontig &&) = default;
     ~submatrix_dnx_dnx_noncontig() = default;
 public:
-    void set_matrix_source(MatrixDenseView_new<T> * M_src_);
-    void set_matrix_destination(MatrixDenseView_new<T> * M_dst_);
+    void set_matrix_src(MatrixDenseView_new<T> * M_src_);
+    void set_matrix_dst(MatrixDenseView_new<T> * M_dst_);
     void set_row_map(VectorDenseView_new<I> * row_map_);
     void set_col_map(VectorDenseView_new<I> * col_map_);
     void perform();
