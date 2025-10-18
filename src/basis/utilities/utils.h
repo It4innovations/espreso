@@ -7,6 +7,7 @@
 #include <limits>
 #include <complex>
 #include <algorithm>
+#include <numeric>
 
 namespace espreso {
 namespace utils {
@@ -167,6 +168,12 @@ namespace utils {
     inline size_t count_if_n(ITER begin, size_t count, PRED pred)
     {
         return std::count_if(begin, begin + count, pred);
+    }
+
+    template<typename ITER_IN, typename ITER_OUT, typename T>
+    inline void exclusive_scan_n(ITER_IN begin_in, size_t n, ITER_OUT begin_out, T init)
+    {
+        std::exclusive_scan(begin_in, begin_in + n, begin_out, init);
     }
 
     template<typename T>

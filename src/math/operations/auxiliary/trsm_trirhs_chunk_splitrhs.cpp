@@ -107,10 +107,11 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
 
     if(cfg.factor_spdn == 'S') {
         op_submatrix_L_sp.set_matrix_src(L_sp);
+        op_submatrix_L_sp.set_dst_order(cfg.factor_order_sp);
         op_submatrix_L_sp.set_matrix_dst(&sub_L_sp);
         op_submatrix_L_sp.set_bounds(k_start, k_end, k_start, k_end);
-        op_submatrix_L_sp.setup();
-        size_t nnz = op_submatrix_L_sp.get_output_matrix_nnz();
+        op_submatrix_L_sp.preprocess();
+        size_t nnz = op_submatrix_L_sp.get_dst_nnz();
 
         sub_L_sp.set(k_size, k_size, nnz, cfg.factor_order_sp, AllocatorCPU_new::get_singleton());
         sub_L_sp.prop.diag = L_sp->prop.diag;

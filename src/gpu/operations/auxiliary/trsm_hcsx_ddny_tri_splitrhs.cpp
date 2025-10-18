@@ -197,9 +197,10 @@ void trsm_hcsx_ddny_tri_splitrhs<T,I>::setup()
             size_t k_size = h_L_to_use->nrows - k_start;
             math::operations::submatrix_csx_csy<T,I> op_sub_L;
             op_sub_L.set_matrix_src(h_L_to_use);
+            op_sub_L.set_dst_order(h_L_to_use->order);
             op_sub_L.set_bounds(k_start, h_L_to_use->nrows, k_start, h_L_to_use->ncols);
-            op_sub_L.setup();
-            size_t nnz = op_sub_L.get_output_matrix_nnz() + (h_L_to_use->prop.diag == 'U') * k_size;
+            op_sub_L.preprocess();
+            size_t nnz = op_sub_L.get_dst_nnz() + (h_L_to_use->prop.diag == 'U') * k_size;
             size_t nvals = k_size * (k_size + 1) / 2;
             double fraction_treshold = cfg.spdn_param;
             double curr_fraction = (double)nnz / nvals;

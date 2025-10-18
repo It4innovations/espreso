@@ -99,9 +99,10 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
     if(cfg.trsm_factor_spdn == 'S') {
         op_submatrix_L_top_sp.set_matrix_src(L);
         op_submatrix_L_top_sp.set_matrix_dst(&sub_L_top_sp);
+        op_submatrix_L_top_sp.set_dst_order(cfg.trsm_factor_order);
         op_submatrix_L_top_sp.set_bounds(k_start, k_end, k_start, k_end);
-        op_submatrix_L_top_sp.setup();
-        size_t nnz = op_submatrix_L_top_sp.get_output_matrix_nnz();
+        op_submatrix_L_top_sp.preprocess();
+        size_t nnz = op_submatrix_L_top_sp.get_dst_nnz();
 
         sub_L_top_sp.set(k_size, k_size, nnz, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton());
         sub_L_top_sp.prop.diag = L->prop.diag;
@@ -115,6 +116,7 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
         op_submatrix_L_top_dn.set_matrix_src(L);
         op_submatrix_L_top_dn.set_matrix_dst(&sub_L_top_dn);
         op_submatrix_L_top_dn.set_bounds(k_start, k_end, k_start, k_end);
+        op_submatrix_L_top_dn.preprocess();
 
         sub_L_top_dn.set(k_size, k_size, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton());
         sub_L_top_dn.prop.diag = L->prop.diag;

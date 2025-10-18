@@ -149,9 +149,10 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_setup()
 
     if(called_set_matrix == '1') {
         data->op_split.set_matrix_src(h_A);
+        data->op_split.set_dst_orders(h_A->order, h_A->order, h_A->order, h_A->order);
         data->op_split.set_matrices_dst(&data->sub_h_A11, &data->sub_h_A12, &data->sub_h_A21, &data->sub_h_A22);
         data->op_split.set_bounds(size_A11, size_A11);
-        data->op_split.setup();
+        data->op_split.preprocess();
 
         data->sub_h_A11.set(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
         data->sub_h_A12.set(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());

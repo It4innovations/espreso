@@ -6,7 +6,6 @@
 #include "math/primitives_new/matrix_dense_data_new.h"
 #include "math/primitives_new/vector_dense_view_new.h"
 #include "math/operations/submatrix_csx_csy.h"
-#include "math/operations/submatrix_csx_dny.h"
 #include "math/operations/submatrix_dnx_dnx_view.h"
 #include "math/operations/trsm_csx_dny_dny.h"
 #include "math/operations/trsm_dnx_dny.h"

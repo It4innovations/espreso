@@ -271,7 +271,7 @@ void submatrix_csx_csy_prune<T,I>::perform()
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(M_dst == nullptr) eslog::error("M_dst is not set\n");
-    if(M_dst->nrows != dst_nrows || M_dst->ncols != dst_ncols) eslog::error("wrong M_dst size\n");
+    if(M_dst->nrows != dst_nrows || M_dst->ncols != dst_ncols || M_dst->nnz != dst_nnz) eslog::error("wrong M_dst size\n");
 
     if(M_src->order != M_dst->order) eslog::error("matrices must have equal order for now\n");
 

@@ -118,9 +118,10 @@ void schur_csx_dny_manual_simple<T,I>::internal_preprocess()
 
     if(called_set_matrix == '1') {
         data->op_split.set_matrix_src(A);
+        data->op_split.set_dst_orders(A->order, A->order, A->order, A->order);
         data->op_split.set_matrices_dst(&data->sub_A11, &data->sub_A12, &data->sub_A21, &data->sub_A22);
         data->op_split.set_bounds(size_A11, size_A11);
-        data->op_split.setup();
+        data->op_split.preprocess();
 
         data->sub_A11.set(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), A->order, AllocatorCPU_new::get_singleton());
         data->sub_A12.set(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), A->order, AllocatorCPU_new::get_singleton());

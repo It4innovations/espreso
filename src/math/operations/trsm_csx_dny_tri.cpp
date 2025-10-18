@@ -142,9 +142,10 @@ void trsm_csx_dny_tri<T,I>::preprocess()
                 size_t k_size = L->nrows - k_start;
                 submatrix_csx_csy<T,I> op_sub_L;
                 op_sub_L.set_matrix_src(L);
+                op_sub_L.set_dst_order(L->order);
                 op_sub_L.set_bounds(k_start, L->nrows, k_start, L->ncols);
-                op_sub_L.setup();
-                size_t nnz = op_sub_L.get_output_matrix_nnz() + (L->prop.diag == 'U') * k_size;
+                op_sub_L.preprocess();
+                size_t nnz = op_sub_L.get_dst_nnz() + (L->prop.diag == 'U') * k_size;
                 size_t nvals = k_size * (k_size + 1) / 2;
                 double fraction_treshold = cfg.splitrhs.spdn_param;
                 double curr_fraction = (double)nnz / nvals;
@@ -191,9 +192,10 @@ void trsm_csx_dny_tri<T,I>::preprocess()
             if(cfg.splitfactor.gemm_spdn_criteria == 'T') {
                 submatrix_csx_csy<T,I> op_sub_L_bot;
                 op_sub_L_bot.set_matrix_src(L);
+                op_sub_L_bot.set_dst_order('R');
                 op_sub_L_bot.set_bounds(k_end, L->nrows, k_start, k_end);
-                op_sub_L_bot.setup();
-                size_t nnz = op_sub_L_bot.get_output_matrix_nnz();
+                op_sub_L_bot.preprocess();
+                size_t nnz = op_sub_L_bot.get_dst_nnz();
                 if(cfg.splitfactor.gemm_factor_prune == 'N') {
                     size_t nvals = (L->nrows - k_end) * (k_end - k_start);
                     double fraction_treshold = cfg.splitfactor.gemm_spdn_param;

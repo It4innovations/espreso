@@ -26,14 +26,14 @@ public:
 public:
     void set_matrix_src(MatrixCsxView_new<T,I> * M_src_);
     void set_bounds(size_t row_cut_, size_t col_cut_);
-    void setup();
+    void set_dst_orders(char order_11_, char order_12_, char order_21_, char order_22_);
+    void preprocess();
     size_t get_output_matrix_11_nnz();
     size_t get_output_matrix_12_nnz();
     size_t get_output_matrix_21_nnz();
     size_t get_output_matrix_22_nnz();
     void set_matrices_dst(MatrixCsxView_new<T,I> * M_dst_11_, MatrixCsxView_new<T,I> * M_dst_12_, MatrixCsxView_new<T,I> * M_dst_21_, MatrixCsxView_new<T,I> * M_dst_22_);
     void perform();
-    static void do_all(MatrixCsxView_new<T,I> * M_src, MatrixCsxView_new<T,I> * M_dst_11, MatrixCsxView_new<T,I> * M_dst_12, MatrixCsxView_new<T,I> * M_dst_21, MatrixCsxView_new<T,I> * M_dst_22, size_t row_cut, size_t col_cut);
 private:
     MatrixCsxView_new<T,I> * M_src = nullptr;
     MatrixCsxView_new<T,I> * M_dst_11 = nullptr;
@@ -42,8 +42,13 @@ private:
     MatrixCsxView_new<T,I> * M_dst_22 = nullptr;
     size_t row_cut = 0;
     size_t col_cut = 0;
+    char order_11 = '_';
+    char order_12 = '_';
+    char order_21 = '_';
+    char order_22 = '_';
     bool called_set_bounds = false;
-    bool called_setup = false;
+    bool called_set_dst_orders = false;
+    bool called_preprocess = false;
     bool called_set_dst = false;
     bool checked = false;
 private:

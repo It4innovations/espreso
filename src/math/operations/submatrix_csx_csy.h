@@ -3,6 +3,8 @@
 #define SRC_MATH_OPERATIONS_SUBMATRIX_CSX_CSY_H
 
 #include "math/primitives_new/matrix_csx_view_new.h"
+#include "math/primitives_new/matrix_dense_data_new.h"
+#include "math/primitives_new/vector_dense_data_new.h"
 
 
 
@@ -24,12 +26,17 @@ public:
     ~submatrix_csx_csy() = default;
 public:
     void set_matrix_src(MatrixCsxView_new<T,I> * M_src_);
-    void set_bounds(size_t row_start_, size_t row_end_, size_t col_start_, size_t col_end_);
-    void setup();
-    size_t get_output_matrix_nnz();
     void set_matrix_dst(MatrixCsxView_new<T,I> * M_dst_);
+    void set_dst_order(char dst_order_);
+    void set_bounds(size_t row_start_, size_t row_end_, size_t col_start_, size_t col_end_);
+    void preprocess();
+    size_t get_dst_nnz();
     void perform();
-    static void do_all(MatrixCsxView_new<T,I> * M_src, MatrixCsxView_new<T,I> * M_dst, size_t row_start, size_t row_end, size_t col_start, size_t col_end);
+private:
+    void perform_none();
+    void perform_primary();
+    void perform_secdary();
+    void perform_both();
 private:
     MatrixCsxView_new<T,I> * M_src = nullptr;
     MatrixCsxView_new<T,I> * M_dst = nullptr;
@@ -37,14 +44,19 @@ private:
     size_t row_end = 0;
     size_t col_start = 0;
     size_t col_end = 0;
-    size_t num_rows = 0;
-    size_t num_cols = 0;
-    size_t nnz_output = 0;
-    bool bounds_set = false;
-    bool setup_called = false;
+    char dst_order = '_';
+    bool prune_rows = false;
+    bool prune_cols = false;
 private:
-    void perform_same_order();
-    void perform_diff_order();
+    bool called_set_dst_order = false;
+    bool called_set_bounds = false;
+    bool called_preprocess = false;
+private:
+    bool same_order = false;
+    VectorDenseData_new<I> map_ipi_start;
+    VectorDenseData_new<I> map_ipi_end;
+    VectorDenseData_new<I> dst_ptrs;
+    size_t dst_nnz = 0;
 };
 
 
