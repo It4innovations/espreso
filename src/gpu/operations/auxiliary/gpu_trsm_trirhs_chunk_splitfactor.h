@@ -6,7 +6,7 @@
 #include "math/primitives_new/matrix_csx_data_new.h"
 #include "math/primitives_new/matrix_dense_data_new.h"
 #include "math/primitives_new/vector_dense_view_new.h"
-#include "math/operations/submatrix_csx_csy_map.h"
+#include "math/operations/submatrix_csx_csy.h"
 #include "math/operations/submatrix_dnx_dnx_view.h"
 #include "gpu/operations/trsm_hcsx_ddny_ddny.h"
 #include "gpu/operations/gemm_hcsx_ddny_ddnz_prune.h"
@@ -83,8 +83,8 @@ private:
     size_t wss_tmp_preprocess_overlap = 0;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
-    math::operations::submatrix_csx_csy_map<T,I> op_h_submatrix_L_top;
-    math::operations::submatrix_csx_csy_map<T,I> op_h_submatrix_L_bot;
+    math::operations::submatrix_csx_csy<T,I> op_h_submatrix_L_top;
+    math::operations::submatrix_csx_csy<T,I> op_h_submatrix_L_bot;
     math::operations::submatrix_dnx_dnx_view<T> op_submatrix_d_X_top;
     math::operations::submatrix_dnx_dnx_view<T> op_submatrix_d_X_bot;
     trsm_hcsx_ddny_ddny<T,I> op_trsm;

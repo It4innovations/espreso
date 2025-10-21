@@ -108,24 +108,26 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::setup()
     rhs_end = h_X_rowtrails->vals[k_end - 1] + 1;
 
     op_h_submatrix_L_top.set_matrix_src(h_L);
+    op_h_submatrix_L_top.set_dst_order(cfg.trsm_factor_order);
     op_h_submatrix_L_top.set_matrix_dst(&h_sub_L_top_sp);
     op_h_submatrix_L_top.set_bounds(k_start, k_end, k_start, k_end);
-    op_h_submatrix_L_top.setup();
-    size_t nnz_L_top = op_h_submatrix_L_top.get_output_matrix_nnz();
+    op_h_submatrix_L_top.preprocess();
+    size_t nnz_L_top = op_h_submatrix_L_top.get_dst_nnz();
     h_sub_L_top_sp.set(k_size, k_size, nnz_L_top, cfg.trsm_factor_order, AllocatorHostPinned_new::get_singleton());
     h_sub_L_top_sp.prop.uplo = h_L->prop.uplo;
     h_sub_L_top_sp.prop.diag = h_L->prop.diag;
     h_sub_L_top_sp.alloc();
-    op_h_submatrix_L_top.perform_pattern();
+    op_h_submatrix_L_top.perform();
 
     op_h_submatrix_L_bot.set_matrix_src(h_L);
+    op_h_submatrix_L_bot.set_dst_order(cfg.gemm_factor_order);
     op_h_submatrix_L_bot.set_matrix_dst(&h_sub_L_bot_sp);
     op_h_submatrix_L_bot.set_bounds(k_end, h_L->nrows, k_start, k_end);
-    op_h_submatrix_L_bot.setup();
-    size_t nnz_L_bot = op_h_submatrix_L_bot.get_output_matrix_nnz();
+    op_h_submatrix_L_bot.preprocess();
+    size_t nnz_L_bot = op_h_submatrix_L_bot.get_dst_nnz();
     h_sub_L_bot_sp.set(h_L->nrows - k_end, k_size, nnz_L_bot, cfg.gemm_factor_order, AllocatorHostPinned_new::get_singleton());
     h_sub_L_bot_sp.alloc();
-    op_h_submatrix_L_bot.perform_pattern();
+    op_h_submatrix_L_bot.perform();
 
     d_sub_X_top.set_view(k_size, rhs_end, d_X->ld, d_X->order, nullptr, AllocatorGPU_new::get_singleton());
     op_submatrix_d_X_top.set_matrix_src(d_X);
@@ -276,9 +278,9 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::perform_submit(void * ws_tmp)
     ator_ws_tmp_linear->set(ws_tmp, wss_tmp_perform_linear);
     ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_perform_linear, wss_tmp_perform_overlap);
 
-    op_h_submatrix_L_top.perform_values();
+    op_h_submatrix_L_top.perform();
 
-    op_h_submatrix_L_bot.perform_values();
+    op_h_submatrix_L_bot.perform();
 
     op_submatrix_d_X_top.perform();
 
