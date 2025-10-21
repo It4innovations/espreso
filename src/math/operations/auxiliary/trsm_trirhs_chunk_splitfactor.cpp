@@ -130,6 +130,7 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
         if(cfg.gemm_factor_spdn == 'S') {
             op_sub_L_bot_sp = std::make_unique<submatrix_csx_csy_prune<T,I>>();
             op_sub_L_bot_sp->set_matrix_src(L);
+            op_sub_L_bot_sp->set_dst_order(cfg.gemm_factor_order);
             op_sub_L_bot_sp->set_matrix_dst(&sub_L_bot_sp);
             op_sub_L_bot_sp->set_bounds(k_end, L->nrows, k_start, k_end);
             op_sub_L_bot_sp->set_pruning(prune_rows, prune_cols);

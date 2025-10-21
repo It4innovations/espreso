@@ -30,6 +30,17 @@ void submatrix_csx_csy_prune<T,I>::set_matrix_src(MatrixCsxView_new<T,I> * M_src
 
 
 template<typename T, typename I>
+void submatrix_csx_csy_prune<T,I>::set_dst_order(char dst_order_)
+{
+    if(dst_order != '_') eslog::error("dst_order is already set\n");
+    if(dst_order_ != 'R' && dst_order_ != 'C') eslog::error("wrong dst_order value '%c'\n", dst_order_);
+
+    dst_order = dst_order_;
+}
+
+
+
+template<typename T, typename I>
 void submatrix_csx_csy_prune<T,I>::set_matrix_dst(MatrixCsxView_new<T,I> * M_dst_)
 {
     if(M_dst != nullptr) eslog::error("M_dst is already set\n");
@@ -74,6 +85,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
 
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("M_src is not set\n");
+    if(dst_order == '_') eslog::error("dst_order is not set\n");
     if(!called_set_bounds) eslog::error("bounds are not set\n");
     if(!called_set_pruning) eslog::error("pruning is not set\n");
     if(row_end < row_start) eslog::error("swapped row bounds\n");
@@ -81,23 +93,27 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     if(row_end > M_src->nrows) eslog::error("row bounds out of matrix\n");
     if(col_end > M_src->ncols) eslog::error("col bounds out of matrix\n");
 
+    equal_order = (M_src->order == dst_order);
+
     size_t primary_start = ((M_src->order == 'R') ? row_start : col_start);
     size_t primary_end   = ((M_src->order == 'R') ? row_end   : col_end  );
     size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
     size_t secdary_end   = ((M_src->order == 'R') ? col_end   : row_end  );
 
-    size_t size_primary_sub = primary_end - primary_start; // size of the submatrix
-    size_t size_secdary_sub = secdary_end - secdary_start; // size of the submatrix
+    size_t size_primary_sub = primary_end - primary_start;
+    size_t size_secdary_sub = secdary_end - secdary_start;
 
     prune_primary = ((M_src->order == 'R') ? prune_rows : prune_cols);
     prune_secdary = ((M_src->order == 'R') ? prune_cols : prune_rows);
+
+    bool need_map_isi_nnz = (prune_secdary || !equal_order);
 
     VectorDenseData_new<I> map_ipi_nnz;
     map_ipi_nnz.set(size_primary_sub, AllocatorCPU_new::get_singleton());
     map_ipi_nnz.alloc();
 
     VectorDenseData_new<I> map_isi_nnz;
-    if(prune_secdary) {
+    if(need_map_isi_nnz) {
         map_isi_nnz.set(size_secdary_sub, AllocatorCPU_new::get_singleton());
         map_isi_nnz.alloc();
         std::fill_n(map_isi_nnz.vals, map_isi_nnz.size, I{0});
@@ -121,7 +137,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
         map_ipi_start.vals[ipi] = (I)(left - M_src->idxs);
         map_ipi_end.vals[ipi] = (I)(right - M_src->idxs);
 
-        if(prune_secdary) {
+        if(need_map_isi_nnz) {
             for(I * it = left; it != right; it++) {
                 I iss = *it;
                 I isi = iss - secdary_start;
@@ -138,10 +154,12 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     auto gt0 = [](I a){ return a > 0; };
     size_t size_primary_pruned = utils::count_if_n(map_ipi_nnz.vals, map_ipi_nnz.size, gt0);
     size_t size_secdary_pruned = (prune_secdary ? utils::count_if_n(map_isi_nnz.vals, map_isi_nnz.size, gt0) : -1);
-    size_t size_primary_dst = (prune_primary ? size_primary_pruned : size_primary_sub);
-    size_t size_secdary_dst = (prune_secdary ? size_secdary_pruned : size_secdary_sub);
-    dst_nrows = ((M_src->order == 'R') ? size_primary_dst : size_secdary_dst);
-    dst_ncols = ((M_src->order == 'R') ? size_secdary_dst : size_primary_dst);
+    size_t size_primary_out = (prune_primary ? size_primary_pruned : size_primary_sub);
+    size_t size_secdary_out = (prune_secdary ? size_secdary_pruned : size_secdary_sub);
+    size_t size_primary_dst = (equal_order ? size_primary_out : size_secdary_out);
+    size_t size_secdary_dst = (equal_order ? size_secdary_out : size_primary_out);
+    dst_nrows = ((dst_order == 'R') ? size_primary_dst : size_secdary_dst);
+    dst_ncols = ((dst_order == 'R') ? size_secdary_dst : size_primary_dst);
 
     {
         map_ipp_ipi.set(size_primary_pruned, AllocatorCPU_new::get_singleton());
@@ -187,25 +205,20 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
         }
     }
 
-    if(prune_primary) {
-        dst_ptrs.set(size_primary_pruned + 1, AllocatorCPU_new::get_singleton());
+    {
+        dst_ptrs.set(size_primary_dst + 1, AllocatorCPU_new::get_singleton());
         dst_ptrs.alloc();
-        dst_ptrs.vals[0] = 0;
-        for(size_t ipp = 0; ipp < size_primary_pruned; ipp++) {
-            I start = map_ipp_start.vals[ipp];
-            I end = map_ipp_end.vals[ipp];
-            I nnz = end - start;
-            dst_ptrs.vals[ipp+1] = dst_ptrs.vals[ipp] + nnz;
-        }
-    } else {
-        dst_ptrs.set(size_primary_sub + 1, AllocatorCPU_new::get_singleton());
-        dst_ptrs.alloc();
-        dst_ptrs.vals[0] = 0;
-        for(size_t ipi = 0; ipi < size_primary_sub; ipi++) {
-            I start = map_ipi_start.vals[ipi];
-            I end = map_ipi_end.vals[ipi];
-            I nnz = end - start;
-            dst_ptrs.vals[ipi+1] = dst_ptrs.vals[ipi] + nnz;
+        dst_ptrs.vals[0] = I{0};
+        VectorDenseView_new<I> * map_ipdi_nnz = (equal_order ? &map_ipi_nnz : &map_isi_nnz);
+        bool prune_dst_primary = (equal_order ? prune_primary : prune_secdary);
+        I ipd = 0;
+        for(size_t ipdi = 0; ipdi < map_ipdi_nnz->size; ipdi++) {
+            I nnz = map_ipdi_nnz->vals[ipdi];
+            if(prune_dst_primary && nnz == 0) {
+                continue;
+            }
+            dst_ptrs.vals[ipd+1] = dst_ptrs.vals[ipd] + nnz;
+            ipd++;
         }
     }
 
@@ -271,14 +284,19 @@ void submatrix_csx_csy_prune<T,I>::perform()
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(M_dst == nullptr) eslog::error("M_dst is not set\n");
-    if(M_dst->nrows != dst_nrows || M_dst->ncols != dst_ncols || M_dst->nnz != dst_nnz) eslog::error("wrong M_dst size\n");
+    if(M_dst->nrows != dst_nrows) eslog::error("wrong M_dst nrows\n");
+    if(M_dst->ncols != dst_ncols) eslog::error("wrong M_dst ncols\n");
+    if(M_dst->nnz != M_dst->nnz) eslog::error("wrong M_dst nnz\n");
+    if(M_dst->order != dst_order) eslog::error("inconsistent dst order\n");
 
-    if(M_src->order != M_dst->order) eslog::error("matrices must have equal order for now\n");
-
-    if(!prune_primary && !prune_secdary) perform_none();
-    if( prune_primary && !prune_secdary) perform_primary();
-    if(!prune_primary &&  prune_secdary) perform_secdary();
-    if( prune_primary &&  prune_secdary) perform_both();
+    if( equal_order && !prune_primary && !prune_secdary) perform_same_order<false,false>();
+    if( equal_order &&  prune_primary && !prune_secdary) perform_same_order<true ,false>();
+    if( equal_order && !prune_primary &&  prune_secdary) perform_same_order<false,true >();
+    if( equal_order &&  prune_primary &&  prune_secdary) perform_same_order<true ,true >();
+    if(!equal_order && !prune_primary && !prune_secdary) perform_diff_order<false,false>();
+    if(!equal_order &&  prune_primary && !prune_secdary) perform_diff_order<true ,false>();
+    if(!equal_order && !prune_primary &&  prune_secdary) perform_diff_order<false,true >();
+    if(!equal_order &&  prune_primary &&  prune_secdary) perform_diff_order<true ,true >();
 
     stacktimer::pop();
 }
@@ -302,76 +320,36 @@ void submatrix_csx_csy_prune<T,I>::get_nonempty_secdary(VectorDenseView_new<I> &
 
 
 template<typename T, typename I>
-void submatrix_csx_csy_prune<T,I>::perform_none()
-{
-    size_t size_primary_pruned = map_ipp_ipi.size;
-    size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
-
-    auto iss_to_isd = [secdary_start](I iss){
-        I isi = iss - secdary_start;
-        I isd = isi;
-        return isd;
-    };
-
-    std::copy_n(dst_ptrs.vals, dst_ptrs.size, M_dst->ptrs);
-
-    for(size_t ipp = 0; ipp < size_primary_pruned; ipp++) {
-        I ipi = map_ipp_ipi.vals[ipp];
-        I src_start = map_ipp_start.vals[ipp];
-        I src_end = map_ipp_end.vals[ipp];
-        I dst_start = M_dst->ptrs[ipi];
-        std::transform(M_src->idxs + src_start, M_src->idxs + src_end, M_dst->idxs + dst_start, iss_to_isd);
-        std::copy(M_src->vals + src_start, M_src->vals + src_end, M_dst->vals + dst_start);
-    }
-}
-
-
-
-template<typename T, typename I>
-void submatrix_csx_csy_prune<T,I>::perform_primary()
-{
-    size_t size_primary_pruned = map_ipp_ipi.size;
-    size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
-
-    auto iss_to_isd = [secdary_start](I iss){
-        I isi = iss - secdary_start;
-        I isd = isi;
-        return isd;
-    };
-
-    std::copy_n(dst_ptrs.vals, dst_ptrs.size, M_dst->ptrs);
-
-    for(size_t ipp = 0; ipp < size_primary_pruned; ipp++) {
-        I src_start = map_ipp_start.vals[ipp];
-        I src_end = map_ipp_end.vals[ipp];
-        I dst_start = M_dst->ptrs[ipp];
-        std::transform(M_src->idxs + src_start, M_src->idxs + src_end, M_dst->idxs + dst_start, iss_to_isd);
-        std::copy(M_src->vals + src_start, M_src->vals + src_end, M_dst->vals + dst_start);
-    }
-}
-
-
-
-template<typename T, typename I>
-void submatrix_csx_csy_prune<T,I>::perform_secdary()
+template<bool PRUNE_PRIMARY, bool PRUNE_SECDARY>
+void submatrix_csx_csy_prune<T,I>::perform_same_order()
 {
     size_t size_primary_pruned = map_ipp_ipi.size;
     size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
 
     auto iss_to_isd = [secdary_start, &map_isi_isp=map_isi_isp](I iss){
         I isi = iss - secdary_start;
-        I isp = map_isi_isp.vals[isi];
-        I isd = isp;
+        I isd;
+        if constexpr(PRUNE_SECDARY) {
+            I isp = map_isi_isp.vals[isi];
+            isd = isp;
+        } else {
+            isd = isi;
+        }
         return isd;
     };
 
     std::copy_n(dst_ptrs.vals, dst_ptrs.size, M_dst->ptrs);
 
     for(size_t ipp = 0; ipp < size_primary_pruned; ipp++) {
-        I ipi = map_ipp_ipi.vals[ipp];
         I src_start = map_ipp_start.vals[ipp];
         I src_end = map_ipp_end.vals[ipp];
-        I dst_start = M_dst->ptrs[ipi];
+        I dst_start;
+        if constexpr(PRUNE_PRIMARY) {
+            dst_start = M_dst->ptrs[ipp];
+        } else {
+            I ipi = map_ipp_ipi.vals[ipp];
+            dst_start = M_dst->ptrs[ipi];
+        }
         std::transform(M_src->idxs + src_start, M_src->idxs + src_end, M_dst->idxs + dst_start, iss_to_isd);
         std::copy(M_src->vals + src_start, M_src->vals + src_end, M_dst->vals + dst_start);
     }
@@ -380,27 +358,45 @@ void submatrix_csx_csy_prune<T,I>::perform_secdary()
 
 
 template<typename T, typename I>
-void submatrix_csx_csy_prune<T,I>::perform_both()
+template<bool PRUNE_PRIMARY, bool PRUNE_SECDARY>
+void submatrix_csx_csy_prune<T,I>::perform_diff_order()
 {
-    size_t size_primary_pruned = map_ipp_ipi.size;
+    I size_primary_pruned = map_ipp_ipi.size;
     size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
-
-    auto iss_to_isd = [secdary_start, &map_isi_isp=map_isi_isp](I iss){
-        I isi = iss - secdary_start;
-        I isp = map_isi_isp.vals[isi];
-        I isd = isp;
-        return isd;
-    };
 
     std::copy_n(dst_ptrs.vals, dst_ptrs.size, M_dst->ptrs);
 
-    for(size_t ipp = 0; ipp < size_primary_pruned; ipp++) {
-        I src_start = map_ipp_start.vals[ipp];
-        I src_end = map_ipp_end.vals[ipp];
-        I dst_start = M_dst->ptrs[ipp];
-        std::transform(M_src->idxs + src_start, M_src->idxs + src_end, M_dst->idxs + dst_start, iss_to_isd);
-        std::copy(M_src->vals + src_start, M_src->vals + src_end, M_dst->vals + dst_start);
+    for(I ipp = 0; ipp < size_primary_pruned; ipp++) {
+        I start = map_ipp_start.vals[ipp];
+        I end = map_ipp_end.vals[ipp];
+        I isd;
+        if constexpr(PRUNE_PRIMARY) {
+            isd = ipp;
+        } else {
+            I ipi = map_ipp_ipi.vals[ipp];
+            isd = ipi;
+        }
+        for(I i = start; i < end; i++) {
+            I iss = M_src->idxs[i];
+            T val = M_src->vals[i];
+            I isi = iss - secdary_start;
+            I ipd;
+            if constexpr(PRUNE_SECDARY) {
+                I isp = map_isi_isp.vals[isi];
+                ipd = isp;
+            } else {
+                ipd = isi;
+            }
+
+            I i_dst = M_dst->ptrs[ipd];
+            M_dst->idxs[i_dst] = isd;
+            M_dst->vals[i_dst] = val;
+            M_dst->ptrs[ipd]++;
+        }
     }
+
+    std::copy_n(dst_ptrs.vals, dst_ptrs.size, M_dst->ptrs);
+
 }
 
 
