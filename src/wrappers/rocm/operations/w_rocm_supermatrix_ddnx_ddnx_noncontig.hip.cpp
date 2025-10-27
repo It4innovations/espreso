@@ -161,7 +161,7 @@ static void do_supermatrix_launch_kernel_1(hipStream_t stream, size_t size_src_p
 
 
 template<typename T, typename I>
-void w_rocm_supermatrix_ddnx_ddnx_noncontig<T,I>::internal_perform()
+void w_rocm_supermatrix_ddnx_ddnx_noncontig<T,I>::internal_perform_submit()
 {
     if(d_M_src->nrows == 0 || d_M_src->ncols == 0) {
         return;

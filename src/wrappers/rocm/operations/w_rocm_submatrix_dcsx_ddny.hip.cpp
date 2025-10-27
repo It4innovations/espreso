@@ -46,26 +46,15 @@ static void submatrix_csx_dny_vals(I * src_ptrs, I * src_idxs, T * src_vals, T *
 
 
 template<typename T, typename I>
-void w_rocm_submatrix_dcsx_ddny<T,I>::internal_setup()
+void w_rocm_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    wss_internal = 0;
-    wss_persistent = 0;
-    wss_tmp_preprocess = 0;
     wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_rocm_submatrix_dcsx_ddny<T,I>::internal_preprocess(void * /*ws_tmp*/)
-{
-    // no-op
-}
-
-
-
-template<typename T, typename I>
-void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform(void * /*ws_tmp*/)
+void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     CHECK(hipMemset2D(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary()));
 

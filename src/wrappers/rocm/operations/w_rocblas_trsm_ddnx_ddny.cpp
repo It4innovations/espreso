@@ -36,7 +36,7 @@ w_rocblas_trsm_ddnx_ddny<T>::~w_rocblas_trsm_ddnx_ddny() {}
 
 
 template<typename T>
-void w_rocblas_trsm_ddnx_ddny<T>::internal_setup()
+void w_rocblas_trsm_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     data = std::make_unique<w_rocblas_trsm_ddnx_ddny_data>();
 
@@ -60,13 +60,15 @@ void w_rocblas_trsm_ddnx_ddny<T>::internal_setup()
 
 
 template<typename T>
-void w_rocblas_trsm_ddnx_ddny<T>::internal_perform(void * ws_tmp)
+void w_rocblas_trsm_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
-    CHECK(rocblas_set_workspace(handle_dnblas->h, ws_tmp, wss_tmp_perform));
+    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
+    CHECK(rocblas_set_workspace(handle_dnblas->h, ws_tmp_perform, wss_tmp_perform));
 
     do_call('C');
 
     CHECK(rocblas_set_workspace(handle_dnblas->h, nullptr, 0));
+    ator_tmp_perform->free(ws_tmp_perform);
 }
 
 

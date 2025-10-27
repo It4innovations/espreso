@@ -30,17 +30,12 @@ protected:
     using trsm_dcsx_ddny_ddny<T,I>::A;
     using trsm_dcsx_ddny_ddny<T,I>::X;
     using trsm_dcsx_ddny_ddny<T,I>::B;
-    using trsm_dcsx_ddny_ddny<T,I>::ws_persistent;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_internal;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_persistent;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_tmp_preprocess;
     using trsm_dcsx_ddny_ddny<T,I>::wss_tmp_perform;
     using trsm_dcsx_ddny_ddny<T,I>::place;
 protected:
     char internal_get_native_place() override;
-    void internal_setup() override;
-    void internal_preprocess(void * ws_tmp) override;
-    void internal_perform(void * ws_tmp) override;
+    void internal_preprocess_setup(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_setup(AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     std::unique_ptr<w_rocsparse_trsm_dcsx_ddny_ddny_data> data;
 };

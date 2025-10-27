@@ -38,14 +38,9 @@ public:
     void set_matrix_d_B(MatrixDenseView_new<T> * d_B_);
     void set_matrix_d_C(MatrixDenseView_new<T> * d_C_);
     void set_coefficients(T alpha_, T beta_);
-    void setup();
-    size_t get_wss_internal();
-    size_t get_wss_persistent();
-    size_t get_wss_tmp_preprocess();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void set_ws_persistent(void * ws_persistent_);
-    void preprocess_submit(void * ws_tmp);
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     gpu::mgm::queue q;
     gpu::spblas::handle handle_spblas;
@@ -58,21 +53,12 @@ private:
     char spdn_A = '_';
     bool prune_rows = false;
     bool prune_cols = false;
-    void * ws_persistent = nullptr;
-    size_t wss_internal = 0;
-    size_t wss_persistent = 0;
-    size_t wss_tmp_preprocess = 0;
     size_t wss_tmp_perform = 0;
     bool called_set_config = false;
     bool called_set_handles = false;
-    bool called_setup = false;
     bool called_preprocess = false;
 private:
-    std::unique_ptr<AllocatorArena_new> ator_persistent;
-    std::unique_ptr<AllocatorArena_new> ator_tmp_linear;
-    std::unique_ptr<AllocatorSinglePointer_new> ator_tmp_overlap;
-    size_t wss_tmp_preprocess_linear = 0;
-    size_t wss_tmp_preprocess_overlap = 0;
+    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     size_t m = 0;

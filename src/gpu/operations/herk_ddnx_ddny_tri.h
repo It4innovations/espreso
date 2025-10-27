@@ -48,9 +48,9 @@ public:
     void set_h_A_pattern(MatrixCsxView_new<T,I> * h_A_pattern_);
     void set_coefficients(Treal alpha_, Treal beta_);
     void set_mode(math::blas::herk_mode mode_);
-    void setup();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     config cfg;
     gpu::mgm::queue q;
@@ -64,12 +64,8 @@ private:
     size_t wss_tmp_perform = 0;
     bool called_set_handles = false;
     bool called_set_mode = false;
-    bool called_setup = false;
+    bool called_preprocess = false;
 private:
-    std::unique_ptr<AllocatorArena_new> ator_ws_tmp_linear;
-    std::unique_ptr<AllocatorSinglePointer_new> ator_ws_tmp_overlap;
-    size_t wss_tmp_perform_linear = 0;
-    size_t wss_tmp_perform_overlap = 0;
     MatrixDenseView_new<T> d_A_reordered;
     MatrixDenseView_new<T> * d_A_left = nullptr;
     MatrixDenseView_new<T> * d_A_top = nullptr;

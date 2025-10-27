@@ -25,7 +25,7 @@ w_oneblas_hemm_ddnx_ddny_ddnz<T>::~w_oneblas_hemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_oneblas_hemm_ddnx_ddny_ddnz<T>::internal_setup()
+void w_oneblas_hemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 
@@ -36,7 +36,7 @@ void w_oneblas_hemm_ddnx_ddny_ddnz<T>::internal_setup()
 
 
 template<typename T>
-void w_oneblas_hemm_ddnx_ddny_ddnz<T>::internal_perform(void * /*ws_tmp*/)
+void w_oneblas_hemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     onemkl::uplo uplo = (((C->order == A->order) == (A->prop.uplo == 'L')) ? onemkl::uplo::lower : onemkl::uplo::upper);
 

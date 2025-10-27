@@ -25,7 +25,7 @@ w_cublas_hemm_ddnx_ddny_ddnz<T>::~w_cublas_hemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_setup()
+void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
     // no manual workspace needed if I use just a single stream with this handle, which I do
@@ -38,7 +38,7 @@ void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_setup()
 
 
 template<typename T>
-void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_perform(void * /*ws_tmp*/)
+void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     cublasSideMode_t side = ((C->order == 'C') ? CUBLAS_SIDE_LEFT : CUBLAS_SIDE_RIGHT);
     cublasFillMode_t uplo = ((((C->order == 'C') == (A->order == 'C')) == (A->prop.uplo == 'L')) ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER);

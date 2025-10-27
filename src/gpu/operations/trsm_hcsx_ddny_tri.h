@@ -62,14 +62,9 @@ public:
     void set_matrix_h_L(MatrixCsxView_new<T,I> * h_L_);
     void set_matrix_d_X(MatrixDenseView_new<T> * d_X_);
     void set_X_pattern(MatrixCsxView_new<T,I> * h_X_pattern_);
-    void setup();
-    size_t get_wss_internal();
-    size_t get_wss_persistent();
-    size_t get_wss_tmp_preprocess();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void set_ws_persistent(void * ws_persistent_);
-    void preprocess_submit(void * ws_tmp);
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     config cfg;
     gpu::mgm::queue q;
@@ -78,22 +73,11 @@ private:
     MatrixCsxView_new<T,I> * h_L = nullptr;
     MatrixDenseView_new<T> * d_X = nullptr;
     MatrixCsxView_new<T,I> * h_X_pattern = nullptr;
-    void * ws_persistent = nullptr;
-    size_t wss_internal = 0;
-    size_t wss_persistent = 0;
-    size_t wss_tmp_preprocess = 0;
     size_t wss_tmp_perform = 0;
     bool called_set_handles = false;
     bool called_calc_X_pattern = false;
-    bool called_setup = false;
     bool called_preprocess = false;
 private:
-    std::unique_ptr<AllocatorArena_new> ator_ws_persistent;
-    std::unique_ptr<AllocatorArena_new> ator_ws_tmp_linear;
-    std::unique_ptr<AllocatorSinglePointer_new> ator_ws_tmp_overlap;
-    size_t wss_tmp_preprocess_linear = 0;
-    size_t wss_tmp_preprocess_overlap = 0;
-    size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     std::unique_ptr<trsm_hcsx_ddny_tri_splitrhs<T,I>> trsm_splitrhs;
     std::unique_ptr<trsm_hcsx_ddny_tri_splitfactor<T,I>> trsm_splitfactor;

@@ -25,7 +25,7 @@ w_cublas_trsm_ddnx_ddny<T>::~w_cublas_trsm_ddnx_ddny() = default;
 
 
 template<typename T>
-void w_cublas_trsm_ddnx_ddny<T>::internal_setup()
+void w_cublas_trsm_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
     // no manual workspace needed if I use just a single stream with this handle, which I do
@@ -35,7 +35,7 @@ void w_cublas_trsm_ddnx_ddny<T>::internal_setup()
 
 
 template<typename T>
-void w_cublas_trsm_ddnx_ddny<T>::internal_perform(void * ws_tmp)
+void w_cublas_trsm_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     cublasSideMode_t side = ((X->order == 'C') ? CUBLAS_SIDE_LEFT : CUBLAS_SIDE_RIGHT);
     cublasOperation_t op_A = ((X->order == A->order) ? CUBLAS_OP_N : CUBLAS_OP_T);

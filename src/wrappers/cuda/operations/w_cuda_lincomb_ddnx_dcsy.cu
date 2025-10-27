@@ -57,17 +57,17 @@ static void w_cuda_lincomb_ddnx_dcsy_kernel_difforder(I * sp_ptrs, I * sp_idxs, 
 
 
 template<typename T, typename I>
-void w_cuda_lincomb_ddnx_dcsy<T,I>::internal_setup()
+void w_cuda_lincomb_ddnx_dcsy<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    wss_tmp_perform = 0;
-
     if(X != A || alpha != T{1}) eslog::error("only in-place supported now (A=X, alpha=1)\n");
+
+    wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_cuda_lincomb_ddnx_dcsy<T,I>::internal_perform(void * /*ws_tmp*/)
+void w_cuda_lincomb_ddnx_dcsy<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     if(X != A || alpha != T{1}) eslog::error("only in-place supported now (A=X, alpha=1)\n");
 

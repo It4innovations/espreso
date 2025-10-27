@@ -90,18 +90,18 @@ void trsm_dcsx_ddny_ddny<T,I>::set_matrix_B(MatrixDenseView_new<T> * B_)
 
 
 template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::setup()
+void trsm_dcsx_ddny_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("trsm_dcsx_ddny_ddny::setup");
+    stacktimer::push("trsm_dcsx_ddny_ddny::preprocess_submit");
 
     if(!called_set_handles) eslog::error("handles are not set\n");
+    if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(X == nullptr) eslog::error("matrix B is not set\n");
     if(B == nullptr) eslog::error("matrix C is not set\n");
     if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
     if(!X->ator->is_data_accessible_gpu()) eslog::error("matrix X must be gpu-accessible\n");
     if(!B->ator->is_data_accessible_gpu()) eslog::error("matrix B must be gpu-accessible\n");
-    if(called_setup) eslog::error("setup was already called\n");
     if(A->nrows != A->ncols) eslog::error("matrix A is not square\n");
     if(X->nrows != B->nrows || X->ncols != B->ncols) eslog::error("X and B matrix sizes dont match\n");
     if(X->order != B->order) eslog::error("X and B order does not match\n");
@@ -110,46 +110,11 @@ void trsm_dcsx_ddny_ddny<T,I>::setup()
 
     place = ((X == B) ? 'I' : 'O');
 
-    this->internal_setup();
+    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
 
-    // stacktimer::info("wss_internal       %zu", wss_internal);
-    // stacktimer::info("wss_persistent     %zu", wss_persistent);
-    // stacktimer::info("wss_tmp_preprocess %zu", wss_tmp_preprocess);
-    // stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_internal()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_internal;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_persistent()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_persistent;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_tmp_preprocess()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_tmp_preprocess;
 }
 
 
@@ -157,7 +122,7 @@ size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_tmp_preprocess()
 template<typename T, typename I>
 size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -165,43 +130,14 @@ size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::set_ws_persistent(void * ws_persistent_)
-{
-    if(ws_persistent_ == nullptr && wss_persistent > 0) eslog::error("persistent workspace is null\n");
-    if(ws_persistent != nullptr) eslog::error("cannot re-set persistent workspace\n");
-
-    ws_persistent = ws_persistent_;
-}
-
-
-
-template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::preprocess_submit(void * ws_tmp)
-{
-    stacktimer::push("trsm_dcsx_ddny_ddny::preprocess_submit");
-
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(called_preprocess) eslog::error("preprocess has already been called\n");
-    if(ws_tmp == nullptr && wss_tmp_preprocess > 0) eslog::error("temporary workspace is null\n");
-
-    this->internal_preprocess(ws_tmp);
-
-    stacktimer::pop();
-
-    called_preprocess = true;
-}
-
-
-
-template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::perform_submit(void * ws_tmp)
+void trsm_dcsx_ddny_ddny<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_dcsx_ddny_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform(ws_tmp);
+    this->internal_perform_submit(ator_tmp_perform);
 
     stacktimer::pop();
 }

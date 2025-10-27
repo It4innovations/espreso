@@ -136,6 +136,10 @@ public:
     {
         align_B = origin_ator->get_align();
     }
+    AllocatorArena_new(Allocator_new * origin_ator_, void * ptr_, size_t capacity_) : AllocatorArena_new(origin_ator_)
+    {
+        set(ptr_, capacity_);
+    }
     virtual ~AllocatorArena_new() {}
     void set(void * ptr_, size_t capacity_)
     {
@@ -211,6 +215,10 @@ public:
     {
         align_B = origin_ator->get_align();
     }
+    AllocatorSinglePointer_new(Allocator_new * origin_ator_, void * ptr_, size_t capacity_) : AllocatorSinglePointer_new(origin_ator_)
+    {
+        set(ptr_, capacity_);
+    }
     virtual ~AllocatorSinglePointer_new() {}
     void set(void * ptr_, size_t capacity_)
     {
@@ -248,6 +256,84 @@ public:
     size_t get_align() override
     {
         return align_B;
+    }
+    void * get_pointer()
+    {
+        return pointer;
+    }
+    size_t get_capacity()
+    {
+        return capacity;
+    }
+};
+
+
+
+class AllocatorWrapper_new : public Allocator_new
+{
+private:
+    Allocator_new * wrapped_ator = nullptr;
+    size_t align = 0;
+    bool data_accessible_cpu = false;
+    bool data_accessible_gpu = false;
+    bool initialized = false;
+public:
+    AllocatorWrapper_new() {}
+    virtual ~AllocatorWrapper_new() {}
+    void set_wrapper(Allocator_new * wrapped_ator_)
+    {
+        if(wrapped_ator != nullptr) eslog::error("wrapper already contains an inner allocator\n");
+
+        wrapped_ator = wrapped_ator_;
+
+        if(!initialized) {
+            // if setting for the first time, set the internal properties
+            align = wrapped_ator->get_align();
+            data_accessible_cpu = wrapped_ator->is_data_accessible_cpu();
+            data_accessible_gpu = wrapped_ator->is_data_accessible_gpu();
+
+            initialized = true;
+        }
+
+        if(wrapped_ator->get_align() != align) eslog::error("allocator is not compatible (align)\n");
+        if(wrapped_ator->is_data_accessible_cpu() != data_accessible_cpu) eslog::error("allocator is not compatible (data_accessible_cpu)\n");
+        if(wrapped_ator->is_data_accessible_gpu() != data_accessible_gpu) eslog::error("allocator is not compatible (data_accessible_gpu)\n");
+    }
+    void unset_wrapper()
+    {
+        if(wrapped_ator == nullptr) eslog::error("wrapper does not contain an inner allocator\n");
+
+        wrapped_ator = nullptr;
+    }
+    void * alloc(size_t num_bytes) override
+    {
+        if(wrapped_ator == nullptr) eslog::error("wrapped_ator is not set\n");
+
+        return wrapped_ator->alloc(num_bytes);
+    }
+    void free(void * & ptr) override
+    {
+        if(wrapped_ator == nullptr) eslog::error("wrapped_ator is not set\n");
+
+        wrapped_ator->free(ptr);
+    }
+    bool is_data_accessible_cpu() override
+    {
+        if(!initialized) eslog::error("wrapper allocator is not initialized\n");
+
+        return data_accessible_cpu;
+    }
+    bool is_data_accessible_gpu() override
+    {
+        if(!initialized) eslog::error("wrapper allocator is not initialized\n");
+
+        return data_accessible_gpu;
+    }
+    size_t get_align() override
+    {
+        if(!initialized) eslog::error("wrapper allocator is not initialized\n");
+
+        return align;
     }
 };
 

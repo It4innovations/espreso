@@ -78,43 +78,36 @@ static void calc_dst_idxs_vals(I * src_start_ptrs, I * src_end_ptrs, I * src_idx
 
 
 template<typename T, typename I>
-void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_setup()
+void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
-    wss_pers_startptrs = utils::round_up(dst_size_primary * sizeof(I), gpu::mgm::get_natural_pitch_align());
-    wss_pers_endptrs = utils::round_up(dst_size_primary * sizeof(I), gpu::mgm::get_natural_pitch_align());
-    wss_pers_outptrs = utils::round_up((dst_size_primary + 1) * sizeof(I), gpu::mgm::get_natural_pitch_align());
+    src_start_ptrs.set(dst_size_primary, ator_persistent);
+    src_end_ptrs.set(dst_size_primary, ator_persistent);
+    dst_ptrs.set(dst_size_primary + 1, ator_persistent);
 
-    CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_scan, (I*)nullptr, (I*)nullptr, dst_size_primary + 1, q->stream));
+    src_start_ptrs.alloc();
+    src_end_ptrs.alloc();
+    dst_ptrs.alloc();
 
-    wss_internal = 0;
-    wss_persistent = wss_pers_startptrs + wss_pers_endptrs + wss_pers_outptrs;
-    wss_tmp_preprocess = wss_scan;
+    calc_start_end_ptrs_and_nnzperprim<T,I><<<dst_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end);
+    CHECK(cudaPeekAtLastError());
+
+    {
+        size_t wss_tmp_scan = 0;
+        CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, dst_size_primary + 1, q->stream));
+        void * ws_tmp_scan = ator_tmp_preprocess->alloc(wss_tmp_scan);
+        CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp_scan, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, dst_size_primary + 1, q->stream));
+        ator_tmp_preprocess->free(ws_tmp_scan);
+    }
+
     wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_preprocess(void * ws_tmp)
-{
-    size_t dst_size_primary = M_dst->get_size_primary();
-
-    src_start_ptrs = reinterpret_cast<I*>(ws_persistent);
-    src_end_ptrs = reinterpret_cast<I*>((char*)ws_persistent + wss_pers_startptrs);
-    dst_ptrs = reinterpret_cast<I*>((char*)ws_persistent + wss_pers_startptrs + wss_pers_endptrs);
-
-    calc_start_end_ptrs_and_nnzperprim<T,I><<<dst_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, src_start_ptrs, src_end_ptrs, dst_ptrs, primary_start, secdary_start, secdary_end);
-    CHECK(cudaPeekAtLastError());
-
-    CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp, wss_scan, dst_ptrs, dst_ptrs, dst_size_primary + 1, q->stream));
-}
-
-
-
-template<typename T, typename I>
-void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_perform(void * /*ws_tmp*/)
+void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 

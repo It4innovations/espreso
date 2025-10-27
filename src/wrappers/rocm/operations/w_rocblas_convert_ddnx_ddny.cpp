@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T>
-void w_rocblas_convert_ddnx_ddny<T>::internal_setup()
+void w_rocblas_convert_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     CHECK(rocblas_start_device_memory_size_query(handle_dnblas->h));
 
@@ -27,13 +27,15 @@ void w_rocblas_convert_ddnx_ddny<T>::internal_setup()
 
 
 template<typename T>
-void w_rocblas_convert_ddnx_ddny<T>::internal_perform(void * ws_tmp)
+void w_rocblas_convert_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
-    CHECK(rocblas_set_workspace(handle_dnblas->h, ws_tmp, wss_tmp_perform));
+    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
+    CHECK(rocblas_set_workspace(handle_dnblas->h, ws_tmp_perform, wss_tmp_perform));
 
     do_call('C');
 
     CHECK(rocblas_set_workspace(handle_dnblas->h, nullptr, 0));
+    ator_tmp_perform->free(ws_tmp_perform);
 }
 
 

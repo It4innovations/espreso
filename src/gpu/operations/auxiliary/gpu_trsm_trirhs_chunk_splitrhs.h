@@ -37,14 +37,9 @@ public:
     void set_matrix_d_X(MatrixDenseView_new<T> * d_X_);
     void set_h_X_colpivots(VectorDenseView_new<I> * h_X_colpivots_);
     void set_h_L_nnzinsubs(VectorDenseView_new<I> * h_L_nnzinsubs_);
-    void setup();
-    size_t get_wss_internal();
-    size_t get_wss_persistent();
-    size_t get_wss_tmp_preprocess();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void set_ws_persistent(void * ws_persistent_);
-    void preprocess_submit(void * ws_tmp);
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     char factor_spdn = '_';
     size_t rhs_start = 0;
@@ -60,22 +55,13 @@ private:
     MatrixDenseView_new<T> * d_X = nullptr;
     VectorDenseView_new<I> * h_X_colpivots = nullptr;
     VectorDenseView_new<I> * h_L_nnzinsubs = nullptr;
-    void * ws_persistent = nullptr;
-    size_t wss_internal = 0;
-    size_t wss_persistent = 0;
-    size_t wss_tmp_preprocess = 0;
     size_t wss_tmp_perform = 0;
     bool called_set_config = false;
     bool called_set_range = false;
     bool called_set_handles = false;
-    bool called_setup = false;
     bool called_preprocess = false;
 private:
-    std::unique_ptr<AllocatorArena_new> ator_ws_persistent;
-    std::unique_ptr<AllocatorArena_new> ator_ws_tmp_linear;
-    std::unique_ptr<AllocatorSinglePointer_new> ator_ws_tmp_overlap;
-    size_t wss_tmp_preprocess_linear = 0;
-    size_t wss_tmp_preprocess_overlap = 0;
+    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     MatrixCsxData_new<T,I> d_sub_L_sp;

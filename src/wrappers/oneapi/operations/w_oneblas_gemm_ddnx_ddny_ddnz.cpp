@@ -25,7 +25,7 @@ w_oneblas_gemm_ddnx_ddny_ddnz<T>::~w_oneblas_gemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_setup()
+void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -33,7 +33,7 @@ void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_setup()
 
 
 template<typename T>
-void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_perform(void * /*ws_tmp*/)
+void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     onemkl::transpose op_A = ((A->order == C->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);
     onemkl::transpose op_B = ((B->order == C->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);

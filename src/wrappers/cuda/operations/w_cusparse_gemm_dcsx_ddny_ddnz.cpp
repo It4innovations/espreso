@@ -23,6 +23,8 @@ struct w_cusparse_gemm_dcsx_ddny_ddnz_data
     cusparseOperation_t op_A;
     cusparseOperation_t op_B;
     cusparseSpMMAlg_t spmm_alg;
+    Allocator_new * ator_persistent;
+    void * ws_persistent_spmm = nullptr;
 };
 
 
@@ -35,7 +37,9 @@ w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::w_cusparse_gemm_dcsx_ddny_ddnz() = default;
 template<typename T, typename I>
 w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::~w_cusparse_gemm_dcsx_ddny_ddnz()
 {
-    if(this->called_setup) {
+    if(this->called_preprocess) {
+        data->ator_persistent->free(data->wss_persistent_spmm);
+
         CHECK(cusparseDestroySpMat(data->descr_A));
         CHECK(cusparseDestroyDnMat(data->descr_B));
         CHECK(cusparseDestroyDnMat(data->descr_C));
@@ -45,9 +49,11 @@ w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::~w_cusparse_gemm_dcsx_ddny_ddnz()
 
 
 template<typename T, typename I>
-void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_setup()
+void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
     data = std::make_unique<w_cusparse_gemm_dcsx_ddny_ddnz_data<T,I>>();
+
+    data->ator_persistent = ator_persistent;
 
     data->op_A = CUSPARSE_OPERATION_NON_TRANSPOSE;
     data->op_B = CUSPARSE_OPERATION_NON_TRANSPOSE;
@@ -56,36 +62,26 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_setup()
     data->handle_cusparse = handle_spblas->h;
 
     T * dummyptr_T = (T*)(sizeof(T));
-    I * dummyptr_I = (I*)(sizeof(I));
-    if(A->order == 'R') CHECK(cusparseCreateCsr(&data->descr_A, A->nrows, A->ncols, A->nnz, dummyptr_I, dummyptr_I, dummyptr_T, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
-    if(A->order == 'C') CHECK(cusparseCreateCsc(&data->descr_A, A->nrows, A->ncols, A->nnz, dummyptr_I, dummyptr_I, dummyptr_T, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
+    if(A->order == 'R') CHECK(cusparseCreateCsr(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
+    if(A->order == 'C') CHECK(cusparseCreateCsc(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
     CHECK(cusparseCreateDnMat(&data->descr_B, B->nrows, B->ncols, B->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(B->order)));
     CHECK(cusparseCreateDnMat(&data->descr_C, C->nrows, C->ncols, C->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(C->order)));
 
     size_t buffersize;
     CHECK(cusparseSpMM_bufferSize(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, &buffersize));
+    size_t wss_persistent_spmm = wss_persistent;
 
-    wss_internal = 0; // TODO: check
-    wss_persistent = utils::round_up(buffersize, gpu::mgm::get_natural_pitch_align());
-    wss_tmp_preprocess = 0;
+    data->ws_persistent_spmm = data->ator_persistent->alloc(wss_persistent_spmm);
+
+    CHECK(cusparseSpMM_preprocess(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent));
+
     wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess(void * /*ws_tmp*/)
-{
-    if(A->order == 'R') CHECK(cusparseCsrSetPointers(data->descr_A, A->ptrs, A->idxs, A->vals));
-    if(A->order == 'C') CHECK(cusparseCscSetPointers(data->descr_A, A->ptrs, A->idxs, A->vals));
-
-    CHECK(cusparseSpMM_preprocess(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, ws_persistent));
-}
-
-
-
-template<typename T, typename I>
-void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform(void * /*ws_tmp*/)
+void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     if(B->nrows == 0 || B->ncols == 0 || C->nrows == 0 || C->ncols == 0) {
         return;
@@ -96,7 +92,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform(void * /*ws_tmp*/)
     CHECK(cusparseDnMatSetValues(data->descr_B, B->vals));
     CHECK(cusparseDnMatSetValues(data->descr_C, C->vals));
 
-    CHECK(cusparseSpMM(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, ws_persistent));
+    CHECK(cusparseSpMM(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent));
 }
 
 

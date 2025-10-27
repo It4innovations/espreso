@@ -45,7 +45,7 @@ protected:
     bool called_set_row_map = false;
     bool called_set_col_map = false;
 protected:
-    virtual void internal_perform() {}
+    virtual void internal_perform_submit() { eslog::error("missing override method in derived type\n"); }
 };
 
 

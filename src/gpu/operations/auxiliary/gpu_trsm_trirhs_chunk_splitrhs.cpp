@@ -107,13 +107,14 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::set_h_L_nnzinsubs(VectorDenseView_new<
 
 
 template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitrhs<T,I>::setup()
+void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("gpu_trsm_trirhs_chunk_splitrhs::setup");
+    stacktimer::push("gpu_trsm_trirhs_chunk_splitrhs::preprocess_submit");
 
     if(!called_set_config) eslog::error("config is not set\n");
     if(!called_set_range) eslog::error("range is not set\n");
     if(!called_set_handles) eslog::error("handles are not set\n");
+    if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(d_L_sp == nullptr) eslog::error("matrix d_L_sp is not set\n");
     if(d_L_dn == nullptr) eslog::error("matrix d_L_dn is not set\n");
     if(d_X == nullptr) eslog::error("matrix X is not set\n");
@@ -126,18 +127,16 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::setup()
     if(h_L_nnzinsubs->size != d_L_sp->ncols) eslog::error("wrong size of Lnnzinsubs\n");
     if(d_L_sp->prop.uplo != 'L') eslog::error("matrix L must have uplo=L\n");
 
-    ator_ws_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_linear = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_overlap = std::make_unique<AllocatorSinglePointer_new>(AllocatorGPU_new::get_singleton());
+    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
 
     k_start = h_X_colpivots->vals[rhs_start];
     k_size = d_X->nrows - k_start;
 
     if(factor_spdn == 'S') {
-        d_sub_L_sp.set(k_size, k_size, h_L_nnzinsubs->vals[k_start], d_L_sp->order, ator_ws_tmp_linear.get());
+        d_sub_L_sp.set(k_size, k_size, h_L_nnzinsubs->vals[k_start], d_L_sp->order, &ator_tmp_linear);
         d_sub_L_sp.prop.uplo = d_L_sp->prop.uplo;
         d_sub_L_sp.prop.diag = d_L_sp->prop.diag;
-        wss_tmp_preprocess_linear += d_sub_L_sp.get_memory_impact();
+        d_sub_L_sp.alloc();
         wss_tmp_perform_linear += d_sub_L_sp.get_memory_impact();
     }
     if(factor_spdn == 'D') {
@@ -152,11 +151,8 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::setup()
         op_d_sub_L_sp->set_bounds(k_start, d_L_sp->nrows, k_start, d_L_sp->ncols);
         op_d_sub_L_sp->set_matrix_src(d_L_sp);
         op_d_sub_L_sp->set_matrix_dst(&d_sub_L_sp);
-        op_d_sub_L_sp->setup();
-        wss_internal += op_d_sub_L_sp->get_wss_internal();
-        wss_persistent += utils::round_up(op_d_sub_L_sp->get_wss_persistent(), ator_ws_persistent->get_align());
-        wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, op_d_sub_L_sp->get_wss_tmp_preprocess());
-        wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, op_d_sub_L_sp->get_wss_tmp_perform());
+        op_d_sub_L_sp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_d_sub_L_sp->perform_submit(ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_sub_L_sp->get_wss_tmp_perform());
     }
     if(factor_spdn == 'D') {
@@ -179,10 +175,7 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::setup()
         op_d_trsm_sp->set_matrix_A(&d_sub_L_sp);
         op_d_trsm_sp->set_matrix_X(&d_sub_X);
         op_d_trsm_sp->set_matrix_B(&d_sub_X);
-        op_d_trsm_sp->setup();
-        wss_internal += op_d_trsm_sp->get_wss_internal();
-        wss_persistent += utils::round_up(op_d_trsm_sp->get_wss_persistent(), ator_ws_persistent->get_align());
-        wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, op_d_trsm_sp->get_wss_tmp_preprocess());
+        op_d_trsm_sp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_trsm_sp->get_wss_tmp_perform());
     }
     if(factor_spdn == 'D') {
@@ -190,54 +183,19 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::setup()
         op_d_trsm_dn->set_handles(q, handle_dnblas);
         op_d_trsm_dn->set_matrix_A(&d_sub_L_dn);
         op_d_trsm_dn->set_matrix_X(&d_sub_X);
-        op_d_trsm_dn->setup();
+        op_d_trsm_dn->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_trsm_dn->get_wss_tmp_perform());
     }
 
-    wss_tmp_preprocess_linear = ((wss_tmp_preprocess_linear - 1) / ator_ws_tmp_linear->get_align() + 1) * ator_ws_tmp_linear->get_align();
-    wss_tmp_perform_linear = ((wss_tmp_perform_linear - 1) / ator_ws_tmp_linear->get_align() + 1) * ator_ws_tmp_linear->get_align();
-
-    wss_tmp_preprocess = wss_tmp_preprocess_linear + wss_tmp_preprocess_overlap;
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
 
-    stacktimer::info("wss_internal       %zu", wss_internal);
-    stacktimer::info("wss_persistent     %zu", wss_persistent);
-    stacktimer::info("wss_tmp_preprocess %zu", wss_tmp_preprocess);
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    if(factor_spdn == 'S') d_sub_L_sp.free();
+
+    ator_tmp_linear.unset_wrapper();
+
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
-}
-
-
-
-template<typename T, typename I>
-size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_internal()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_internal;
-}
-
-
-
-template<typename T, typename I>
-size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_persistent()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_persistent;
-}
-
-
-
-template<typename T, typename I>
-size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_tmp_preprocess()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_tmp_preprocess;
 }
 
 
@@ -245,7 +203,7 @@ size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_tmp_preprocess()
 template<typename T, typename I>
 size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -253,70 +211,27 @@ size_t gpu_trsm_trirhs_chunk_splitrhs<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitrhs<T,I>::set_ws_persistent(void * ws_persistent_)
-{
-    if(ws_persistent_ == nullptr && wss_persistent > 0) eslog::error("persistent workspace is null\n");
-    if(ws_persistent != nullptr) eslog::error("cannot re-set persistent workspace\n");
-
-    ws_persistent = ws_persistent_;
-}
-
-
-
-template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(void * ws_tmp)
-{
-    stacktimer::push("gpu_trsm_trirhs_chunk_splitrhs::preprocess_submit");
-
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(called_preprocess) eslog::error("preprocess has already been called\n");
-    if(ws_tmp == nullptr && wss_tmp_preprocess > 0) eslog::error("temporary workspace is null\n");
-
-    ator_ws_persistent->set(ws_persistent, wss_persistent);
-
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_preprocess_linear);
-    ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_preprocess_linear, wss_tmp_preprocess_overlap);
-
-    if(factor_spdn == 'S') {
-        d_sub_L_sp.alloc();
-
-        op_d_sub_L_sp->set_ws_persistent(ator_ws_persistent->alloc(op_d_sub_L_sp->get_wss_persistent()));
-        op_d_sub_L_sp->preprocess_submit(ator_ws_tmp_overlap->alloc(op_d_sub_L_sp->get_wss_tmp_preprocess()));
-        op_d_sub_L_sp->perform_submit(ator_ws_tmp_overlap->alloc(op_d_sub_L_sp->get_wss_tmp_perform()));
-
-        op_d_trsm_sp->set_ws_persistent(ator_ws_persistent->alloc(op_d_trsm_sp->get_wss_persistent()));
-        op_d_trsm_sp->preprocess_submit(ator_ws_tmp_overlap->alloc(op_d_trsm_sp->get_wss_tmp_preprocess()));
-
-        d_sub_L_sp.free();
-    }
-
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
-
-    stacktimer::pop();
-
-    called_preprocess = true;
-}
-
-
-
-template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(void * ws_tmp)
+void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_trsm_trirhs_chunk_splitrhs::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_perform_linear);
-    ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_perform_linear, wss_tmp_perform_overlap);
+    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
+    AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
+    AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
+    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
     if(factor_spdn == 'S') {
         d_sub_L_sp.alloc();
     }
 
     if(factor_spdn == 'S') {
-        op_d_sub_L_sp->perform_submit(ator_ws_tmp_overlap->alloc(op_d_sub_L_sp->get_wss_tmp_perform()));
+        op_d_sub_L_sp->perform_submit(&ator_tmp_perform_overlap);
     }
     if(factor_spdn == 'D') {
         op_sub_L_dn.perform();
@@ -325,18 +240,20 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(void * ws_tmp)
     op_sub_X.perform();
 
     if(factor_spdn == 'S') {
-        op_d_trsm_sp->perform_submit(ator_ws_tmp_overlap->alloc(op_d_trsm_sp->get_wss_tmp_perform()));
+        op_d_trsm_sp->perform_submit(&ator_tmp_perform_overlap);
     }
     if(factor_spdn == 'D') {
-        op_d_trsm_dn->perform_submit(ator_ws_tmp_overlap->alloc(op_d_trsm_dn->get_wss_tmp_perform()));
+        op_d_trsm_dn->perform_submit(&ator_tmp_perform_overlap);
     }
 
     if(factor_spdn == 'S') {
         d_sub_L_sp.free();
     }
-    
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
+
+    ator_tmp_linear.unset_wrapper();
+    ator_tmp_perform_arena.free(ws_tmp_perform_linear);
+    ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
+    ator_tmp_perform->free(ws_tmp_perform);
 
     stacktimer::pop();
 }

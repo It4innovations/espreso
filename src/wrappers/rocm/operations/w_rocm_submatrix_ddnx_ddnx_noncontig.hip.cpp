@@ -83,7 +83,7 @@ static void do_submatrix_both(size_t size_dst_primary, size_t size_dst_secdary, 
 
 
 template<typename T, typename I>
-void w_rocm_submatrix_ddnx_ddnx_noncontig<T,I>::internal_perform()
+void w_rocm_submatrix_ddnx_ddnx_noncontig<T,I>::internal_perform_submit()
 {
     if(d_M_dst->nrows == 0 || d_M_dst->ncols == 0) {
         return;

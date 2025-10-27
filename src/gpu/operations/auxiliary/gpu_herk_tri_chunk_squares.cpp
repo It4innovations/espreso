@@ -90,14 +90,14 @@ void gpu_herk_tri_chunk_squares<T,I>::set_coefficients(Treal alpha_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_squares<T,I>::setup()
+void gpu_herk_tri_chunk_squares<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("gpu_herk_tri_chunk_squares::setup");
+    stacktimer::push("gpu_herk_tri_chunk_squares::preprocess_submit");
 
     if(utils::is_complex<T>()) eslog::error("complex numbers not supported\n");
     if(!called_set_range) eslog::error("range is not set\n");
     if(!called_set_handles) eslog::error("handles are not set\n");
-    if(called_setup) eslog::error("setup was already called\n");
+    if(called_preprocess) eslog::error("preprocess was already called\n");
     if(d_A_left == nullptr) eslog::error("d_A_left is not set\n");
     if(d_A_top == nullptr) eslog::error("d_A_top is not set\n");
     if(d_C == nullptr) eslog::error("d_C is not set\n");
@@ -131,14 +131,12 @@ void gpu_herk_tri_chunk_squares<T,I>::setup()
     op_herk->set_matrix_C(&d_sub_C);
     op_herk->set_coefficients(alpha, Treal{1});
     op_herk->set_mode(math::blas::herk_mode::AhA);
-    op_herk->setup();
+    op_herk->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform = std::max(wss_tmp_perform, op_herk->get_wss_tmp_perform());
 
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
 }
 
 
@@ -146,7 +144,7 @@ void gpu_herk_tri_chunk_squares<T,I>::setup()
 template<typename T, typename I>
 size_t gpu_herk_tri_chunk_squares<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -154,17 +152,17 @@ size_t gpu_herk_tri_chunk_squares<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_squares<T,I>::perform_submit(void * ws_tmp)
+void gpu_herk_tri_chunk_squares<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_herk_tri_chunk_squares::perform_submit");
 
-    if(!called_setup) eslog::error("setup was not called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     op_sub_C.perform();
     op_sub_A_top.perform();
 
-    op_herk->perform_submit(ws_tmp);
+    op_herk->perform_submit(ator_tmp_perform);
 
     stacktimer::pop();
 }

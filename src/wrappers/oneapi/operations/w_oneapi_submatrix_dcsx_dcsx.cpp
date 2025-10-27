@@ -126,42 +126,31 @@ struct functor_calc_dst_idxs_vals
 
 
 template<typename T, typename I>
-void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_setup()
+void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
-    wss_pers_startptrs = utils::round_up(dst_size_primary * sizeof(I), gpu::mgm::get_natural_pitch_align());
-    wss_pers_endptrs = utils::round_up(dst_size_primary * sizeof(I), gpu::mgm::get_natural_pitch_align());
-    wss_pers_outptrs = utils::round_up((dst_size_primary + 1) * sizeof(I), gpu::mgm::get_natural_pitch_align());
+    src_start_ptrs.set(dst_size_primary, ator_persistent);
+    src_end_ptrs.set(dst_size_primary, ator_persistent);
+    dst_ptrs.set(dst_size_primary + 1, ator_persistent);
 
-    wss_internal = 0;
-    wss_persistent = wss_pers_startptrs + wss_pers_endptrs + wss_pers_outptrs;
-    wss_tmp_preprocess = wss_scan;
+    src_start_ptrs.alloc();
+    src_end_ptrs.alloc();
+    dst_ptrs.alloc();
+
+    int group_size = 256;
+    sycl::nd_range<1> range(dst_size_primary * group_size, group_size);
+    q->q.parallel_for(range, functor_calc_start_end_ptrs_and_nnzperprim<T,I>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end));
+
+    onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + dst_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+
     wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess(void * ws_tmp)
-{
-    size_t dst_size_primary = M_dst->get_size_primary();
-
-    src_start_ptrs = reinterpret_cast<I*>(ws_persistent);
-    src_end_ptrs = reinterpret_cast<I*>((char*)ws_persistent + wss_pers_startptrs);
-    dst_ptrs = reinterpret_cast<I*>((char*)ws_persistent + wss_pers_startptrs + wss_pers_endptrs);
-
-    int group_size = 256;
-    sycl::nd_range<1> range(dst_size_primary * group_size, group_size);
-    q->q.parallel_for(range, functor_calc_start_end_ptrs_and_nnzperprim<T,I>(M_src->ptrs, M_src->idxs, src_start_ptrs, src_end_ptrs, dst_ptrs, primary_start, secdary_start, secdary_end));
-
-    onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs, dst_ptrs + dst_size_primary + 1, dst_ptrs, I{0}, std::plus<I>());
-}
-
-
-
-template<typename T, typename I>
-void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_perform(void * /*ws_tmp*/)
+void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 

@@ -38,7 +38,7 @@ static void permute_kernel(T * src, I ld_src, T * dst, I ld_dst, I size_secdary,
 
 
 template<typename T, typename I>
-void w_rocm_permute_ddnx_ddnx<T,I>::internal_setup()
+void w_rocm_permute_ddnx_ddnx<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -46,7 +46,7 @@ void w_rocm_permute_ddnx_ddnx<T,I>::internal_setup()
 
 
 template<typename T, typename I>
-void w_rocm_permute_ddnx_ddnx<T,I>::internal_perform(void * ws_tmp)
+void w_rocm_permute_ddnx_ddnx<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t size_primary = M_src->get_size_primary();
     size_t size_secdary = M_src->get_size_secdary();

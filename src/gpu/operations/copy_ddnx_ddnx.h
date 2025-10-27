@@ -32,9 +32,9 @@ public:
     void set_matrix_src(MatrixDenseView_new<T> * M_src_);
     void set_matrix_dst(MatrixDenseView_new<T> * M_dst_);
     void set_uplo(char uplo_);
-    void setup();
+    void preprocess_submit();
     size_t get_wss_tmp_perform();
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;
     MatrixDenseView_new<T> * M_src = nullptr;
@@ -42,10 +42,10 @@ protected:
     char uplo = '_';
     size_t wss_tmp_perform = 0;
     bool called_set_handles = false;
-    bool called_setup = false;
+    bool called_preprocess = false;
 protected:
-    virtual void internal_setup() {}
-    virtual void internal_perform(void * /*ws_tmp*/) {}
+    virtual void internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); }
+    virtual void internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }
 };
 
 

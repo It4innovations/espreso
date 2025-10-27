@@ -63,27 +63,23 @@ void trsm_hcsx_ddny_tri<T,I>::set_X_pattern(MatrixCsxView_new<T,I> * h_X_pattern
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::setup()
+void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("trsm_hcsx_ddny_tri::setup");
+    stacktimer::push("trsm_hcsx_ddny_tri::preprocess_submit");
 
     if(!called_set_handles) eslog::error("handles are not set\n");
+    if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(h_L == nullptr) eslog::error("matrix L is not set\n");
     if(d_X == nullptr) eslog::error("matrix X is not set\n");
     if(h_X_pattern == nullptr) eslog::error("X pattern is not set\n");
     if(!h_L->ator->is_data_accessible_cpu()) eslog::error("matrix h_L must be cpu-accessible\n");
     if(!d_X->ator->is_data_accessible_gpu()) eslog::error("matrix d_X must be gpu-accessible\n");
     if(!h_X_pattern->ator->is_data_accessible_cpu()) eslog::error("matrix h_X_pattern must be cpu-accessible\n");
-    if(called_setup) eslog::error("setup was already called\n");
     if(h_L->nrows != h_L->ncols) eslog::error("matrix L is not square\n");
     if(h_L->nrows != d_X->nrows) eslog::error("incompatible matrices\n");
     if(h_L->prop.uplo != 'L') eslog::error("L has to have uplo=L\n");
 
     setup_config();
-
-    ator_ws_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_linear = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_overlap = std::make_unique<AllocatorSinglePointer_new>(AllocatorGPU_new::get_singleton());
 
     if(cfg.strategy == 'R') {
         typename trsm_hcsx_ddny_tri_splitrhs<T,I>::config op_config;
@@ -99,10 +95,7 @@ void trsm_hcsx_ddny_tri<T,I>::setup()
         trsm_splitrhs->set_matrix_h_L(h_L);
         trsm_splitrhs->set_matrix_d_X(d_X);
         trsm_splitrhs->set_h_X_pattern(h_X_pattern);
-        trsm_splitrhs->setup();
-        wss_internal += trsm_splitrhs->get_wss_internal();
-        wss_persistent += utils::round_up(trsm_splitrhs->get_wss_persistent(), ator_ws_persistent->get_align());
-        wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, trsm_splitrhs->get_wss_tmp_preprocess());
+        trsm_splitrhs->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitrhs->get_wss_tmp_perform());
     }
     if(cfg.strategy == 'F') {
@@ -122,57 +115,15 @@ void trsm_hcsx_ddny_tri<T,I>::setup()
         trsm_splitfactor->set_matrix_h_L(h_L);
         trsm_splitfactor->set_matrix_d_X(d_X);
         trsm_splitfactor->set_h_X_pattern(h_X_pattern);
-        trsm_splitfactor->setup();
-        wss_internal += trsm_splitfactor->get_wss_internal();
-        wss_persistent += utils::round_up(trsm_splitfactor->get_wss_persistent(), ator_ws_persistent->get_align());
-        wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, trsm_splitfactor->get_wss_tmp_preprocess());
+        trsm_splitfactor->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitfactor->get_wss_tmp_perform());
     }
 
-    wss_tmp_preprocess_linear = utils::round_up(wss_tmp_preprocess_linear, ator_ws_tmp_linear->get_align());
-    wss_tmp_perform_linear = utils::round_up(wss_tmp_perform_linear, ator_ws_tmp_linear->get_align());
+    wss_tmp_perform = wss_tmp_perform_overlap;
 
-    wss_tmp_preprocess = wss_tmp_preprocess_linear + wss_tmp_preprocess_overlap;
-    wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
-
-    stacktimer::info("wss_internal       %zu", wss_internal);
-    stacktimer::info("wss_persistent     %zu", wss_persistent);
-    stacktimer::info("wss_tmp_preprocess %zu", wss_tmp_preprocess);
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_hcsx_ddny_tri<T,I>::get_wss_internal()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_internal;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_hcsx_ddny_tri<T,I>::get_wss_persistent()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_persistent;
-}
-
-
-
-template<typename T, typename I>
-size_t trsm_hcsx_ddny_tri<T,I>::get_wss_tmp_preprocess()
-{
-    if(!called_setup) eslog::error("setup was not called\n");
-
-    return wss_tmp_preprocess;
 }
 
 
@@ -180,7 +131,7 @@ size_t trsm_hcsx_ddny_tri<T,I>::get_wss_tmp_preprocess()
 template<typename T, typename I>
 size_t trsm_hcsx_ddny_tri<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -188,69 +139,19 @@ size_t trsm_hcsx_ddny_tri<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::set_ws_persistent(void * ws_persistent_)
-{
-    if(ws_persistent_ == nullptr && wss_persistent > 0) eslog::error("persistent workspace is null\n");
-    if(ws_persistent != nullptr) eslog::error("cannot re-set persistent workspace\n");
-
-    ws_persistent = ws_persistent_;
-}
-
-
-
-template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(void * ws_tmp)
-{
-    stacktimer::push("trsm_hcsx_ddny_tri::preprocess_submit");
-
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(called_preprocess) eslog::error("preprocess has already been called\n");
-    if(ws_tmp == nullptr && wss_tmp_preprocess > 0) eslog::error("temporary workspace is null\n");
-
-    ator_ws_persistent->set(ws_persistent, wss_persistent);
-
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_preprocess_linear);
-    ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_preprocess_linear, wss_tmp_preprocess_overlap);
-
-    if(cfg.strategy == 'R') {
-        trsm_splitrhs->set_ws_persistent(ator_ws_persistent->alloc(trsm_splitrhs->get_wss_persistent()));
-        trsm_splitrhs->preprocess_submit(ator_ws_tmp_overlap->alloc(trsm_splitrhs->get_wss_tmp_preprocess()));
-    }
-    if(cfg.strategy == 'F') {
-        trsm_splitfactor->set_ws_persistent(ator_ws_persistent->alloc(trsm_splitfactor->get_wss_persistent()));
-        trsm_splitfactor->preprocess_submit(ator_ws_tmp_overlap->alloc(trsm_splitfactor->get_wss_tmp_preprocess()));
-    }
-    
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
-
-    stacktimer::pop();
-
-    called_preprocess = true;
-}
-
-
-
-template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::perform_submit(void * ws_tmp)
+void trsm_hcsx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_hcsx_ddny_tri::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
-
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_perform_linear);
-    ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_perform_linear, wss_tmp_perform_overlap);
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     if(cfg.strategy == 'R') {
-        trsm_splitrhs->perform_submit(ator_ws_tmp_overlap->alloc(trsm_splitrhs->get_wss_tmp_perform()));
+        trsm_splitrhs->perform_submit(ator_tmp_perform);
     }
     if(cfg.strategy == 'F') {
-        trsm_splitfactor->perform_submit(ator_ws_tmp_overlap->alloc(trsm_splitfactor->get_wss_tmp_perform()));
+        trsm_splitfactor->perform_submit(ator_tmp_perform);
     }
-
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
 
     stacktimer::pop();
 }

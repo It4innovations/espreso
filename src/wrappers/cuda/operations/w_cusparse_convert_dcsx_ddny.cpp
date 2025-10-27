@@ -18,6 +18,7 @@ struct w_cusparse_convert_dcsx_ddny_data
     cusparseSpMatDescr_t descr_M_src;
     cusparseDnMatDescr_t descr_M_dst;
     cusparseSparseToDenseAlg_t alg;
+    size_t wss_tmp_sp2dn = 0;
 };
 
 
@@ -30,7 +31,7 @@ w_cusparse_convert_dcsx_ddny<T,I>::w_cusparse_convert_dcsx_ddny() = default;
 template<typename T, typename I>
 w_cusparse_convert_dcsx_ddny<T,I>::~w_cusparse_convert_dcsx_ddny()
 {
-    if(this->called_setup && data) {
+    if(this->called_preprocess) {
         CHECK(cusparseDestroySpMat(data->descr_M_src));
         CHECK(cusparseDestroyDnMat(data->descr_M_dst));
     }
@@ -39,7 +40,7 @@ w_cusparse_convert_dcsx_ddny<T,I>::~w_cusparse_convert_dcsx_ddny()
 
 
 template<typename T, typename I>
-void w_cusparse_convert_dcsx_ddny<T,I>::internal_setup()
+void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     data = std::make_unique<w_cusparse_convert_dcsx_ddny_data>();
 
@@ -52,24 +53,15 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_setup()
 
     data->alg = CUSPARSE_SPARSETODENSE_ALG_DEFAULT;
 
-    wss_internal = 0; // TODO: check
-    wss_persistent = 0;
-    wss_tmp_preprocess = 0;
-    CHECK(cusparseSparseToDense_bufferSize(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &wss_tmp_perform));
+    CHECK(cusparseSparseToDense_bufferSize(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn));
+
+    wss_tmp_perform = utils::round_up(data->wss_tmp_sp2dn, ator_tmp_preprocess.get_align());
 }
 
 
 
 template<typename T, typename I>
-void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess(void * /*ws_tmp*/)
-{
-    // no-op
-}
-
-
-
-template<typename T, typename I>
-void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform(void * ws_tmp)
+void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(M_src->nrows == 0 || M_src->ncols == 0) {
         return;
@@ -79,7 +71,9 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform(void * ws_tmp)
     if(M_src->order == 'C') CHECK(cusparseCscSetPointers(data->descr_M_src, M_src->ptrs, M_src->idxs, M_src->vals));
     CHECK(cusparseDnMatSetValues(data->descr_M_dst, M_dst->vals));
 
-    CHECK(cusparseSparseToDense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, ws_tmp));
+    void * ws_tmp_sp2dn = ator_tmp_perform->alloc(data->wss_tmp_sp2dn);
+    CHECK(cusparseSparseToDense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, ws_tmp_sp2dn));
+    ator_tmp_perform->free(ws_tmp_sp2dn);
 }
 
 

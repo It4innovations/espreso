@@ -30,8 +30,8 @@ protected:
     using permute_ddnx_ddnx<T,I>::perm_primary;
     using permute_ddnx_ddnx<T,I>::perm_secdary;
 protected:
-    void internal_setup() override;
-    void internal_perform(void * ws_tmp) override;
+    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 

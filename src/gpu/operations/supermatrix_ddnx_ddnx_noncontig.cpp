@@ -113,7 +113,7 @@ void supermatrix_ddnx_ddnx_noncontig<T,I>::perform_submit()
     if(d_row_map != nullptr && d_row_map->size != d_M_src->nrows) eslog::error("incompatible row sizes\n");
     if(d_col_map != nullptr && d_col_map->size != d_M_src->ncols) eslog::error("incompatible col sizes\n");
 
-    this->internal_perform();
+    this->internal_perform_submit();
 
     stacktimer::pop();
 }

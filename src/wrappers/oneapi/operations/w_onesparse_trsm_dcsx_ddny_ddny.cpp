@@ -34,33 +34,25 @@ char w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
+void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     if(A->order != 'R') eslog::error("A must be rowmajor (onemkl limitation)\n");
 
+    ator_tmp_perform.set_wrapper(ator_tmp_preprocess);
+
     if(place == 'I') {
-        ator_ws_tmp_overlap = std::make_unique<AllocatorSinglePointer_new>(AllocatorGPU_new::get_singleton());
-        B_tmp.set(B->nrows, B->ncols, B->order, ator_ws_tmp_overlap.get());
+        B_tmp.set(B->nrows, B->ncols, B->order, &ator_tmp_perform);
     }
 
-    wss_internal = 0; // TODO: check
-    wss_persistent = 0;
-    wss_tmp_preprocess = 0;
-    wss_tmp_perform = ((place == 'I') ? B_tmp.get_memory_impact() : 0);
+    ator_tmp_perform.unset_wrapper();
+
+    wss_tmp_perform = ((place == 'I') ? B_tmp.get_memory_impact() : 0)
 }
 
 
 
 template<typename T, typename I>
-void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess(void * /*ws_tmp*/)
-{
-    // no-op
-}
-
-
-
-template<typename T, typename I>
-void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
+void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     // my contract allows the user to change sparse matrix values in between calls
     //   this function should then "notice" changes in the values
@@ -72,10 +64,11 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
     // no update_matrix function, so optimize before every call
     // so it makes no sense to optimize at all
 
+    ator_tmp_perform.set_wrapper(&ator_tmp_perform);
+
     MatrixDenseView_new<T> * B_to_use = B;
 
     if(place == 'I') {
-        ator_ws_tmp_overlap->set(ws_tmp, wss_tmp_perform);
         B_tmp.alloc();
         B_to_use = &B_tmp;
         oneblas::row_major::omatcopy(q->q, onemkl::transpose::nontrans, B->get_size_primary(), B->get_size_secdary(), T{1}, B->vals, B->ld, B_tmp.vals, B_tmp.ld);
@@ -95,8 +88,9 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
 
     if(place == 'I') {
         B_tmp.free();
-        ator_ws_tmp_overlap->unset();
     }
+
+    ator_tmp_perform.unset_wrapper();
 }
 
 

@@ -84,12 +84,12 @@ void lincomb_ddnx_dcsy<T,I>::set_coefficients(Treal alpha_, Treal beta_)
 
 
 template<typename T, typename I>
-void lincomb_ddnx_dcsy<T,I>::setup()
+void lincomb_ddnx_dcsy<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("lincomb_ddnx_dcsy::setup");
+    stacktimer::push("lincomb_ddnx_dcsy::preprocess_submit");
 
     if(!called_set_handles) eslog::error("handles are not set\n");
-    if(called_setup) eslog::error("setup was already called\n");
+    if(called_preprocess) eslog::error("preprocess was already called\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(B == nullptr) eslog::error("matrix B is not set\n");
@@ -100,13 +100,11 @@ void lincomb_ddnx_dcsy<T,I>::setup()
     if(B->nrows != X->nrows || B->ncols != X->ncols) eslog::error("non-matching size X vs B\n");
     if(A->prop.uplo != X->prop.uplo || B->prop.uplo != X->prop.uplo) eslog::error("non-matching uplo\n");
 
-    this->internal_setup();
+    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
 
-    // stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
 }
 
 
@@ -114,20 +112,22 @@ void lincomb_ddnx_dcsy<T,I>::setup()
 template<typename T, typename I>
 size_t lincomb_ddnx_dcsy<T,I>::get_wss_tmp_perform()
 {
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+
     return wss_tmp_perform;
 }
 
 
 
 template<typename T, typename I>
-void lincomb_ddnx_dcsy<T,I>::perform_submit(void * ws_tmp)
+void lincomb_ddnx_dcsy<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("lincomb_ddnx_dcsy::perform_submit");
 
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform(ws_tmp);
+    this->internal_perform(ator_tmp_perform);
 
     stacktimer::pop();
 }

@@ -38,6 +38,7 @@ struct w_cusparse_trsm_dcsx_ddny_ddny_data
     cusparseOperation_t op_X;
     csrsm2Info_t info;
     cusparseSolvePolicy_t policy;
+    size_t wss_tmp_csrsm = 0;
 };
 
 
@@ -67,7 +68,7 @@ char w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
+void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     data = std::make_unique<w_cusparse_trsm_dcsx_ddny_ddny_data>();
 
@@ -85,48 +86,42 @@ void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
     CHECK(cusparseSetMatIndexBase(data->descr_A, CUSPARSE_INDEX_BASE_ZERO));
     CHECK(cusparseSetMatType(data->descr_A, CUSPARSE_MATRIX_TYPE_GENERAL));
 
-    size_t buffersize;
     using U = cpp_to_cuda_type_t<T>;
     U alpha = U{1};
-    if constexpr(std::is_same_v<T,float>)                CHECK(cusparseScsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &buffersize));
-    if constexpr(std::is_same_v<T,double>)               CHECK(cusparseDcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &buffersize));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cusparseCcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &buffersize));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cusparseZcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &buffersize));
+    if constexpr(std::is_same_v<T,float>)                CHECK(cusparseScsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &data->wss_tmp_csrsm));
+    if constexpr(std::is_same_v<T,double>)               CHECK(cusparseDcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &data->wss_tmp_csrsm));
+    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cusparseCcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &data->wss_tmp_csrsm));
+    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cusparseZcsrsm2_bufferSizeExt(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, &data->wss_tmp_csrsm));
 
-    wss_internal = ((A->order == 'R') ? 0 : 8 * A->nnz);
-    wss_persistent = 0;
-    wss_tmp_preprocess = buffersize;
-    wss_tmp_perform = buffersize;
-}
-
-
-
-template<typename T, typename I>
-void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess(void * ws_tmp)
-{
+    void * ws_tmp_csrsm = ator_tmp_preprocess->alloc(data->wss_tmp_csrsm);
     using U = cpp_to_cuda_type_t<T>;
     U alpha = U{1};
     if constexpr(std::is_same_v<T,float>)                CHECK(cusparseScsrsm2_analysis(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,double>)               CHECK(cusparseDcsrsm2_analysis(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cusparseCcsrsm2_analysis(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cusparseZcsrsm2_analysis(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
+    ator_tmp_preprocess->free(ws_tmp_csrsm);
+
+    wss_tmp_perform = utils::round_up(data->wss_tmp_csrsm, ator_tmp_preprocess->get_align());
 }
 
 
 
 template<typename T, typename I>
-void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
+void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(place == 'O') {
         gpu::mgm::copy_submit(q, *B, *X);
     }
 
+    void * ws_tmp_csrsm = ator_tmp_perform->alloc(data->wss_tmp_csrsm);
     using U = cpp_to_cuda_type_t<T>;
     U alpha = U{1};
     if constexpr(std::is_same_v<T,float>)                CHECK(cusparseScsrsm2_solve(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,double>)               CHECK(cusparseDcsrsm2_solve(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cusparseCcsrsm2_solve(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
     if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cusparseZcsrsm2_solve(handle_spblas->h, 1, data->op_A, data->op_X, X->nrows, X->ncols, A->nnz, &alpha, data->descr_A, (U*)A->vals, A->ptrs, A->idxs, (U*)X->vals, X->ld, data->info, data->policy, ws_tmp));
+    ator_tmp_perform->free(ws_tmp_csrsm);
 }
 
 

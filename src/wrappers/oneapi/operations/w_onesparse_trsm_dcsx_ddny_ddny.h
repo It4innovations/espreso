@@ -31,20 +31,15 @@ protected:
     using trsm_dcsx_ddny_ddny<T,I>::A;
     using trsm_dcsx_ddny_ddny<T,I>::X;
     using trsm_dcsx_ddny_ddny<T,I>::B;
-    using trsm_dcsx_ddny_ddny<T,I>::ws_persistent;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_internal;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_persistent;
-    using trsm_dcsx_ddny_ddny<T,I>::wss_tmp_preprocess;
     using trsm_dcsx_ddny_ddny<T,I>::wss_tmp_perform;
     using trsm_dcsx_ddny_ddny<T,I>::place;
 protected:
     char internal_get_native_place() override;
-    void internal_setup() override;
-    void internal_preprocess(void * ws_tmp) override;
-    void internal_perform(void * ws_tmp) override;
+    void internal_preprocess_setup(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_setup(AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     MatrixDenseData_new<T> B_tmp;
-    std::unique_ptr<AllocatorSinglePointer_new> ator_ws_tmp_overlap;
+    AllocatorWrapper_new ator_tmp_perform;
 };
 
 

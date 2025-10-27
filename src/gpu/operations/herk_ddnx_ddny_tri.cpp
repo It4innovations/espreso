@@ -84,18 +84,18 @@ void herk_ddnx_ddny_tri<T,I>::set_mode(math::blas::herk_mode mode_)
 
 
 template<typename T, typename I>
-void herk_ddnx_ddny_tri<T,I>::setup()
+void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("herk_ddnx_ddny_tri::setup");
+    stacktimer::push("herk_ddnx_ddny_tri::preprocess_submit");
 
     if(!called_set_handles) eslog::error("handles are not set\n");
+    if(called_preprocess) eslog::error("preprocess was already called\n");
     if(d_A == nullptr) eslog::error("matrix A is not set\n");
     if(d_C == nullptr) eslog::error("matrix C is not set\n");
     if(h_A_pattern == nullptr) eslog::error("A pattern is not set\n");
     if(!d_A->ator->is_data_accessible_gpu()) eslog::error("matrix d_A must be gpu-accessible\n");
     if(!d_C->ator->is_data_accessible_gpu()) eslog::error("matrix d_C must be gpu-accessible\n");
     if(!h_A_pattern->ator->is_data_accessible_cpu()) eslog::error("h_A_pattern must be cpu-accessible\n");
-    if(called_setup) eslog::error("setup was already called\n");
     if(d_C->nrows != d_C->ncols) eslog::error("matrix C is not square\n");
     if(mode == math::blas::herk_mode::AhA && d_A->ncols != d_C->ncols) eslog::error("incompatible matrices\n");
     if(mode == math::blas::herk_mode::AAh && d_A->nrows != d_C->nrows) eslog::error("incompatible matrices\n");
@@ -157,7 +157,7 @@ void herk_ddnx_ddny_tri<T,I>::setup()
     if(cfg.strategy == 'T') {
         op_chunks_stairs.resize(num_chunks);
         for(size_t ch = 0; ch < num_chunks; ch++) {
-            stacktimer::info("herk_ddnx_ddny_tri::setup chunk %zu", ch);
+            stacktimer::info("herk_ddnx_ddny_tri::preprocess_submit chunk %zu", ch);
     
             I n_start = partition.vals[ch];
             I n_end = partition.vals[ch+1];
@@ -169,7 +169,7 @@ void herk_ddnx_ddny_tri<T,I>::setup()
             op_chunk.set_matrix_d_C(d_C);
             op_chunk.set_h_A_pivots(&h_A_pivots);
             op_chunk.set_coefficients(alpha, beta);
-            op_chunk.setup();
+            op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform = std::max(wss_tmp_perform, op_chunk.get_wss_tmp_perform());
         }
     }
@@ -182,12 +182,12 @@ void herk_ddnx_ddny_tri<T,I>::setup()
         op_scale_C->set_matrix_C(d_C);
         op_scale_C->set_coefficients(Treal{0}, beta);
         op_scale_C->set_mode(math::blas::herk_mode::AhA);
-        op_scale_C->setup();
+        op_scale_C->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = std::max(wss_tmp_perform, op_scale_C->get_wss_tmp_perform());
 
         op_chunks_squares.resize(num_chunks);
         for(size_t ch = 0; ch < num_chunks; ch++) {
-            stacktimer::info("herk_ddnx_ddny_tri::setup chunk %zu", ch);
+            stacktimer::info("herk_ddnx_ddny_tri::preprocess_submit chunk %zu", ch);
     
             I k_start = partition.vals[ch];
             I k_end = partition.vals[ch+1];
@@ -199,19 +199,14 @@ void herk_ddnx_ddny_tri<T,I>::setup()
             op_chunk.set_matrix_d_C(d_C);
             op_chunk.set_h_A_trails(&h_A_trails);
             op_chunk.set_coefficients(alpha);
-            op_chunk.setup();
+            op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform = std::max(wss_tmp_perform, op_chunk.get_wss_tmp_perform());
         }
     }
 
-    wss_tmp_perform_linear = utils::round_up(wss_tmp_perform_linear, ator_ws_tmp_linear->get_align());
-    wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
-
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
 }
 
 
@@ -219,7 +214,7 @@ void herk_ddnx_ddny_tri<T,I>::setup()
 template<typename T, typename I>
 size_t herk_ddnx_ddny_tri<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -227,15 +222,12 @@ size_t herk_ddnx_ddny_tri<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void herk_ddnx_ddny_tri<T,I>::perform_submit(void * ws_tmp)
+void herk_ddnx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("herk_ddnx_ddny_tri::perform_submit");
 
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
-
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_perform_linear);
-    ator_ws_tmp_overlap->set((char*)ws_tmp + wss_tmp_perform_linear, wss_tmp_perform_overlap);
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     d_A_reordered = d_A->get_transposed_reordered_view();
 
@@ -243,21 +235,18 @@ void herk_ddnx_ddny_tri<T,I>::perform_submit(void * ws_tmp)
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::perform_submit chunk %zu", ch);
     
-            op_chunks_stairs[ch].perform_submit(ws_tmp);
+            op_chunks_stairs[ch].perform_submit(ator_tmp_perform);
         }
     }
     if(cfg.strategy == 'Q') {
         d_A_top_dummy = d_A_top->get_submatrix_view(0, 0, 0, d_A_top->ncols);
-        op_scale_C->perform_submit(ws_tmp);
+        op_scale_C->perform_submit(ator_tmp_perform);
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::perform_submit chunk %zu", ch);
 
-            op_chunks_squares[ch].perform_submit(ws_tmp);
+            op_chunks_squares[ch].perform_submit(ator_tmp_perform);
         }
     }
-
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
 
     stacktimer::pop();
 }

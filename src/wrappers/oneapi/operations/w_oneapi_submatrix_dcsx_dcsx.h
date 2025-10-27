@@ -30,23 +30,14 @@ protected:
     using submatrix_dcsx_dcsx<T,I>::secdary_end;
     using submatrix_dcsx_dcsx<T,I>::M_src;
     using submatrix_dcsx_dcsx<T,I>::M_dst;
-    using submatrix_dcsx_dcsx<T,I>::ws_persistent;
-    using submatrix_dcsx_dcsx<T,I>::wss_internal;
-    using submatrix_dcsx_dcsx<T,I>::wss_persistent;
-    using submatrix_dcsx_dcsx<T,I>::wss_tmp_preprocess;
     using submatrix_dcsx_dcsx<T,I>::wss_tmp_perform;
 protected:
-    void internal_setup() override;
-    void internal_preprocess(void * ws_tmp) override;
-    void internal_perform(void * ws_tmp) override;
+    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
-    size_t wss_pers_startptrs = 0;
-    size_t wss_pers_endptrs = 0;
-    size_t wss_pers_outptrs = 0;
-    size_t wss_scan = 0;
-    I * src_start_ptrs = nullptr;
-    I * src_end_ptrs = nullptr;
-    I * dst_ptrs = nullptr;
+    VectorDenseData_new<I> src_start_ptrs;
+    VectorDenseData_new<I> src_end_ptrs;
+    VectorDenseData_new<I> dst_ptrs;
 };
 
 

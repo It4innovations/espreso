@@ -35,34 +35,23 @@ public:
     void set_matrix_B(MatrixDenseView_new<T> * B_);
     void set_matrix_C(MatrixDenseView_new<T> * C_);
     void set_coefficients(T alpha_, T beta_);
-    void setup();
-    size_t get_wss_internal();
-    size_t get_wss_persistent();
-    size_t get_wss_tmp_preprocess();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void set_ws_persistent(void * ws_persistent_);
-    void preprocess_submit(void * ws_tmp);
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;
     gpu::spblas::handle handle_spblas;
     MatrixCsxView_new<T,I> * A = nullptr;
     MatrixDenseView_new<T> * B = nullptr;
     MatrixDenseView_new<T> * C = nullptr;
-    void * ws_persistent = nullptr;
-    size_t wss_internal = 0; // approximate number of bytes allocated internally
-    size_t wss_persistent = 0;
-    size_t wss_tmp_preprocess = 0;
     size_t wss_tmp_perform = 0;
     T alpha = T{1};
     T beta = T{0};
     bool called_set_handles = false;
-    bool called_setup = false;
     bool called_preprocess = false;
 protected:
-    virtual void internal_setup() {}
-    virtual void internal_preprocess(void * /*ws_tmp*/) {}
-    virtual void internal_perform(void * /*ws_tmp*/) {}
+    virtual void internal_preprocess(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); }
+    virtual void internal_perform(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }
 };
 
 

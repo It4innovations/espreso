@@ -22,6 +22,7 @@ struct w_rocsparse_trsm_dcsx_ddny_ddny_data
     rocsparse_operation op_A;
     rocsparse_operation op_B;
     rocsparse_spsm_alg alg;
+    size_t wss_tmp_spsm = 0;
 };
 
 
@@ -52,7 +53,7 @@ char w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
+void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     data = std::make_unique<w_rocsparse_trsm_dcsx_ddny_ddny_data>();
 
@@ -66,9 +67,8 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
     if(B->order != X->order) eslog::error("in rocsparse, B and X must have equal order\n");
 
     T * dummyptr_T = (T*)(sizeof(T));
-    I * dummyptr_I = (I*)(sizeof(I));
-    if(A->order == 'R') CHECK(rocsparse_create_csr_descr(&data->descr_A, A->nrows, A->ncols, A->nnz, dummyptr_I, dummyptr_I, dummyptr_T, get_rocsparse_index_type<I>(), get_rocsparse_index_type<I>(), rocsparse_index_base_zero, get_rocsparse_data_type<T>()));
-    if(A->order == 'C') CHECK(rocsparse_create_csr_descr(&data->descr_A, A->ncols, A->nrows, A->nnz, dummyptr_I, dummyptr_I, dummyptr_T, get_rocsparse_index_type<I>(), get_rocsparse_index_type<I>(), rocsparse_index_base_zero, get_rocsparse_data_type<T>()));
+    if(A->order == 'R') CHECK(rocsparse_create_csr_descr(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, get_rocsparse_index_type<I>(), get_rocsparse_index_type<I>(), rocsparse_index_base_zero, get_rocsparse_data_type<T>()));
+    if(A->order == 'C') CHECK(rocsparse_create_csr_descr(&data->descr_A, A->ncols, A->nrows, A->nnz, A->ptrs, A->idxs, A->vals, get_rocsparse_index_type<I>(), get_rocsparse_index_type<I>(), rocsparse_index_base_zero, get_rocsparse_data_type<T>()));
     if(B->order == 'R') CHECK(rocsparse_create_dnmat_descr(&data->descr_B, B->ncols, B->nrows, B->ld, dummyptr_T, get_rocsparse_data_type<T>(), rocsparse_order_column));
     if(B->order == 'C') CHECK(rocsparse_create_dnmat_descr(&data->descr_B, B->nrows, B->ncols, B->ld, dummyptr_T, get_rocsparse_data_type<T>(), rocsparse_order_column));
     if(X->order == 'R') CHECK(rocsparse_create_dnmat_descr(&data->descr_X, X->ncols, X->nrows, X->ld, dummyptr_T, get_rocsparse_data_type<T>(), rocsparse_order_column));
@@ -92,39 +92,22 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_setup()
 
     data->alg = rocsparse_spsm_alg_default;
 
-    size_t buffersize;
     T alpha = T{1};
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_buffer_size, &buffersize, nullptr));
 
-    wss_internal = 0;
-    wss_persistent = 0;
-    wss_tmp_preprocess = buffersize;
-    wss_tmp_perform = buffersize;
+    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_buffer_size, &data->wss_tmp_spsm, nullptr));
+
+    void * ws_tmp_spsm = ator_tmp_preprocess->alloc(data->wss_tmp_spsm);
+    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_preprocess, &data->wss_tmp_spsm, ws_tmp_spsm));
+    ator_tmp_preprocess->free(wss_tmp_spsm);
+
+    wss_tmp_perform = utils::round_up(wss_tmp_spsm, ator_tmp_preprocess->get_align());
 #endif
 }
 
 
 
 template<typename T, typename I>
-void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess(void * ws_tmp)
-{
-#if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
-    static_assert(false, "not sure how (not) buggy it is in newer versions, check and redo");
-#else
-    if(A->order == 'R') CHECK(rocsparse_csr_set_pointers(data->descr_A, A->ptrs, A->idxs, A->vals));
-    if(A->order == 'C') CHECK(rocsparse_csc_set_pointers(data->descr_A, A->ptrs, A->idxs, A->vals));
-
-    T alpha = T{1};
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_preprocess, &wss_tmp_preprocess, ws_tmp));
-#endif
-
-
-}
-
-
-
-template<typename T, typename I>
-void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
+void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
 #if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
     static_assert(false, "not sure how (not) buggy it is in newer versions, check and redo");
@@ -137,8 +120,10 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform(void * ws_tmp)
     // no update of internal matrix structure numerical values needed
 
     T alpha = T{1};
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_compute, &wss_tmp_perform, ws_tmp));
 
+    void * ws_tmp_spsm = ator_tmp_perform->alloc(data->wss_tmp_spsm);
+    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_compute, &data->wss_tmp_perform, ws_tmp_spsm));
+    ator_tmp_perform->free(ws_tmp_spsm);
 #endif
 
 

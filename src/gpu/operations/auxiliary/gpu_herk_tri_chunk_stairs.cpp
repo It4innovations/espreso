@@ -91,14 +91,14 @@ void gpu_herk_tri_chunk_stairs<T,I>::set_coefficients(Treal alpha_, Treal beta_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_stairs<T,I>::setup()
+void gpu_herk_tri_chunk_stairs<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("gpu_herk_tri_chunk_stairs::setup");
+    stacktimer::push("gpu_herk_tri_chunk_stairs::preprocess_submit");
 
     if(utils::is_complex<T>()) eslog::error("complex numbers not supported\n");
     if(!called_set_range) eslog::error("range is not set\n");
     if(!called_set_handles) eslog::error("handles are not set\n");
-    if(called_setup) eslog::error("setup was already called\n");
+    if(called_preprocess) eslog::error("preprocess was already called\n");
     if(d_A_left == nullptr) eslog::error("d_A_left is not set\n");
     if(d_A_top == nullptr) eslog::error("d_A_top is not set\n");
     if(d_C == nullptr) eslog::error("d_C is not set\n");
@@ -148,7 +148,7 @@ void gpu_herk_tri_chunk_stairs<T,I>::setup()
     op_herk->set_matrix_C(&d_sub_C_herk);
     op_herk->set_coefficients(alpha, beta);
     op_herk->set_mode(math::blas::herk_mode::AAh);
-    op_herk->setup();
+    op_herk->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform = std::max(wss_tmp_perform, op_herk->get_wss_tmp_perform());
 
     if(n_start > 0) {
@@ -158,15 +158,13 @@ void gpu_herk_tri_chunk_stairs<T,I>::setup()
         op_gemm->set_matrix_B(&d_sub_A_top);
         op_gemm->set_matrix_C(&d_sub_C_gemm);
         op_gemm->set_coefficients(alpha, beta);
-        op_gemm->setup();
+        op_gemm->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = std::max(wss_tmp_perform, op_gemm->get_wss_tmp_perform());
     }
 
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
 }
 
 
@@ -174,7 +172,7 @@ void gpu_herk_tri_chunk_stairs<T,I>::setup()
 template<typename T, typename I>
 size_t gpu_herk_tri_chunk_stairs<T,I>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -182,12 +180,12 @@ size_t gpu_herk_tri_chunk_stairs<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(void * ws_tmp)
+void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_herk_tri_chunk_stairs::perform_submit");
 
-    if(!called_setup) eslog::error("setup was not called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     if(d_C->prop.uplo == 'U') {
         d_C_reordered = d_C->get_transposed_reordered_view();
@@ -198,10 +196,10 @@ void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(void * ws_tmp)
     op_sub_A_left.perform();
     op_sub_A_top.perform();
 
-    op_herk->perform_submit(ws_tmp);
+    op_herk->perform_submit(ator_tmp_perform);
 
     if(n_start > 0) {
-        op_gemm->perform_submit(ws_tmp);
+        op_gemm->perform_submit(ator_tmp_perform);
     }
 
     stacktimer::pop();

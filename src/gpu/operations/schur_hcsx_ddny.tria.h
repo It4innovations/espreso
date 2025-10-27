@@ -28,10 +28,9 @@ public:
 public:
     const char * get_name() override { return "schur_hcsx_ddny_tria"; }
 protected:
-    void internal_setup() override;
-    void internal_preprocess_submit() override;
+    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
     void internal_perform_1_submit() override;
-    void internal_perform_2_submit() override;
+    void internal_perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
     void internal_solve_A11(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol) override;
     void internal_solve_A11(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol) override;
 private:
@@ -50,25 +49,17 @@ protected:
     using schur_hcsx_ddny<T,I>::need_solve_A11;
     using schur_hcsx_ddny<T,I>::called_set_handles;
     using schur_hcsx_ddny<T,I>::called_set_matrix;
-    using schur_hcsx_ddny<T,I>::called_setup;
     using schur_hcsx_ddny<T,I>::called_preprocess;
     using schur_hcsx_ddny<T,I>::called_perform;
-    using schur_hcsx_ddny<T,I>::ws_persistent;
-    using schur_hcsx_ddny<T,I>::wss_internal;
-    using schur_hcsx_ddny<T,I>::wss_persistent;
-    using schur_hcsx_ddny<T,I>::wss_tmp_preprocess;
     using schur_hcsx_ddny<T,I>::wss_tmp_perform;
     using schur_hcsx_ddny<T,I>::size_matrix;
     using schur_hcsx_ddny<T,I>::size_sc;
     using schur_hcsx_ddny<T,I>::size_A11;
     using schur_hcsx_ddny<T,I>::is_matrix_hermitian;
-    using schur_hcsx_ddny<T,I>::ator_ws_persistent;
-    using schur_hcsx_ddny<T,I>::ator_ws_tmp_linear;
-    using schur_hcsx_ddny<T,I>::ator_ws_tmp_overlap;
-    using schur_hcsx_ddny<T,I>::wss_tmp_preprocess_linear;
-    using schur_hcsx_ddny<T,I>::wss_tmp_preprocess_overlap;
-    using schur_hcsx_ddny<T,I>::wss_tmp_perform_linear;
-    using schur_hcsx_ddny<T,I>::wss_tmp_perform_overlap;
+private:
+    AllocatorWrapper_new ator_tmp_linear;
+    size_t wss_tmp_perform_linear = 0;
+    size_t wss_tmp_perform_overlap = 0;
 };
 
 

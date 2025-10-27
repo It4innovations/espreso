@@ -25,7 +25,7 @@ w_cublas_gemm_ddnx_ddny_ddnz<T>::~w_cublas_gemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_setup()
+void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
     // no manual workspace needed if I use just a single stream with this handle, which I do
@@ -35,7 +35,7 @@ void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_setup()
 
 
 template<typename T>
-void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform(void * /*ws_tmp*/)
+void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     bool swap_a_b = (C->order == 'R');
     cublasOperation_t op_A = (((A->order == 'C') == (C->order == 'C')) ? CUBLAS_OP_N : CUBLAS_OP_T);

@@ -37,9 +37,9 @@ public:
     void set_matrix_d_C(MatrixDenseView_new<T> * d_C_);
     void set_h_A_trails(VectorDenseView_new<I> * h_A_trails_);
     void set_coefficients(Treal alpha_);
-    void setup();
+    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(void * ws_tmp);
+    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     size_t k_start = 0;
     size_t k_end = 0;
@@ -53,7 +53,7 @@ private:
     size_t wss_tmp_perform = 0;
     bool called_set_range = false;
     bool called_set_handles = false;
-    bool called_setup = false;
+    bool called_preprocess = false;
 private:
     size_t k_size = 0;
     size_t n_end = 0;

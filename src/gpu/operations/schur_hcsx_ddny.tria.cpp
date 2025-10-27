@@ -124,12 +124,14 @@ schur_hcsx_ddny_tria<T,I>::~schur_hcsx_ddny_tria() {}
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny_tria<T,I>::internal_setup()
+void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     if(!is_matrix_hermitian) eslog::error("for now only hermitian matrices are supported\n");
 
     data = std::make_unique<schur_hcsx_ddny_tria_data<T,I>>();
     setup_config<T,I>(data->cfg);
+
+    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
 
     if(called_set_matrix == '1') {
         data->op_split.set_matrix_src(h_A);
@@ -251,8 +253,9 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
 
             data->h_perm_to_sort_back_sc = data->h_perm_to_sort_A12_cols.get_inverse_view();
 
-            data->d_perm_to_sort_back_sc.set(data->h_perm_to_sort_back_sc.size, ator_ws_persistent.get());
-            wss_persistent += utils::round_up(data->d_perm_to_sort_back_sc.get_memory_impact(), ator_ws_persistent->get_align());
+            data->d_perm_to_sort_back_sc.set(data->h_perm_to_sort_back_sc.size, ator_ws_persistent);
+            data->d_perm_to_sort_back_sc.alloc();
+            gpu::mgm::copy_submit(q, data->h_perm_to_sort_back_sc, data->d_perm_to_sort_back_sc);
 
             math::operations::sorting_permutation<I,I>::do_all(&colpivots, &data->h_perm_to_sort_A12_cols);
         }
@@ -264,18 +267,18 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_perm_A12_X.set_perm_cols(&data->h_perm_to_sort_A12_cols);
     data->op_perm_A12_X.perform_pattern();
 
-    data->d_X_sp.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->h_X_sp.nnz, data->h_X_sp.order, ator_ws_tmp_linear.get());
+    data->d_X_sp.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->h_X_sp.nnz, data->h_X_sp.order, &ator_tmp_linear);
     wss_tmp_perform_linear += data->d_X_sp.get_memory_impact();
 
-    data->d_X_dn.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->cfg.order_X, ator_ws_tmp_linear.get());
+    data->d_X_dn.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->cfg.order_X, &ator_tmp_linear);
     wss_tmp_perform_linear += data->d_X_dn.get_memory_impact();
 
-    data->d_sc_tmp1_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, ator_ws_tmp_linear.get());
+    data->d_sc_tmp1_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_ws_tmp_linear);
     data->d_sc_tmp1_x.prop.uplo = d_sc->prop.uplo;
     wss_tmp_perform_linear += data->d_sc_tmp1_x.get_memory_impact();
     data->d_sc_tmp1_y = data->d_sc_tmp1_x.get_transposed_reordered_view();
 
-    data->d_sc_tmp2_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, ator_ws_tmp_linear.get());
+    data->d_sc_tmp2_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_ws_tmp_linear);
     data->d_sc_tmp2_x.prop.uplo = d_sc->prop.uplo;
     wss_tmp_perform_linear += data->d_sc_tmp2_x.get_memory_impact();
     data->d_sc_tmp2_y = data->d_sc_tmp2_x.get_transposed_reordered_view();
@@ -284,20 +287,14 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_X_sp2dn->set_handles(q, handle_spblas);
     data->op_X_sp2dn->set_matrix_src(&data->d_X_sp);
     data->op_X_sp2dn->set_matrix_dst(&data->d_X_dn);
-    data->op_X_sp2dn->setup();
-    wss_internal += data->op_X_sp2dn->get_wss_internal();
-    wss_persistent += utils::round_up(data->op_X_sp2dn->get_wss_persistent(), ator_ws_persistent->get_align());
-    wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, data->op_X_sp2dn->get_wss_tmp_preprocess());
+    data->op_X_sp2dn->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_X_sp2dn->get_wss_tmp_perform());
 
     data->op_d_trsm.set_handles(q, handle_spblas, handle_dnblas);
     data->op_d_trsm.set_matrix_h_L(data->h_L_to_use);
     data->op_d_trsm.set_matrix_d_X(&data->d_X_dn);
     data->op_d_trsm.set_X_pattern(&data->h_X_sp);
-    data->op_d_trsm.setup();
-    wss_internal += data->op_d_trsm.get_wss_internal();
-    wss_persistent += utils::round_up(data->op_d_trsm.get_wss_persistent(), ator_ws_persistent->get_align());
-    wss_tmp_preprocess_overlap = std::max(wss_tmp_preprocess_overlap, data->op_d_trsm.get_wss_tmp_preprocess());
+    data->op_d_trsm.preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_trsm.get_wss_tmp_perform());
 
     data->op_d_herk.set_handles(q, handle_dnblas);
@@ -306,14 +303,14 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_d_herk.set_h_A_pattern(&data->h_X_sp);
     data->op_d_herk.set_coefficients(-alpha, 0);
     data->op_d_herk.set_mode(math::blas::herk_mode::AhA);
-    data->op_d_herk.setup();
+    data->op_d_herk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_herk.get_wss_tmp_perform());
 
     data->op_d_sc_trans = convert_ddnx_ddny<T>::make();
     data->op_d_sc_trans->set_handles(q, handle_dnblas);
     data->op_d_sc_trans->set_matrix_src(&data->d_sc_tmp1_x);
     data->op_d_sc_trans->set_matrix_dst(&data->d_sc_tmp2_y);
-    data->op_d_sc_trans->setup();
+    data->op_d_sc_trans->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_sc_trans->get_wss_tmp_perform());
 
     data->op_d_copy_sc_tmp = copy_ddnx_ddnx<T>::make();
@@ -321,7 +318,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_d_copy_sc_tmp->set_matrix_src(&data->d_sc_tmp2_x);
     data->op_d_copy_sc_tmp->set_matrix_dst(&data->d_sc_tmp1_x);
     data->op_d_copy_sc_tmp->set_uplo(change_uplo(d_sc->prop.uplo));
-    data->op_d_copy_sc_tmp->setup();
+    data->op_d_copy_sc_tmp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_copy_sc_tmp->get_wss_tmp_perform());
 
     data->op_d_perm_sc = permute_ddnx_ddnx<T,I>::make();
@@ -330,7 +327,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_d_perm_sc->set_matrix_dst(&data->d_sc_tmp2_x);
     data->op_d_perm_sc->set_perm_rows(&data->d_perm_to_sort_back_sc);
     data->op_d_perm_sc->set_perm_cols(&data->d_perm_to_sort_back_sc);
-    data->op_d_perm_sc->setup();
+    data->op_d_perm_sc->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_perm_sc->get_wss_tmp_perform());
 
     data->op_d_copy_sc_final = copy_ddnx_ddnx<T>::make();
@@ -338,7 +335,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
     data->op_d_copy_sc_final->set_matrix_src(&data->d_sc_tmp2_x);
     data->op_d_copy_sc_final->set_matrix_dst(d_sc);
     data->op_d_copy_sc_final->set_uplo(d_sc->prop.uplo);
-    data->op_d_copy_sc_final->setup();
+    data->op_d_copy_sc_final->preprocess_submit(ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_copy_sc_final->get_wss_tmp_perform());
 
     if(h_A22 != nullptr) {
@@ -363,36 +360,13 @@ void schur_hcsx_ddny_tria<T,I>::internal_setup()
         data->op_d_sc_plus_A22->set_matrix_A(d_sc);
         data->op_d_sc_plus_A22->set_matrix_B(&data->d_A22_sp);
         data->op_d_sc_plus_A22->set_coefficients(1, alpha);
-        data->op_d_sc_plus_A22->setup();
+        data->op_d_sc_plus_A22->preprocess_submit(ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_sc_plus_A22->get_wss_tmp_perform());
     }
 
-    wss_tmp_preprocess_linear = ((wss_tmp_preprocess_linear - 1) / ator_ws_tmp_linear->get_align() + 1) * ator_ws_tmp_linear->get_align();
-    wss_tmp_perform_linear = ((wss_tmp_perform_linear - 1) / ator_ws_tmp_linear->get_align() + 1) * ator_ws_tmp_linear->get_align();
-
-    wss_tmp_preprocess = wss_tmp_preprocess_linear + wss_tmp_preprocess_overlap;
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
 
-    stacktimer::info("wss_internal       %zu", wss_internal);
-    stacktimer::info("wss_persistent     %zu", wss_persistent);
-    stacktimer::info("wss_tmp_preprocess %zu", wss_tmp_preprocess);
-    stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
-}
-
-
-
-template<typename T, typename I>
-void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit()
-{
-    data->d_perm_to_sort_back_sc.alloc();
-
-    gpu::mgm::copy_submit(q, data->h_perm_to_sort_back_sc, data->d_perm_to_sort_back_sc);
-
-    data->op_X_sp2dn->set_ws_persistent(ator_ws_persistent->alloc(data->op_X_sp2dn->get_wss_persistent()));
-    data->op_X_sp2dn->preprocess_submit(ator_ws_tmp_overlap->alloc(data->op_X_sp2dn->get_wss_tmp_preprocess()));
-
-    data->op_d_trsm.set_ws_persistent(ator_ws_persistent->alloc(data->op_d_trsm.get_wss_persistent()));
-    data->op_d_trsm.preprocess_submit(ator_ws_tmp_overlap->alloc(data->op_d_trsm.get_wss_tmp_preprocess()));
+    ator_tmp_linear.unset_wrapper();
 }
 
 
@@ -412,8 +386,16 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_1_submit()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit()
+void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
+    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
+    AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
+    AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
+    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
+
     stacktimer::push("extract_factors");
     if(data->solver_factor_uplo == 'U') {
         data->op_h_A11_solver->get_factor_U(data->h_U_data, false, true);
@@ -441,24 +423,24 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit()
 
     gpu::mgm::copy_submit(q, data->h_X_sp, data->d_X_sp);
 
-    data->op_X_sp2dn->perform_submit(ator_ws_tmp_overlap->alloc(data->op_X_sp2dn->get_wss_tmp_perform()));
+    data->op_X_sp2dn->perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_trsm.perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_trsm.get_wss_tmp_perform()));
+    data->op_d_trsm.perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_herk.perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_herk.get_wss_tmp_perform()));
+    data->op_d_herk.perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_sc_trans->perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_sc_trans->get_wss_tmp_perform()));
+    data->op_d_sc_trans->perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_copy_sc_tmp->perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_copy_sc_tmp->get_wss_tmp_perform()));
+    data->op_d_copy_sc_tmp->perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_perm_sc->perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_perm_sc->get_wss_tmp_perform()));
+    data->op_d_perm_sc->perform_submit(&ator_tmp_perform_overlap);
 
-    data->op_d_copy_sc_final->perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_copy_sc_final->get_wss_tmp_perform()));
+    data->op_d_copy_sc_final->perform_submit(&ator_tmp_perform_overlap);
 
     if(h_A22 != nullptr) {
         data->d_A22_sp.alloc();
         gpu::mgm::copy_submit(q, data->h_A22_to_use, data->d_A22_sp);
-        data->op_d_sc_plus_A22->perform_submit(ator_ws_tmp_overlap->alloc(data->op_d_sc_plus_A22->get_wss_tmp_perform()));
+        data->op_d_sc_plus_A22->perform_submit(&ator_tmp_perform_overlap);
         data->d_A22_sp.free();
     }
 
@@ -466,6 +448,11 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit()
     data->d_X_dn.free();
     data->d_sc_tmp1_x.free();
     data->d_sc_tmp2_x.free();
+
+    ator_tmp_linear.unset_wrapper();
+    ator_tmp_perform_arena.free(ws_tmp_perform_linear);
+    ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
+    ator_tmp_perform->free(ws_tmp_perform);
 }
 
 

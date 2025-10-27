@@ -90,27 +90,25 @@ void gemm_ddnx_ddny_ddnz<T>::set_coefficients(T alpha_, T beta_)
 
 
 template<typename T>
-void gemm_ddnx_ddny_ddnz<T>::setup()
+void gemm_ddnx_ddny_ddnz<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("gemm_ddnx_ddny_ddnz::setup");
+    stacktimer::push("gemm_ddnx_ddny_ddnz::preprocess_submit");
 
     if(!called_set_handles) eslog::error("handles are not set\n");
+    if(called_preprocess) eslog::error("preprocess was already called\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(B == nullptr) eslog::error("matrix B is not set\n");
     if(C == nullptr) eslog::error("matrix C is not set\n");
     if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
     if(!B->ator->is_data_accessible_gpu()) eslog::error("matrix B must be gpu-accessible\n");
     if(!C->ator->is_data_accessible_gpu()) eslog::error("matrix C must be gpu-accessible\n");
-    if(called_setup) eslog::error("setup was already called\n");
     if(A->nrows != C->nrows || B->ncols != C->ncols || A->ncols != B->nrows) eslog::error("incompatible matrices\n");
 
-    this->internal_setup();
+    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
 
-    // stacktimer::info("wss_tmp_perform    %zu", wss_tmp_perform);
+    called_preprocess = true;
 
     stacktimer::pop();
-
-    called_setup = true;
 }
 
 
@@ -118,7 +116,7 @@ void gemm_ddnx_ddny_ddnz<T>::setup()
 template<typename T>
 size_t gemm_ddnx_ddny_ddnz<T>::get_wss_tmp_perform()
 {
-    if(!called_setup) eslog::error("setup was not called\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     return wss_tmp_perform;
 }
@@ -126,14 +124,14 @@ size_t gemm_ddnx_ddny_ddnz<T>::get_wss_tmp_perform()
 
 
 template<typename T>
-void gemm_ddnx_ddny_ddnz<T>::perform_submit(void * ws_tmp)
+void gemm_ddnx_ddny_ddnz<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gemm_ddnx_ddny_ddnz::perform_submit");
 
-    if(!called_setup) eslog::error("setup was not called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform(ws_tmp);
+    this->internal_perform(ator_tmp_perform);
 
     stacktimer::pop();
 }

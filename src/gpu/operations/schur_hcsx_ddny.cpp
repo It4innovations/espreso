@@ -97,7 +97,7 @@ void schur_hcsx_ddny<T,I>::set_sc(MatrixDenseView_new<T> * d_sc_)
 template<typename T, typename I>
 void schur_hcsx_ddny<T,I>::set_need_solve_A11(bool need_solve_A11_)
 {
-    if(called_setup) eslog::error("cannot re-set need_solve_A11 after setup was called\n");
+    if(called_preprocess) eslog::error("cannot re-set need_solve_A11 after preprocess was called\n");
 
     need_solve_A11 = need_solve_A11_;
 }
@@ -105,12 +105,12 @@ void schur_hcsx_ddny<T,I>::set_need_solve_A11(bool need_solve_A11_)
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::setup()
+void schur_hcsx_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    stacktimer::push("schur_hcsx_ddny::setup");
+    stacktimer::push("schur_hcsx_ddny::preprocess_submit");
 
-    if(called_setup) eslog::error("setup was already called\n");
     if(called_set_matrix == '_') eslog::error("matrix is not set\n");
+    if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(d_sc == nullptr) eslog::error("d_sc is not set\n");
     if(!d_sc->ator->is_data_accessible_gpu()) eslog::error("matrix sc must be gpu-accessible\n");
     if(d_sc->nrows != d_sc->ncols) eslog::error("d_sc has to be square\n");
@@ -163,39 +163,11 @@ void schur_hcsx_ddny<T,I>::setup()
 
     if(d_sc->nrows != size_sc) eslog::error("mismatch between provided size_sc and SC matrix size\n");
 
-    ator_ws_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_linear = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_overlap = std::make_unique<AllocatorSinglePointer_new>(AllocatorGPU_new::get_singleton());
+    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
 
-    this->internal_setup();
-
-    called_setup = true;
+    called_preprocess = true;
 
     stacktimer::pop();
-}
-
-
-
-template<typename T, typename I>
-size_t schur_hcsx_ddny<T,I>::get_wss_internal()
-{
-    return wss_internal;
-}
-
-
-
-template<typename T, typename I>
-size_t schur_hcsx_ddny<T,I>::get_wss_persistent()
-{
-    return wss_persistent;
-}
-
-
-
-template<typename T, typename I>
-size_t schur_hcsx_ddny<T,I>::get_wss_tmp_preprocess()
-{
-    return wss_tmp_preprocess;
 }
 
 
@@ -204,44 +176,6 @@ template<typename T, typename I>
 size_t schur_hcsx_ddny<T,I>::get_wss_tmp_perform()
 {
     return wss_tmp_perform;
-}
-
-
-
-template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::set_ws_persistent(void * ws_persistent_)
-{
-    if(ws_persistent_ == nullptr && wss_persistent > 0) eslog::error("persistent workspace is null\n");
-    if(ws_persistent != nullptr) eslog::error("cannot re-set persistent workspace\n");
-
-    ws_persistent = ws_persistent_;
-}
-
-
-
-template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::preprocess_submit(void * ws_tmp)
-{
-    stacktimer::push("schur_hcsx_ddny::preprocess_submit");
-
-    if(!called_setup) eslog::error("setup has not been called\n");
-    if(called_preprocess) eslog::error("preprocess has already been called\n");
-    if(ws_tmp == nullptr && wss_tmp_preprocess > 0) eslog::error("temporary workspace is null\n");
-
-    ator_ws_persistent->set(ws_persistent, wss_persistent);
-
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_preprocess_linear);
-    ws_tmp = utils::pointer_advance(ws_tmp, wss_tmp_preprocess_linear);
-    ator_ws_tmp_overlap->set(ws_tmp, wss_tmp_preprocess_overlap);
-
-    this->internal_preprocess_submit();
-
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
-
-    called_preprocess = true;
-
-    stacktimer::pop();
 }
 
 
@@ -261,21 +195,14 @@ void schur_hcsx_ddny<T,I>::perform_1_submit()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::perform_2_submit(void * ws_tmp)
+void schur_hcsx_ddny<T,I>::perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("schur_hcsx_ddny::perform_2_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ws_tmp == nullptr && wss_tmp_perform > 0) eslog::error("temporary workspace is null\n");
+    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    ator_ws_tmp_linear->set(ws_tmp, wss_tmp_perform_linear);
-    ws_tmp = utils::pointer_advance(ws_tmp, wss_tmp_perform_linear);
-    ator_ws_tmp_overlap->set(ws_tmp, wss_tmp_perform_overlap);
-
-    this->internal_perform_2_submit();
-
-    ator_ws_tmp_linear->unset();
-    ator_ws_tmp_overlap->unset();
+    this->internal_perform_2_submit(ator_tmp_perform);
 
     called_perform = true;
 

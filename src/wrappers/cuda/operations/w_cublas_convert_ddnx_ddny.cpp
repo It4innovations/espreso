@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T>
-void w_cublas_convert_ddnx_ddny<T>::internal_setup()
+void w_cublas_convert_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -23,7 +23,7 @@ void w_cublas_convert_ddnx_ddny<T>::internal_setup()
 
 
 template<typename T>
-void w_cublas_convert_ddnx_ddny<T>::internal_perform(void * ws_tmp)
+void w_cublas_convert_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     using U = cpp_to_cuda_type_t<T>;
     if(M_src->order == M_dst->order) {

@@ -55,26 +55,15 @@ w_onesparse_convert_dcsx_ddny<T,I>::~w_onesparse_convert_dcsx_ddny() = default;
 
 
 template<typename T, typename I>
-void w_onesparse_convert_dcsx_ddny<T,I>::internal_setup()
+void w_onesparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    wss_internal = 0;
-    wss_persistent = 0;
-    wss_tmp_preprocess = 0;
     wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_onesparse_convert_dcsx_ddny<T,I>::internal_preprocess(void * /*ws_tmp*/)
-{
-    // no-op
-}
-
-
-
-template<typename T, typename I>
-void w_onesparse_convert_dcsx_ddny<T,I>::internal_perform(void * ws_tmp)
+void w_onesparse_convert_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
 

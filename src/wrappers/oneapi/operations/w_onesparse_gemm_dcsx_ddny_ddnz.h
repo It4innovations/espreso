@@ -28,17 +28,12 @@ protected:
     using gemm_dcsx_ddny_ddnz<T,I>::A;
     using gemm_dcsx_ddny_ddnz<T,I>::B;
     using gemm_dcsx_ddny_ddnz<T,I>::C;
-    using gemm_dcsx_ddny_ddnz<T,I>::ws_persistent;
-    using gemm_dcsx_ddny_ddnz<T,I>::wss_internal;
-    using gemm_dcsx_ddny_ddnz<T,I>::wss_persistent;
-    using gemm_dcsx_ddny_ddnz<T,I>::wss_tmp_preprocess;
     using gemm_dcsx_ddny_ddnz<T,I>::wss_tmp_perform;
     using gemm_dcsx_ddny_ddnz<T,I>::alpha;
     using gemm_dcsx_ddny_ddnz<T,I>::beta;
 protected:
-    void internal_setup() override;
-    void internal_preprocess(void * ws_tmp) override;
-    void internal_perform(void * ws_tmp) override;
+    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 
