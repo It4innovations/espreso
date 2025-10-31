@@ -59,7 +59,7 @@ T FETILinearSystemSolver<T>::rhs_without_dirichlet_norm()
 template <typename T>
 void FETILinearSystemSolver<T>::set(step::Step &step)
 {
-    eslog::startln("FETI: SETTING LINEAR SYSTEM", "FETI[SET]");
+    eslog::startln("FETI: SETTING LINEAR SYSTEM", "FETI-SET");
     feti.K.resize(A.domains.size());
     feti.assembledK.resize(A.domains.size());
     feti.x.resize(A.domains.size());
@@ -100,7 +100,7 @@ void FETILinearSystemSolver<T>::set(step::Step &step)
 template <typename T>
 void FETILinearSystemSolver<T>::update(step::Step &step)
 {
-    eslog::startln("FETI: UPDATING LINEAR SYSTEM", "FETI[UPDATE]");
+    eslog::startln("FETI: UPDATING LINEAR SYSTEM", "FETI-UPDATE");
     feti.updated.K = A.updated;
     feti.updated.B |= step.substep == 0;
 
@@ -184,7 +184,7 @@ void FETILinearSystemSolver<T>::update(step::Step &step)
 template <typename T>
 bool FETILinearSystemSolver<T>::solve(step::Step &step)
 {
-    eslog::startln("FETI: RUN LINEAR SYSTEM", "FETI[SOLVE]");
+    eslog::startln("FETI: RUN LINEAR SYSTEM", "FETI-SOLVE");
     bool result = feti.solve(step);
     constrains.eq.enforce(step, feti, dirichlet);
 

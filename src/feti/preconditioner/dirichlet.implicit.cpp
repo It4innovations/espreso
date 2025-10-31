@@ -28,8 +28,6 @@ DirichletImplicit<T>::DirichletImplicit(FETI<T> &feti)
         Btx[d].resize(feti.K[d].nrows);
         KBtx[d].resize(feti.K[d].nrows);
     }
-
-    eslog::checkpointln("FETI: SET DIRICHLET PRECONDITIONER");
 }
 
 template <typename T>
@@ -100,7 +98,6 @@ void DirichletImplicit<T>::update(const step::Step &step)
         }
     }
     _print(step);
-    eslog::checkpointln("FETI: COMPUTE DIRICHLET PRECONDITIONER");
 }
 
 template <typename T>

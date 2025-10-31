@@ -168,7 +168,7 @@ template <> void SMALBE<double>::solve(const step::Step &step, IterativeSolverIn
     P->apply_invLG(mprgp.x, Gx);
     mprgp_info.iterations = 1;
 
-    eslog::checkpointln("FETI: SMALBE INITIALIZATION");
+    eslog::checkpointln("DUAL: SMALBE INITIALIZATION");
     eslog::startln("SMALBE: ITERATIONS STARTED", "smalbe");
     for (int i = 0; mprgp_info.iterations <= feti.configuration.max_iterations; ++i) {
 
@@ -215,7 +215,7 @@ template <> void SMALBE<double>::solve(const step::Step &step, IterativeSolverIn
         eslog::accumulatedln("smalbe: update g");
     }
     eslog::endln("smalbe: finished");
-    eslog::checkpointln("FETI: SMALBE ITERATIONS");
+    eslog::checkpointln("DUAL: SMALBE ITERATIONS");
     eslog::info("   - ------------------------------------------------------------------------------------- - \n");
 
     math::add(mprgp.x, 1., x_im);
@@ -232,7 +232,7 @@ template <> void SMALBE<double>::solve(const step::Step &step, IterativeSolverIn
 
     reconstructSolution(mprgp.x, mu, step);
     info = mprgp_info;
-    eslog::checkpointln("FETI: SOLUTION RECONSTRUCTION");
+    eslog::checkpointln("DUAL: SOLUTION RECONSTRUCTION");
 
     eslog::info("   - HESSIANS TO EIGEN VALUE                                                     %9d - \n", nIt);
     eslog::info("   - HESSIANS IN ITERATIONS                                                      %9d - \n", mprgp_info.n_hess);

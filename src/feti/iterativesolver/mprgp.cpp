@@ -307,7 +307,7 @@ template <> void MPRGP<double>::solve(const step::Step &step, IterativeSolverInf
         return norm <= tolerance;
     };
 
-    eslog::checkpointln("FETI: MPRGP INITIALIZATION");
+    eslog::checkpointln("ITER: MPRGP INITIALIZATION");
     eslog::startln("MPRGP: ITERATIONS STARTED", "mprgp");
     run(step, mprgp_info, alpha, F_apply, Fprec_apply, stop);
     info = mprgp_info;
@@ -318,11 +318,11 @@ template <> void MPRGP<double>::solve(const step::Step &step, IterativeSolverInf
     }
 
     eslog::endln("mprgp: finished");
-    eslog::checkpointln("FETI: MPRGP ITERATIONS");
+    eslog::checkpointln("ITER: MPRGP ITERATIONS");
     _print("x", step, x);
     _print("z", step, z);
     reconstructSolution(x, z, step);
-    eslog::checkpointln("FETI: SOLUTION RECONSTRUCTION");
+    eslog::checkpointln("ITER: SOLUTION RECONSTRUCTION");
     eslog::info("       = ----------------------------------------------------------------------------- = \n");
 }
 

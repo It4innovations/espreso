@@ -27,8 +27,6 @@ Dirichlet<T>::Dirichlet(FETI<T> &feti)
         KBtx[d].resize(feti.K[d].nrows);
         sc[d].shape = Matrix_Shape::UPPER;
     }
-
-    eslog::checkpointln("FETI: SET DIRICHLET PRECONDITIONER");
 }
 
 template <typename T>
@@ -77,7 +75,6 @@ void Dirichlet<T>::update(const step::Step &step)
         }
     }
     _print(step);
-    eslog::checkpointln("FETI: COMPUTE DIRICHLET PRECONDITIONER");
 }
 
 template <typename T>

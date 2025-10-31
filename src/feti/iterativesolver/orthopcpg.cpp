@@ -87,7 +87,7 @@ template <> void OrthogonalizedPCPG<double>::solve(const step::Step &step, Itera
     double yw = y.dot(w);
     setInfo(info, feti.configuration, yw);
 
-    eslog::checkpointln("FETI: PCPG INITIALIZATION");
+    eslog::checkpointln("DUAL: PCPG INITIALIZATION");
     eslog::startln("ORTHOGONAL PCPG: ITERATIONS STARTED", "orthopcpg");
     while (!info.converged) {
         // gamma = (w, w) / (p, F * p)
@@ -132,9 +132,9 @@ template <> void OrthogonalizedPCPG<double>::solve(const step::Step &step, Itera
         eslog::accumulatedln("orthopcpg: check criteria");
     }
     eslog::endln("orthopcpg: finished");
-    eslog::checkpointln("FETI: ORTHOGONAL PCPG ITERATIONS");
+    eslog::checkpointln("DUAL: ORTHOGONAL PCPG ITERATIONS");
     reconstructSolution(x, r, step);
-    eslog::checkpointln("FETI: SOLUTION RECONSTRUCTION");
+    eslog::checkpointln("DUAL: SOLUTION RECONSTRUCTION");
     eslog::info("       = ----------------------------------------------------------------------------- = \n");
 }
 

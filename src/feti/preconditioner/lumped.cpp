@@ -20,8 +20,6 @@ Lumped<T>::Lumped(FETI<T> &feti)
         Btx[d].resize(feti.K[d].nrows);
         KBtx[d].resize(feti.K[d].nrows);
     }
-
-    eslog::checkpointln("FETI: SET LUMPED PRECONDITIONER");
 }
 
 template <typename T>

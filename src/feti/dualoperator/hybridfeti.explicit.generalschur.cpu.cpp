@@ -291,7 +291,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::update(const step::Step &step)
             applyB(feti, KplusBtx, d);
             d.synchronize();
             math::add(d, T{-1}, feti.c);
-            eslog::checkpointln("FETI: COMPUTE DUAL RHS [d]");
+            eslog::checkpointln("DUAL: COMPUTE DUAL RHS [d]");
             if (info::ecf->output.print_matrices) {
                 eslog::storedata(" STORE: feti/dualop/{d}\n");
                 math::store(d, utils::filename(utils::debugDirectory(step) + "/feti/dualop", "d").c_str());
@@ -814,10 +814,10 @@ if constexpr(utils::is_real<T>()) {
             }
         }
 
-        eslog::checkpointln("FETI: SET F0");
+        eslog::checkpointln("DUAL: SET F0");
         F0Solver.commit(F0);
         F0Solver.symbolicFactorization();
-        eslog::checkpointln("FETI: F0 SYMBOLIC FACTORIZATION");
+        eslog::checkpointln("DUAL: F0 SYMBOLIC FACTORIZATION");
     }
 
     math::set(F0, T{0});
@@ -849,9 +849,9 @@ if constexpr(utils::is_real<T>()) {
             }
         }
     }
-    eslog::checkpointln("FETI: UPDATE F0");
+    eslog::checkpointln("DUAL: UPDATE F0");
     F0Solver.numericalFactorization();
-    eslog::checkpointln("FETI: F0 NUMERIC FACTORIZATION");
+    eslog::checkpointln("DUAL: F0 NUMERIC FACTORIZATION");
 } else {
     eslog::error("complex not supported now, todo\n");
 }
@@ -899,7 +899,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::_computeG0()
             }
         }
     }
-    eslog::checkpointln("FETI: UPDATE G0");
+    eslog::checkpointln("DUAL: UPDATE G0");
 }
 
 
@@ -979,11 +979,11 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::_computeS0()
     } break;
     }
 
-    eslog::checkpointln("FETI: UPDATE S0");
+    eslog::checkpointln("DUAL: UPDATE S0");
 
     Splus.commit(S0);
     Splus.factorization();
-    eslog::checkpointln("FETI: S0 FACTORIZATION");
+    eslog::checkpointln("DUAL: S0 FACTORIZATION");
 }
 
 

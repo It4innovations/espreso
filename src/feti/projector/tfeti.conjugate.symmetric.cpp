@@ -156,7 +156,7 @@ void TFETIConjugateSymmetric<T>::_setG()
         }
     }
     Gt.shallowCopy(G);
-    eslog::checkpointln("FETI: SET G");
+    eslog::checkpointln("PROJ: SET G");
 }
 
 template<typename T>
@@ -177,7 +177,7 @@ void TFETIConjugateSymmetric<T>::_updateG()
         }
     }
 
-    eslog::checkpointln("FETI: UPDATE G");
+    eslog::checkpointln("PROJ: UPDATE G");
 }
 
 template<typename T>
@@ -239,7 +239,7 @@ void TFETIConjugateSymmetric<T>::_setGGt()
         break;
     default: break;
     }
-    eslog::checkpointln("FETI: SET GGT");
+    eslog::checkpointln("PROJ: SET GGT");
 }
 
 template<typename T>
@@ -261,7 +261,9 @@ void TFETIConjugateSymmetric<T>::_updateGGt()
         }
     }
     dG.synchronize();
+    eslog::checkpointln("PROJ: PREPARE DG");
     feti.dualOperator->apply(dG, dFG, filter);
+    eslog::checkpointln("PROJ: APPLY F");
 
 //    math::store((Matrix_Dense<T>)dG , ("dG" + std::to_string(info::mpi::rank)).c_str());
 //    math::store((Matrix_Dense<T>)dFG, ("dFG" + std::to_string(info::mpi::rank)).c_str());
@@ -285,18 +287,19 @@ void TFETIConjugateSymmetric<T>::_updateGGt()
             }
         }
     }
+    eslog::checkpointln("PROJ: UPDATE GGT");
 
     if (!Communication::allGatherInplace(GGt.vals, GGtDataOffset, GGtDataSize)) {
         eslog::error("cannot gather GGt vals.\n");
     }
-    eslog::checkpointln("FETI: GATHER GGT VALUES");
+    eslog::checkpointln("PROJ: GATHER GGT VALUES");
 
     if (GGt.nrows) {
         DirectSparseSolver<T> GGtSolver;
         GGtSolver.commit(GGt);
         GGtSolver.symbolicFactorization();
         GGtSolver.numericalFactorization();
-        eslog::checkpointln("FETI: GGT FACTORIZATION");
+        eslog::checkpointln("PROJ: GGT FACTORIZATION");
 
         Matrix_Dense<T> eye;
         eye.resize(G.nrows, Projector<T>::Kernel::total);
@@ -317,7 +320,7 @@ void TFETIConjugateSymmetric<T>::_updateGGt()
     } else {
         Projector<T>::GGTtype = Projector<T>::GGT_TYPE::NONE;
     }
-    eslog::checkpointln("FETI: COMPUTE GGT INVERSE");
+    eslog::checkpointln("PROJ: COMPUTE GGT INVERSE");
 }
 
 template struct TFETIConjugateSymmetric<double>;

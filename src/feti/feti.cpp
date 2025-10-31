@@ -101,10 +101,15 @@ bool FETI<T>::set(const step::Step &step)
         gpu_tmp_mem = ator_gpu_arena->alloc(gpu_tmp_size);
     }
 
+    eslog::checkpointln("FETI: SOLVER CREATED");
     dualOperator->set(step);
+    eslog::checkpointln("DUAL: SET FINISHED");
     projector->set(step);
+    eslog::checkpointln("PROJ: SET FINISHED");
     preconditioner->set(step);
+    eslog::checkpointln("PREC: SET FINISHED");
     iterativeSolver->set(step);
+    eslog::checkpointln("ITER: SET FINISHED");
 
     eslog::info(" = ----------------------------------------------------------------------------------------- = \n");
     eslog::info(" = EXTERNAL LINEAR SOLVER %*s = \n", 66, DirectSparseSolver<T>::name());
@@ -137,10 +142,15 @@ bool FETI<T>::update(const step::Step &step)
     }
 
     projector->orthonormalizeKernels(step);
+    eslog::checkpointln("FETI: KERNELS ORTHOGONALIZED");
     dualOperator->update(step);
+    eslog::checkpointln("DUAL: UPDATE FINISHED");
     projector->update(step);
+    eslog::checkpointln("PROJ: UPDATE FINISHED");
     preconditioner->update(step);
+    eslog::checkpointln("PREC: UPDATE FINISHED");
     iterativeSolver->update(step);
+    eslog::checkpointln("ITER: UPDATE FINISHED");
     eslog::info("       = FETI SOLVER UPDATED                                                %8.3f s = \n", eslog::time() - start);
     return true;
 }

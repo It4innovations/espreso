@@ -51,7 +51,7 @@ void TotalFETIMoorePenrose<T>::set(const step::Step &step)
         math::set(Btx[di], T{0});
     }
 
-    eslog::checkpointln("FETI: SET TOTAL-FETI OPERATOR");
+    eslog::checkpointln("DUAL: SET TOTAL-FETI OPERATOR");
 }
 
 template <typename T>
@@ -75,7 +75,7 @@ void TotalFETIMoorePenrose<T>::update(const step::Step &step)
     applyB(feti, KplusBtx, d);
     d.synchronize();
     math::add(d, T{-1}, feti.c);
-    eslog::checkpointln("FETI: COMPUTE DUAL RHS [d]");
+    eslog::checkpointln("DUAL: COMPUTE DUAL RHS [d]");
     if (info::ecf->output.print_matrices) {
         eslog::storedata(" STORE: feti/dualop/{d}\n");
         math::store(d, utils::filename(utils::debugDirectory(step) + "/feti/dualop", "d").c_str());

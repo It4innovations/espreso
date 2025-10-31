@@ -74,7 +74,7 @@ void HFETIOrthogonalSymmetric<T>::update(const step::Step &step)
         math::blas::apply(_e, T{-1}, feti.R1[d], T{1}, feti.f[d]);
     }
     e.synchronize();
-    eslog::checkpointln("FETI: COMPUTE DUAL RHS [e]");
+    eslog::checkpointln("PROJ: COMPUTE DUAL RHS [e]");
 
     if (feti.updated.K || feti.updated.B) {
         _updateG();
@@ -142,7 +142,7 @@ void HFETIOrthogonalSymmetric<T>::_setG()
     G.shallowCopy(Gt);
     G.nrows = Grows;
     G.nnz = Gnnz;
-    eslog::checkpointln("FETI: SET G");
+    eslog::checkpointln("PROJ: SET G");
 }
 
 template<typename T>
@@ -191,7 +191,7 @@ void HFETIOrthogonalSymmetric<T>::_updateG()
         offset += rBuffer[n].size();
     }
 
-    eslog::checkpointln("FETI: UPDATE G");
+    eslog::checkpointln("PROJ: UPDATE G");
 }
 
 template<typename T>
@@ -253,7 +253,7 @@ void HFETIOrthogonalSymmetric<T>::_setGGt()
         break;
     default: break;
     }
-    eslog::checkpointln("FETI: SET GGT");
+    eslog::checkpointln("PROJ: SET GGT");
 }
 
 template<typename T>
@@ -291,14 +291,14 @@ void HFETIOrthogonalSymmetric<T>::_updateGGt()
     if (!Communication::allGatherInplace(GGt.vals, GGtDataOffset, GGtDataSize)) {
         eslog::error("cannot gather GGt vals.\n");
     }
-    eslog::checkpointln("FETI: GATHER GGT VALUES");
+    eslog::checkpointln("PROJ: GATHER GGT VALUES");
 
     if (GGt.nrows) {
         DirectSparseSolver<T> GGtSolver;
         GGtSolver.commit(GGt);
         GGtSolver.symbolicFactorization();
         GGtSolver.numericalFactorization();
-        eslog::checkpointln("FETI: GGT FACTORIZATION");
+        eslog::checkpointln("PROJ: GGT FACTORIZATION");
 
         Matrix_Dense<T> eye;
         eye.resize(G.nrows, Projector<T>::Kernel::total);
@@ -319,7 +319,7 @@ void HFETIOrthogonalSymmetric<T>::_updateGGt()
     } else {
         Projector<T>::GGTtype = Projector<T>::GGT_TYPE::NONE;
     }
-    eslog::checkpointln("FETI: COMPUTE GGT INVERSE");
+    eslog::checkpointln("PROJ: COMPUTE GGT INVERSE");
 }
 
 template struct HFETIOrthogonalSymmetric<double>;

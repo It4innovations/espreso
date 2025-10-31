@@ -63,14 +63,14 @@ void TotalFETIExplicit<T>::set(const step::Step &step)
         KplusBtx[di].resize(feti.K[di].nrows);
         math::set(Btx[di], T{0});
     }
-    eslog::checkpointln("FETI: SET TOTAL-FETI OPERATOR");
+    eslog::checkpointln("DUAL: SET TOTAL-FETI OPERATOR");
 
     #pragma omp parallel for
     for (size_t di = 0; di < feti.K.size(); ++di) {
         KSolver[di].commit(Kplus[di]);
         KSolver[di].symbolicFactorization();
     }
-    eslog::checkpointln("FETI: TFETI SYMBOLIC FACTORIZATION");
+    eslog::checkpointln("DUAL: TFETI SYMBOLIC FACTORIZATION");
 
     F.resize(feti.K.size());
     in.resize(feti.K.size());
@@ -82,7 +82,7 @@ void TotalFETIExplicit<T>::set(const step::Step &step)
         in[d].resize(feti.B1[d].nrows);
         out[d].resize(feti.B1[d].nrows);
     }
-    eslog::checkpointln("FETI: TFETI SET EXPLICIT OPERATOR");
+    eslog::checkpointln("DUAL: TFETI SET EXPLICIT OPERATOR");
 }
 
 template <typename T>
@@ -97,12 +97,12 @@ void TotalFETIExplicit<T>::update(const step::Step &step)
         for (size_t di = 0; di < feti.K.size(); ++di) {
             math::sumCombined(Kplus[di], T{1}, feti.K[di], feti.RegMat[di]);
         }
-        eslog::checkpointln("FETI: UPDATE TOTAL-FETI OPERATOR");
+        eslog::checkpointln("DUAL: UPDATE TOTAL-FETI OPERATOR");
         #pragma omp parallel for
         for (size_t di = 0; di < feti.K.size(); ++di) {
             KSolver[di].numericalFactorization();
         }
-        eslog::checkpointln("FETI: TFETI NUMERICAL FACTORIZATION");
+        eslog::checkpointln("DUAL: TFETI NUMERICAL FACTORIZATION");
     }
 
     #pragma omp parallel for
@@ -112,7 +112,7 @@ void TotalFETIExplicit<T>::update(const step::Step &step)
     applyB(feti, KplusBtx, d);
     d.synchronize();
     math::add(d, T{-1}, feti.c);
-    eslog::checkpointln("FETI: COMPUTE DUAL RHS [d]");
+    eslog::checkpointln("DUAL: COMPUTE DUAL RHS [d]");
 
     bool perLambda = false;
 
@@ -173,7 +173,7 @@ void TotalFETIExplicit<T>::update(const step::Step &step)
         }
     }
 
-    eslog::checkpointln("FETI: TFETI (B * K+ * B') ASSEMBLED");
+    eslog::checkpointln("DUAL: TFETI (B * K+ * B') ASSEMBLED");
 
     print(step);
 }

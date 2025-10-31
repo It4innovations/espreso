@@ -60,14 +60,14 @@ void TotalFETIImplicit<T>::set(const step::Step &step)
         math::set(Btx[di], T{0});
     }
 
-    eslog::checkpointln("FETI: SET TOTAL-FETI OPERATOR");
+    eslog::checkpointln("DUAL: SET TOTAL-FETI OPERATOR");
 
     #pragma omp parallel for
     for (size_t di = 0; di < feti.K.size(); ++di) {
         KSolver[di].commit(Kplus[di]);
         KSolver[di].symbolicFactorization();
     }
-    eslog::checkpointln("FETI: TFETI SYMBOLIC FACTORIZATION");
+    eslog::checkpointln("DUAL: TFETI SYMBOLIC FACTORIZATION");
 }
 
 template <typename T>
@@ -82,7 +82,7 @@ void TotalFETIImplicit<T>::update(const step::Step &step)
         for (size_t di = 0; di < feti.K.size(); ++di) {
             math::sumCombined(Kplus[di], T{1}, feti.K[di], feti.RegMat[di]);
         }
-        eslog::checkpointln("FETI: UPDATE TOTAL-FETI OPERATOR");
+        eslog::checkpointln("DUAL: UPDATE TOTAL-FETI OPERATOR");
     }
     if (info::ecf->output.print_matrices) {
         eslog::storedata(" STORE: feti/dualop/{Kplus}\n");
@@ -96,14 +96,14 @@ void TotalFETIImplicit<T>::update(const step::Step &step)
         for (size_t di = 0; di < feti.K.size(); ++di) {
             KSolver[di].numericalFactorization();
         }
-        eslog::checkpointln("FETI: TFETI NUMERICAL FACTORIZATION");
+        eslog::checkpointln("DUAL: TFETI NUMERICAL FACTORIZATION");
     }
 
     _applyK(feti.f, KplusBtx);
     applyB(feti, KplusBtx, d);
     d.synchronize();
     math::add(d, T{-1}, feti.c);
-    eslog::checkpointln("FETI: COMPUTE DUAL RHS [d]");
+    eslog::checkpointln("DUAL: COMPUTE DUAL RHS [d]");
     if (info::ecf->output.print_matrices) {
         eslog::storedata(" STORE: feti/dualop/{d}\n");
         math::store(d, utils::filename(utils::debugDirectory(step) + "/feti/dualop", "d").c_str());

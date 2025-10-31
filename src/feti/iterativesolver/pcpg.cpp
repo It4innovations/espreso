@@ -98,7 +98,7 @@ template <> void PCPG<double>::solve(const step::Step &step, IterativeSolverInfo
     double yw = y.dot(w);
     setInfo(info, feti.configuration, yw);
 
-    eslog::checkpointln("FETI: CPG INITIALIZATION");
+    eslog::checkpointln("DUAL: CPG INITIALIZATION");
     eslog::startln("PCPG: ITERATIONS STARTED", "pcpg");
     while (!info.converged) {
         // gamma = (y, w) / (p, F * p)
@@ -139,9 +139,9 @@ template <> void PCPG<double>::solve(const step::Step &step, IterativeSolverInfo
         eslog::accumulatedln("pcpg: check criteria");
     }
     eslog::endln("pcpg: finished");
-    eslog::checkpointln("FETI: PCPG ITERATIONS");
+    eslog::checkpointln("DUAL: PCPG ITERATIONS");
     reconstructSolution(x, r, step);
-    eslog::checkpointln("FETI: SOLUTION RECONSTRUCTION");
+    eslog::checkpointln("DUAL: SOLUTION RECONSTRUCTION");
     eslog::info("       = ----------------------------------------------------------------------------- = \n");
 }
 
