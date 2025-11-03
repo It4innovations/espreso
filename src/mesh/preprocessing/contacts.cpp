@@ -195,14 +195,14 @@ template<Element::CODE code, size_t nodes>
 static void surfaceNormal2D(SurfaceStore * surface, size_t e, const double* displacement)
 {
     SurfaceElementBasis<nodes, 1> basis;
-    BaseFunctions<code, 1>::simd(basis);
+    BaseFunctions<code, 1>::fill(basis);
 }
 
 template<Element::CODE code, size_t nodes, size_t gps>
 static void surfaceNormal3D(SurfaceStore * surface, size_t e, const double* displacement)
 {
     SurfaceElementBasis<nodes, 2, gps> basis;
-    BaseFunctions<code, gps>::simd(basis);
+    BaseFunctions<code, gps>::fill(basis);
 
     auto enodes = surface->enodes->begin() + e;
     for (size_t n = 0; n < enodes->size(); ++n) {
@@ -1023,14 +1023,14 @@ template<Element::CODE code, size_t nodes>
 static void normal2D(NodeData *nodeMultiplicity, NodeData *nodeNormals, serializededata<esint, Point> *coordinates, BoundaryRegionStore *region, size_t e, const double* displacement)
 {
     SurfaceElementBasis<nodes, 1> basis;
-    BaseFunctions<code, 1>::simd(basis);
+    BaseFunctions<code, 1>::fill(basis);
 }
 
 template<Element::CODE code, size_t nodes, size_t gps>
 static void normal3D(NodeData *nodeMultiplicity, NodeData *nodeNormals, serializededata<esint, Point> *coordinates, BoundaryRegionStore *region, size_t e, const double* displacement)
 {
     SurfaceElementBasis<nodes, 2, gps> basis;
-    BaseFunctions<code, gps>::simd(basis);
+    BaseFunctions<code, gps>::fill(basis);
 
     auto enodes = region->elements->begin() + e;
     for (size_t n = 0; n < enodes->size(); ++n) {
