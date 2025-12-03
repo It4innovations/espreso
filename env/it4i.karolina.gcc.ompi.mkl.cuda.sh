@@ -68,9 +68,11 @@ export OMP_PROC_BIND=close
 export OMP_NUM_THREADS=16,1
 
 ngpus="$(nvidia-smi -L | wc -l)"
-if [ "${ngpus}" -eq 8 ]; then
+if [ "${ngpus}" -eq 1 ]; then
+    export ESPRESO_MAP_LOCALRANK_TO_GPU="0"
+elif [ "${ngpus}" -eq 8 ]; then
     export ESPRESO_MAP_LOCALRANK_TO_GPU="2 3 0 1 6 7 4 5"
-elif [ "${ngpus}" -ne 1 ]; then
+else
     echo
     echo "WARNING: only support 1 or 8 GPUs per node"
     echo "  defaulting to using linear mpi-gpu map"

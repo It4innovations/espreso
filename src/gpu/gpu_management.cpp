@@ -5,26 +5,34 @@
 #include <sstream>
 #include <numeric>
 #include <algorithm>
+#include <cstring>
 
 namespace espreso {
 namespace gpu {
 namespace mgm {
     int _internal_get_local_gpu_idx(int device_count)
     {
+        // gpu_idx = env_var_map[local_rank % num_visible_gpus]
+        // use cases:
+        //     single gpu per node
+        //         shall return 0
+        //     multiple GPUs per node, all visible from all local processes
+        //         either linear map, or according to map provided via env var
+        //     multiple GPUs per node, process can see only single GPU (srun or something alters visibility)
+        //         shall return 0
+
         MPI_Comm comm_shared;
         MPI_Comm_split_type(info::mpi::comm, MPI_COMM_TYPE_SHARED, info::mpi::rank, MPI_INFO_NULL, &comm_shared);
-        int local_mpi_rank, local_mpi_size;
+        int local_mpi_rank;
         MPI_Comm_rank(comm_shared, &local_mpi_rank);
-        MPI_Comm_size(comm_shared, &local_mpi_size);
         MPI_Comm_free(&comm_shared);
 
-        if(device_count != local_mpi_size) {
-            eslog::error("inconsistent mpi-gpu setting. ranks_per_node=%d != gpus_per_node=%d\n", local_mpi_size, device_count);
-        }
+        size_t index = local_mpi_rank % device_count;
 
         const char * env_map_localrank_gpu = utils::getEnv("ESPRESO_MAP_LOCALRANK_TO_GPU");
-        std::vector<int> map;
         if(env_map_localrank_gpu) {
+            std::vector<int> map;
+
             std::istringstream is(env_map_localrank_gpu);
             while(true)
             {
@@ -38,28 +46,34 @@ namespace mgm {
                 }
             }
 
-            if((int)map.size() != local_mpi_size) {
-                eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, contains %zu indices, but there are %d gpus on node\n", map.size(), device_count);
+            const char * env_disable_check = utils::getEnv("ESPRESO_MAP_LOCALRANK_TO_GPU_DISABLE_CHECK");
+            if(env_disable_check != nullptr && strcmp(env_disable_check, "1") == 0) {
+                // skip checks
+            } else {
+                if((int)map.size() != device_count) {
+                    eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, contains %zu indices, but there are %d gpus visible\n", map.size(), device_count);
+                }
+                if(std::any_of(map.begin(), map.end(), [device_count](int idx){ return idx < 0 || idx >= device_count; })) {
+                    eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, out-of-range values\n");
+                }
+                // test if it contains all integers 0..(N-1)
+                if(std::accumulate(map.begin(), map.end(), 0) != device_count * (device_count-1) / 2) {
+                    eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, failed sum-of-elements test\n");
+                }
+                if(std::transform_reduce(map.begin(), map.end(), 0, std::plus<int>(), [](int a){return a*a;}) != (device_count-1) * device_count * (2*device_count-1) / 6) {
+                    eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, failed sum-of-squares test\n");
+                }
             }
-            if(std::any_of(map.begin(), map.end(), [device_count](int idx){ return idx < 0 || idx >= device_count; })) {
-                eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, out-of-range values\n");
+
+            if(index < 0 || index >= map.size()) {
+                eslog::error("map rank to gpu: index out of map range\n");
             }
-            int count = local_mpi_size;
-            // test if it contains all integers 0..(N-1)
-            if(std::accumulate(map.begin(), map.end(), 0) != count * (count-1) / 2) {
-                eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, failed sum-of-elements test\n");
-            }
-            if(std::transform_reduce(map.begin(), map.end(), 0, std::plus<int>(), [](int a){return a*a;}) != (count-1) * count * (2*count-1) / 6) {
-                eslog::error("incorrect ESPRESO_MAP_LOCALRANK_TO_GPU, failed sum-of-squares test\n");
-            }
+
+            return map[index];
         }
         else {
-            for(int i = 0; i < local_mpi_size; i++) {
-                map.push_back(i);
-            }
+            return index;
         }
-
-        return map[local_mpi_rank];
     }
 }
 }
