@@ -14,12 +14,8 @@
 #include "basis/logging/timelogger.h"
 #include "basis/logging/papicounters.h"
 #include "basis/logging/profiler.h"
-<<<<<<< HEAD
 #include "basis/utilities/stacktimer.h"
-
-=======
 #include "basis/logging/energy.h"
->>>>>>> 68c06b73b (ENH: MERIC wrapper)
 #include "config/reader/reader.h"
 #include "config/configuration.h"
 #include "mesh/mesh.h"

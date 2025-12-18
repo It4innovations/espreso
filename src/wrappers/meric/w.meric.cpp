@@ -5,11 +5,13 @@
 
 namespace espreso {
 
+#ifdef HAVE_MERIC
+
+#include <meric.h>
+
 struct MERICWrapperData {
     // data
 };
-
-#ifdef HAVE_MERIC
 
 void MERICWrapper::init()
 {
