@@ -159,6 +159,18 @@ namespace mgm {
         CHECK(hipHostFree(ptr));
     }
 
+    void * memalloc_device_async(queue & q, size_t num_bytes)
+    {
+        void * ptr;
+        CHECK(hipMallocAsync(&ptr, num_bytes, q->stream));
+        return ptr;
+    }
+
+    void memfree_device_async(queue & q, void * ptr)
+    {
+        CHECK(hipFreeAsync(ptr, q->stream));
+    }
+
     void submit_host_function(queue & q, const std::function<void(void)> & f)
     {
         std::function<void(void)> * func_ptr = new std::function<void(void)>(f);

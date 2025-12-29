@@ -73,20 +73,21 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::info()
 
 
 template<typename T, typename I>
-void HybridFETIExplicitGeneralSchurGpu<T,I>::setup()
+void HybridFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
 {
     if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::setup");
+    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::set");
 
-    total_wss_gpu_persistent = 0;
-    total_wss_gpu_internal = 0;
-
-    ator_ws_gpu_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
+    Allocator_new * ator_gpu_persistent = feti.set_ator_persistent.get();
+    Allocator_new * ator_gpu_tmp = feti.set_ator_tmp.get();
 
     n_domains = feti.K.size();
     n_queues = queues.size();
 
     domain_data.resize(n_domains);
+    Btx.resize(n_domains);
+    KplusBtx.resize(n_domains);
+    dKB0.resize(n_domains);
 
     for(size_t di = 0; di < n_domains; di++) {
         per_domain_stuff & data = domain_data[di];
@@ -111,28 +112,15 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::setup()
             per_domain_stuff & data_di = domain_data[di];
             if(di == di_bigger) {
                 d_F1_allocd.set(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, ator_ws_gpu_persistent.get());
+                d_F1_allocd.alloc();
             }
-            data_di.d_F1.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, d_F1_allocd.ld, d_F1_allocd.order, nullptr, d_F1_allocd.ator);
-            data_di.op_sub_F1_from_allocd.set_matrix_src(&d_F1_allocd);
-            data_di.op_sub_F1_from_allocd.set_matrix_dst(&data_di.d_F1);
-            if(di == di_bigger) {
-                data_di.op_sub_F1_from_allocd.set_bounds(0, data_di.d_F1.nrows, 0, data_di.d_F1.ncols);
-                data_di.d_F1.prop.uplo = (d_F1_allocd.order == 'R') ? 'U' : 'L';
-            }
-            else {
-                data_di.op_sub_F1_from_allocd.set_bounds((int)(cfg.order_F == 'R'), data_di.d_F1.nrows + (int)(cfg.order_F == 'R'), (int)(cfg.order_F == 'C'), data_di.d_F1.ncols + (int)(cfg.order_F == 'C'));
-                data_di.d_F1.prop.uplo = (d_F1_allocd.order == 'R') ? 'L' : 'U';
-            }
+            T * view_ptr = d_F1_allocd.vals;
+            if(di != di_bigger) view_ptr += d_F1_allocd.ld;
+            data_di.d_F1.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, d_F1_allocd.ld, d_F1_allocd.order, view_ptr, d_F1_allocd.ator);
+            data_di.d_F1.prop.uplo = ((d_F1_allocd.order == 'R') == (di == di_bigger)) ? 'U' : 'L';
             data_di.d_F1.prop.symm = MatrixSymmetry_new::hermitian;
         }
     }
-
-    size_t wss_pers_F1s = 0;
-    for(const auto & d_F1 : d_F1s_allocated) {
-        wss_pers_F1s += d_F1.get_memory_impact();
-    }
-    total_wss_gpu_persistent += wss_pers_F1s;
-
 
     {
         std::vector<MatrixDenseView_new<T>*> Fs_vector(n_domains);
@@ -147,11 +135,12 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::setup()
         F1_applicator.set_D2C_map(&feti.D2C);
         F1_applicator.set_Fs(Fs_vector);
         F1_applicator.set_apply_target(cfg.apply_where);
-        F1_applicator.setup();
-        total_wss_gpu_persistent += F1_applicator.get_wss_gpu_persistent();
+        F1_applicator.preprocess();
     }
 
-    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::setup op_sc");
+    ssize_t free_mem_before_preprocess = gpu::mgm::get_device_memory_free();
+
+    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::set preprocess");
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
@@ -160,13 +149,13 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::setup()
         gpu::dnblas::handle & hd = handles_dense[di % n_queues];
         per_domain_stuff & data = domain_data[di];
 
-        stacktimer::info("setup subdomain %zu", di);
+        stacktimer::info("preprocess subdomain %zu", di);
 
         math::combine(data.Kreg_old, feti.K[di], feti.RegMat[di]);
         if constexpr(utils::is_real<T>())    data.Kreg_old.type = Matrix_Type::REAL_SYMMETRIC_POSITIVE_DEFINITE;
         if constexpr(utils::is_complex<T>()) data.Kreg_old.type = Matrix_Type::COMPLEX_HERMITIAN_POSITIVE_DEFINITE;
         data.Kreg_old.shape = feti.K[di].shape;
-
+    
         data.B1t = MatrixCsxView_new<T,I>::from_old(feti.B1[di]).get_transposed_reordered_view();
         data.Kreg = MatrixCsxView_new<T,I>::from_old(data.Kreg_old);
 
@@ -176,90 +165,7 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::setup()
         data.op_sc->set_matrix(&data.Kreg, &data.B1t, nullptr, nullptr);
         data.op_sc->set_sc(&data.d_F1);
         data.op_sc->set_need_solve_A11(true);
-        data.op_sc->setup();
-    }
-    if(!cfg.inner_timers) stacktimer::enable();
-    stacktimer::pop();
-
-    // clean up the mess from buggy openmp in clang
-    utils::run_dummy_parallel_region();
-
-    size_t op_sc_wss_gpu_internal = 0;
-    size_t op_sc_wss_gpu_persistent = 0;
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & data = domain_data[di];
-        op_sc_wss_gpu_internal += data.op_sc->get_wss_internal();
-        op_sc_wss_gpu_persistent += data.op_sc->get_wss_persistent();
-    }
-    op_sc_wss_gpu_internal += utils::round_up((op_sc_wss_gpu_internal * 105) / 100, gpu::mgm::get_natural_pitch_align());
-    total_wss_gpu_internal += op_sc_wss_gpu_internal;
-    total_wss_gpu_persistent += op_sc_wss_gpu_persistent;
-
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_F1s %zd", wss_pers_F1s);
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_applicator %zd", F1_applicator.get_wss_gpu_persistent());
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_op_sc %zu", op_sc_wss_gpu_persistent);
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup wss_gpu_internal_op_sc %zu", op_sc_wss_gpu_internal);
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup max_wss_tmp_preprocess_op_sc %zu", std::max_element(domain_data.begin(), domain_data.end(), [](const per_domain_stuff & l, const per_domain_stuff & r){ return l.op_sc->get_wss_tmp_preprocess() < r.op_sc->get_wss_tmp_preprocess(); })->op_sc->get_wss_tmp_preprocess());
-    stacktimer::info("HybridFETIExplicitGeneralSchurGpu::setup max_wss_tmp_perform_op_sc %zu", std::max_element(domain_data.begin(), domain_data.end(), [](const per_domain_stuff & l, const per_domain_stuff & r){ return l.op_sc->get_wss_tmp_perform() < r.op_sc->get_wss_tmp_perform(); })->op_sc->get_wss_tmp_perform());
-
-    stacktimer::pop();
-    if(cfg.outer_timers) stacktimer::disable();
-}
-
-
-
-template<typename T, typename I>
-void HybridFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
-{
-    if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::set");
-
-    Btx.resize(feti.K.size());
-    KplusBtx.resize(feti.K.size());
-    dKB0.resize(feti.K.size());
-
-    if(ws_gpu_persistent == nullptr) eslog::error("persistent gpu workspace is not set\n");
-
-    ator_ws_gpu_persistent->set(ws_gpu_persistent, total_wss_gpu_persistent);
-
-    for(auto & d_F1 : d_F1s_allocated) d_F1.alloc();
-
-    if(!cfg.inner_timers) stacktimer::disable();
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & my = domain_data[di];
-        my.op_sub_F1_from_allocd.perform();
-    }
-    if(!cfg.inner_timers) stacktimer::enable();
-
-    F1_applicator.set_ws_gpu_persistent(ator_ws_gpu_persistent->alloc(F1_applicator.get_wss_gpu_persistent()));
-    F1_applicator.preprocess();
-
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & data = domain_data[di];
-        data.op_sc->set_ws_persistent(ator_ws_gpu_persistent->alloc(data.op_sc->get_wss_persistent()));
-    }
-
-    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu_tmp_mem, feti.gpu_tmp_size);
-
-    ssize_t free_mem_before_preprocess = gpu::mgm::get_device_memory_free();
-
-    stacktimer::push("HybridFETIExplicitGeneralSchurGpu::set preprocess");
-    if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1)
-    for(size_t di = 0; di < n_domains; di++) {
-        gpu::mgm::queue & q = queues[di % n_queues];
-        per_domain_stuff & data = domain_data[di];
-
-        stacktimer::info("preprocess subdomain %zu", di);
-
-        void * ws_tmp = ator_tmp_cbmba.alloc(data.op_sc->get_wss_tmp_preprocess());
-    
-        data.op_sc->preprocess_submit(ws_tmp);
-
-        gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-            void * ws_tmp_ = ws_tmp;
-            ator_tmp_cbmba.free(ws_tmp_);
-        });
+        data.op_sc->preprocess_submit();
 
         Btx[di].resize(feti.K[di].nrows);
         KplusBtx[di].resize(feti.K[di].nrows);

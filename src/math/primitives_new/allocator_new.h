@@ -86,6 +86,38 @@ public:
 
 
 
+class AllocatorGPUasync_new : public Allocator_new
+{
+private:
+    gpu::mgm::queue q;
+public:
+    AllocatorGPUasync_new(gpu::mgm::queue q_) : q{q_} {}
+    virtual ~AllocatorGPUasync_new() {}
+    void * alloc(size_t num_bytes) override
+    {
+        return gpu::mgm::memalloc_device_async(q, num_bytes);
+    }
+    void free(void * & ptr) override
+    {
+        gpu::mgm::memfree_device_async(q, ptr);
+        ptr = nullptr;
+    }
+    bool is_data_accessible_cpu() override
+    {
+        return false;
+    }
+    bool is_data_accessible_gpu() override
+    {
+        return true;
+    }
+    size_t get_align() override
+    {
+        return gpu::mgm::get_natural_pitch_align();
+    }
+};
+
+
+
 class AllocatorHostPinned_new : public Allocator_new
 {
 private:

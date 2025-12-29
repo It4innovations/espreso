@@ -80,10 +80,13 @@ struct FETI {
     std::vector<gpu::mgm::queue> queues;
     std::vector<gpu::dnblas::handle> handles_dense;
     std::vector<gpu::spblas::handle> handles_sparse;
-    void * gpu_mem_allocd = nullptr;
-    std::unique_ptr<AllocatorArena_new> ator_gpu_arena;
-    void * gpu_tmp_mem = nullptr;
-    size_t gpu_tmp_size = 0;
+    std::vector<std::unique_ptr<AllocatorGPUasync_new>> ators_persistent;
+    std::unique_ptr<AllocatorCBMB_new> ator_tmp;
+    void * ator_tmp_ptr = nullptr;
+    // void * gpu_mem_allocd = nullptr;
+    // std::unique_ptr<AllocatorArena_new> ator_gpu_arena;
+    // void * gpu_tmp_mem = nullptr;
+    // size_t gpu_tmp_size = 0;
 };
 
 }

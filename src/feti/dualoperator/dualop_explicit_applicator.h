@@ -34,10 +34,10 @@ public:
     void set_D2C_map(std::vector<std::vector<I>> * D2C_old_);
     void set_Fs(std::vector<MatrixDenseView_new<T>*> Fs_);
     void set_apply_target(char target_);
-    void setup();
-    size_t get_wss_gpu_persistent();
-    void set_ws_gpu_persistent(void * ws_gpu_persistent_);
-    void preprocess();
+    // void setup();
+    // size_t get_wss_gpu_persistent();
+    // void set_ws_gpu_persistent(void * ws_gpu_persistent_);
+    // void preprocess();
     void update_F(size_t di);
     void apply(VectorDenseView_new<T> & cluster_x, VectorDenseView_new<T> & cluster_y, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting = [](){});
     void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting = [](){});

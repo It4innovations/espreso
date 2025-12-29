@@ -7,7 +7,6 @@
 #include "math/primitives_new/matrix_dense_data_new.h"
 #include "math/primitives_new/matrix_csx_view_new.h"
 #include "math/operations/schur_csx_dny.h"
-#include "math/operations/submatrix_dnx_dnx_view.h"
 #include "gpu/operations/schur_hcsx_ddny.h"
 #include "feti/dualoperator/dualop_explicit_applicator.h"
 
@@ -18,11 +17,6 @@ class HybridFETIExplicitGeneralSchurGpu: public DualOperator<T> {
 public:
     HybridFETIExplicitGeneralSchurGpu(FETI<T> &feti);
     virtual ~HybridFETIExplicitGeneralSchurGpu();
-
-    void setup() override;
-    size_t get_wss_gpu_persistent() override { return total_wss_gpu_persistent; }
-    size_t get_wss_gpu_internal() override { return total_wss_gpu_internal; }
-    void set_ws_gpu_persistent(void * ws_gpu_persistent_) override { ws_gpu_persistent = ws_gpu_persistent_; }
 
     void info() override;
     void set(const step::Step &step) override;
@@ -67,16 +61,11 @@ private:
         MatrixCsxView_new<T,I> B1t;
         MatrixDenseView_new<T> d_F1;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc;
-        math::operations::submatrix_dnx_dnx_view<T> op_sub_F1_from_allocd;
     };
     config cfg;
     size_t n_domains = 0;
     size_t n_dofs_cluster = 0;
     size_t n_queues = 0;
-    size_t total_wss_gpu_internal = 0;
-    size_t total_wss_gpu_persistent = 0;
-    void * ws_gpu_persistent = nullptr;
-    std::unique_ptr<AllocatorArena_new> ator_ws_gpu_persistent;
     gpu::mgm::queue & main_q;
     std::vector<gpu::mgm::queue> & queues;
     std::vector<gpu::dnblas::handle> & handles_dense;

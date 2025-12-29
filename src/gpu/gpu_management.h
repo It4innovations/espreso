@@ -77,6 +77,10 @@ namespace mgm {
 
     void memfree_hostpinned(void * ptr);
 
+    void * memalloc_device_async(queue & q, size_t num_bytes);
+
+    void memfree_device_async(queue & q, void * ptr);
+
     void submit_host_function(queue & q, const std::function<void(void)> & f);
 
     template<typename T>
