@@ -14,6 +14,7 @@ internal_download()
     git clone https://github.com/KarypisLab/METIS.git "${software_dir}"
     cd "${software_dir}"
     sed -i 's/add_subdirectory(\"programs\")/#add_subdirectory(\"programs\")/'g CMakeLists.txt
+    sed -i 's|more BUILD.txt;|cat BUILD.txt;|'g Makefile
 }
 
 
