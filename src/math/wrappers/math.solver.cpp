@@ -3,6 +3,7 @@
 
 #ifndef ESPRESO_USE_WRAPPER_LAPACK_MKL
 #ifndef ESPRESO_USE_WRAPPER_LAPACK_LAPACK
+#ifndef ESPRESO_USE_WRAPPER_LAPACK_NVPL_LAPACK
 
 namespace espreso {
 
@@ -64,5 +65,6 @@ void DenseSolver<T, I>::solve(Matrix_Dense<T, I> &rhs)
 
 #include "math/wrappers/math.solver.inst.hpp"
 
+#endif
 #endif
 #endif

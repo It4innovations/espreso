@@ -4,7 +4,7 @@ prefix="${1}"
 arch="${2}" # x86_64, aarch64
 
 software_name="CMake"
-version="3.30.5"
+version="4.2.1"
 version_name="cmake-${version}-linux-${arch}"
 software_dir_name="cmake-${arch}-${version}"
 

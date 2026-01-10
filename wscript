@@ -79,9 +79,9 @@ def configure(ctx):
         if requested_lib != "empty":
             ctx.env.append_unique("DEFINES_WRAPPERS", [ define_string ] )
 
-    setup_wrapper("dnblas",   ctx.options.wrapper_dnblas,   ["mkl", "blas"])
-    setup_wrapper("dnsolver", ctx.options.wrapper_dnsolver, ["mkl", "lapack"])
-    setup_wrapper("lapack",   ctx.options.wrapper_lapack,   ["mkl", "lapack"])
+    setup_wrapper("dnblas",   ctx.options.wrapper_dnblas,   ["mkl", "blas", "nvpl_blas"])
+    setup_wrapper("dnsolver", ctx.options.wrapper_dnsolver, ["mkl", "lapack", "nvpl_lapack"])
+    setup_wrapper("lapack",   ctx.options.wrapper_lapack,   ["mkl", "lapack", "nvpl_lapack"])
     setup_wrapper("spblas",   ctx.options.wrapper_spblas,   ["mkl", "suitesparse"])
     setup_wrapper("spsolver", ctx.options.wrapper_spsolver, ["mkl", "suitesparse"])
     setup_wrapper("scsolver", ctx.options.wrapper_scsolver, ["mkl", "suitesparse"])
@@ -155,13 +155,15 @@ def build(ctx):
 
     ctx.build_espreso(ctx.path.ant_glob('src/analysis/**/*.cpp'), "analysis")
     ctx.build_espreso(ctx.path.ant_glob('src/morphing/**/*.cpp'), "devel")
-    ctx.build_espreso(ctx.path.ant_glob('src/math/**/*.cpp'), "math", [ "WRAPPERS", "BLAS", "LAPACK", "MKL", "SUITESPARSE", "MUMPS", "STRUMPACK", "PASTIX", "SUPERLU_DIST" ])
+    ctx.build_espreso(ctx.path.ant_glob('src/math/**/*.cpp'), "math", [ "WRAPPERS", "BLAS", "LAPACK", "MKL", "SUITESPARSE", "MUMPS", "STRUMPACK", "PASTIX", "SUPERLU_DIST", "NVPL_BLAS", "NVPL_LAPACK" ])
     ctx.build_espreso(ctx.path.ant_glob('src/autoopt/**/*.cpp'), "autoopt")
     ctx.build_espreso(ctx.path.ant_glob('src/feti/**/*.cpp'), "feti")
     ctx.build_espreso(ctx.path.ant_glob('src/gpu/**/*.cpp'), "gpu", [ "WRAPPERS", "CUDA", "ROCM", "ONEAPI" ])
 #    ctx.build_espreso(ctx.path.ant_glob('src/wrappers/simd/**/*.cpp'), "simd")
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/blas/**/*.cpp'), "wblas", [ "WRAPPERS", "BLAS", "MKL" ])
+    ctx.build_espreso(ctx.path.ant_glob('src/wrappers/nvpl_blas/**/*.cpp'), "wnvpl_blas", [ "WRAPPERS", "NVPL_BLAS" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/lapack/**/*.cpp'), "wlapack", [ "WRAPPERS", "LAPACK", "MKL" ])
+    ctx.build_espreso(ctx.path.ant_glob('src/wrappers/nvpl_lapack/**/*.cpp'), "wnvpl_lapack", [ "WRAPPERS", "NVPL_LAPACK" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/mkl/**/*.cpp'), "wmkl", [ "WRAPPERS", "MKL" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/precice/**/*.cpp'), "wprecice", [ "PRECICE" ])
     ctx.build_espreso(ctx.path.ant_glob('src/wrappers/precice-dummy/**/*.cpp'), "wprecicedummy", [ "PRECICE" ])
@@ -279,17 +281,17 @@ def options(opt):
     opt.wrappers.add_option("--wrapper-dnblas",
         action="store",
         default=os.getenv("ESPRESO_USE_WRAPPER_DNBLAS") or "auto",
-        help="Implementation of dense blas: {mkl,blas,auto,empty}")
+        help="Implementation of dense blas: {mkl,blas,nvpl_blas,auto,empty}")
     
     opt.wrappers.add_option("--wrapper-dnsolver",
         action="store",
         default=os.getenv("ESPRESO_USE_WRAPPER_DNSOLVER") or "auto",
-        help="Implementation of dense solver: {mkl,lapack,auto,empty}")
+        help="Implementation of dense solver: {mkl,lapack,nvpl_lapack,auto,empty}")
     
     opt.wrappers.add_option("--wrapper-lapack",
         action="store",
         default=os.getenv("ESPRESO_USE_WRAPPER_LAPACK") or "auto",
-        help="Implementation of lapack: {mkl,lapack,auto,empty}")
+        help="Implementation of lapack: {mkl,lapack,nvpl_lapack,auto,empty}")
     
     opt.wrappers.add_option("--wrapper-spblas",
         action="store",
@@ -357,9 +359,9 @@ def settings(ctx):
     # libsmsg("                         mesh generators", [ "gmsh", "nglib" ])
     libsmsg("                      graph partitioners", [ "metis", "scotch", "kahip"])
     libsmsg("          distributed graph partitioners", [ "parmetis", "ptscotch" ])
-    libsmsg("                          BLAS libraries", [ "mkl", "blas" ])
+    libsmsg("                          BLAS libraries", [ "mkl", "blas", "nvpl_blas" ])
     libsmsg("                        SpBLAS libraries", [ "mkl", "suitesparse" ])
-    libsmsg("                        LAPACK libraries", [ "mkl", "lapack" ])
+    libsmsg("                        LAPACK libraries", [ "mkl", "lapack", "nvpl_lapack" ])
     libsmsg("                          sparse solvers", [ "mkl", "suitesparse" ])
     libsmsg("              distributed sparse solvers", [ "mklpdss", "hypre", "superlu", "wsmp" ])
     libsmsg("                           GPU libraries", [ "cuda", "rocm", "oneapi" ])
@@ -389,7 +391,9 @@ def recurse(ctx):
 
     """ Math libraries"""
     ctx.recurse("src/wrappers/blas")
+    ctx.recurse("src/wrappers/nvpl_blas")
     ctx.recurse("src/wrappers/lapack")
+    ctx.recurse("src/wrappers/nvpl_lapack")
     ctx.recurse("src/wrappers/pardiso")
     ctx.recurse("src/wrappers/mkl")
     ctx.recurse("src/wrappers/suitesparse")

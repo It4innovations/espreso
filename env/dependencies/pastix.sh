@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 prefix="${1}"
-complier_CXX="${2}"
+compiler_CXX="${2}"
 compiler_C="${3}"
 compiler_F="${4}"
 bla_vendor="${5}"
@@ -19,6 +19,9 @@ internal_download()
     git submodule init
     git submodule update
     mv .git .git_ # so that git submodule update is not executed again in install cmake. good for offline compilation.
+    sed -i 's|pastix_warning|//pastix_warning|'g common/isched_nohwloc.c
+    sed -i 's/  morse_check_static_or_dynamic(CBLAS CBLAS_LIBRARIES)/  if (NOT "${CBLAS_LIBRARIES}" MATCHES "nvpl::")\n    morse_check_static_or_dynamic(CBLAS CBLAS_LIBRARIES)\n  endif()/'g cmake_modules/morse_cmake/modules/find/FindCBLAS.cmake
+    sed -i 's/  morse_check_static_or_dynamic(LAPACKE LAPACKE_LIBRARIES)/  if (NOT "${LAPACKE_LIBRARIES}" MATCHES "nvpl::")\n    morse_check_static_or_dynamic(LAPACKE LAPACKE_LIBRARIES)\n  endif()/'g cmake_modules/morse_cmake/modules/find/FindLAPACKE.cmake
 }
 
 
@@ -30,7 +33,7 @@ internal_install()
     rm -rf "${builddir_name}"
     mkdir "${builddir_name}"
     cd "${builddir_name}"
-    cmake -DBLA_VENDOR="${bla_vendor}" -DMETIS_LIBRARIES="-lmetis -lGKlib -lm" -DPASTIX_WITH_MPI=OFF -DPASTIX_WITH_FORTRAN=OFF -DPASTIX_INT64=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="${install_dir}" -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_CXX_COMPILER="${compiler_CXX}" -DCMAKE_Fortran_COMPILER="${compiler_F}" -DPASTIX_WITH_CUDA=OFF -DPASTIX_WITH_PARSEC=OFF -DPASTIX_WITH_STARPU=OFF -DPASTIX_ORDERING_METIS=ON -DPASTIX_ORDERING_SCOTCH=OFF -DBUILD_SHARED_LIBS=ON ..
+    cmake -DBLA_VENDOR="${bla_vendor}" -DBLA_THREAD=SEQ -DMETIS_LIBRARIES="-lmetis -lGKlib -lm" -DPASTIX_WITH_MPI=OFF -DPASTIX_WITH_FORTRAN=OFF -DPASTIX_INT64=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX="${install_dir}" -DCMAKE_C_COMPILER="${compiler_C}" -DCMAKE_CXX_COMPILER="${compiler_CXX}" -DCMAKE_Fortran_COMPILER="${compiler_F}" -DPASTIX_WITH_CUDA=OFF -DPASTIX_WITH_PARSEC=OFF -DPASTIX_WITH_STARPU=OFF -DPASTIX_ORDERING_METIS=ON -DPASTIX_ORDERING_SCOTCH=OFF -DBUILD_SHARED_LIBS=ON ..
     cmake --build . -j $(nproc)
     cmake --install .
 }

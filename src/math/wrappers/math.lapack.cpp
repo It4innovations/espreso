@@ -6,6 +6,7 @@
 
 #ifndef ESPRESO_USE_WRAPPER_LAPACK_MKL
 #ifndef ESPRESO_USE_WRAPPER_LAPACK_LAPACK
+#ifndef ESPRESO_USE_WRAPPER_LAPACK_NVPL_LAPACK
 
 namespace espreso {
 namespace math {
@@ -63,5 +64,6 @@ void submatrix(const Matrix_Dense<double, int> &input, Matrix_Dense<double, int>
 }
 }
 
+#endif
 #endif
 #endif

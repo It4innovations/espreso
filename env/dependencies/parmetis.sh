@@ -15,6 +15,7 @@ internal_download()
     # skip building of METIS
     sed -i 's/add_subdirectory(${METIS_PATH}/#add_subdirectory(${METIS_PATH}/'g CMakeLists.txt
     sed -i 's/add_subdirectory(programs)/#add_subdirectory(programs)/'g CMakeLists.txt
+    sed -i 's/cmake_minimum_required(VERSION 2.8)/cmake_minimum_required(VERSION 3.5)/'g CMakeLists.txt # so that I can use CMake >= 4
 }
 
 

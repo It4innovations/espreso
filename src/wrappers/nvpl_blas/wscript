@@ -1,0 +1,8 @@
+import os
+
+def options(opt):
+    pass
+
+def configure(ctx):
+    libs = ["nvpl_blas_lp64_seq"]
+    ctx.check_cxx(mandatory=False, msg="Checking for 'nvpl_blas'", okmsg=" ".join(libs), define_name="HAVE_NVPL_BLAS", header_name="nvpl_blas.h", lib=libs, uselib_store="NVPL_BLAS", global_define=0)

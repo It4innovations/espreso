@@ -40,6 +40,7 @@ void add(const int size, int *x, const int incX, const int &alpha, const int *y,
 
 #ifndef ESPRESO_USE_WRAPPER_DNBLAS_MKL
 #ifndef ESPRESO_USE_WRAPPER_DNBLAS_BLAS
+#ifndef ESPRESO_USE_WRAPPER_DNBLAS_NVPL_BLAS
 
 namespace espreso {
 namespace math {
@@ -161,5 +162,6 @@ void hemm(size_t m, size_t n, T alpha, T * A, char order_A, size_t lda, char upl
 
 #include "math.blas.inst.hpp"
 
+#endif
 #endif
 #endif
