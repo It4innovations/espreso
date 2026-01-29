@@ -22,7 +22,7 @@ internal_download()
 internal_install()
 {
     cd "${software_dir}"
-    make clean
+    rm -rf build
     if [ "${metis_int_size}" -eq 32 ]
     then
         make config shared=1 cc=${compiler_C} prefix="${install_dir}"

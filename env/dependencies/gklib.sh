@@ -25,7 +25,7 @@ internal_download()
 internal_install()
 {
     cd "${software_dir}"
-    make clean
+    rm -rf build
     make config shared=1 cc=${compiler_C} prefix="${install_dir}"
     make -j$(nproc)
     make install
