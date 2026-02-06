@@ -18,11 +18,6 @@ public:
     TotalFETIExplicitGeneralSchurGpu(FETI<T> &feti);
     virtual ~TotalFETIExplicitGeneralSchurGpu();
 
-    void setup() override;
-    size_t get_wss_gpu_persistent() override { return total_wss_gpu_persistent; }
-    size_t get_wss_gpu_internal() override { return total_wss_gpu_internal; }
-    void set_ws_gpu_persistent(void * ws_gpu_persistent_) override { ws_gpu_persistent = ws_gpu_persistent_; }
-
     void info() override;
     void set(const step::Step &step) override;
     void update(const step::Step &step) override;
@@ -67,19 +62,14 @@ private:
         MatrixCsxView_new<T,I> Bt;
         MatrixDenseView_new<T> d_F;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc;
-        math::operations::submatrix_dnx_dnx_view<T> op_sub_F_from_allocd;
     };
     config cfg;
     size_t n_domains = 0;
     size_t n_queues = 0;
-    size_t total_wss_gpu_internal = 0;
-    size_t total_wss_gpu_persistent = 0;
-    void * ws_gpu_persistent = nullptr;
-    std::unique_ptr<AllocatorArena_new> ator_ws_gpu_persistent;
     gpu::mgm::queue & main_q;
     std::vector<gpu::mgm::queue> & queues;
-    std::vector<gpu::dnblas::handle> & handles_dense;
-    std::vector<gpu::spblas::handle> & handles_sparse;
+    std::vector<gpu::dnblas::handle> & handles_dnblas;
+    std::vector<gpu::spblas::handle> & handles_spblas;
     std::vector<per_domain_stuff> domain_data;
     std::vector<MatrixDenseData_new<T>> d_Fs_allocated;
     dualop_explicit_applicator<T,I> applicator;

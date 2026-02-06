@@ -74,7 +74,7 @@ void copy_ddnx_ddnx<T>::set_uplo(char uplo_)
 
 
 template<typename T>
-void copy_ddnx_ddnx<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void copy_ddnx_ddnx<T>::preprocess_submit()
 {
     stacktimer::push("copy_ddnx_ddnx::preprocess_submit");
 
@@ -87,7 +87,7 @@ void copy_ddnx_ddnx<T>::preprocess_submit(Allocator_new * ator_persistent, Alloc
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
     if(M_src->order != M_dst->order) eslog::error("matrix orders must match\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit();
 
     called_preprocess = true;
 
@@ -112,7 +112,7 @@ void copy_ddnx_ddnx<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_per
     stacktimer::push("copy_ddnx_ddnx::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     this->internal_perform_submit(ator_tmp_perform);
 

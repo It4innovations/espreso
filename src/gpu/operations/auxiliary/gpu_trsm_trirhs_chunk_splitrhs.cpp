@@ -152,7 +152,13 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(Allocator_new * ator
         op_d_sub_L_sp->set_matrix_src(d_L_sp);
         op_d_sub_L_sp->set_matrix_dst(&d_sub_L_sp);
         op_d_sub_L_sp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
-        op_d_sub_L_sp->perform_submit(ator_tmp_preprocess);
+        {
+            size_t wss_tmp = op_d_sub_L_sp->get_wss_tmp_perform();
+            void * ws_tmp = ator_tmp_preprocess->alloc(wss_tmp);
+            AllocatorSinglePointer_new ator_tmp(ator_tmp_preprocess, ws_tmp, wss_tmp);
+            op_d_sub_L_sp->perform_submit(&ator_tmp);
+            ator_tmp_preprocess->free(ws_tmp);
+        }
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_sub_L_sp->get_wss_tmp_perform());
     }
     if(factor_spdn == 'D') {
@@ -216,12 +222,12 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(AllocatorSinglePointer_
     stacktimer::push("gpu_trsm_trirhs_chunk_splitrhs::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
     AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
-    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
-    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
     ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);

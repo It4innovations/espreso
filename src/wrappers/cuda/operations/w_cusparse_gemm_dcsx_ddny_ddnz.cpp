@@ -38,7 +38,7 @@ template<typename T, typename I>
 w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::~w_cusparse_gemm_dcsx_ddny_ddnz()
 {
     if(this->called_preprocess) {
-        data->ator_persistent->free(data->wss_persistent_spmm);
+        data->ator_persistent->free(data->ws_persistent_spmm);
 
         CHECK(cusparseDestroySpMat(data->descr_A));
         CHECK(cusparseDestroyDnMat(data->descr_B));
@@ -67,13 +67,12 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_n
     CHECK(cusparseCreateDnMat(&data->descr_B, B->nrows, B->ncols, B->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(B->order)));
     CHECK(cusparseCreateDnMat(&data->descr_C, C->nrows, C->ncols, C->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(C->order)));
 
-    size_t buffersize;
-    CHECK(cusparseSpMM_bufferSize(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, &buffersize));
-    size_t wss_persistent_spmm = wss_persistent;
+    size_t wss_persistent_spmm;
+    CHECK(cusparseSpMM_bufferSize(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, &wss_persistent_spmm));
 
     data->ws_persistent_spmm = data->ator_persistent->alloc(wss_persistent_spmm);
 
-    CHECK(cusparseSpMM_preprocess(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent));
+    CHECK(cusparseSpMM_preprocess(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
 
     wss_tmp_perform = 0;
 }
@@ -92,7 +91,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSingl
     CHECK(cusparseDnMatSetValues(data->descr_B, B->vals));
     CHECK(cusparseDnMatSetValues(data->descr_C, C->vals));
 
-    CHECK(cusparseSpMM(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent));
+    CHECK(cusparseSpMM(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
 }
 
 

@@ -2,6 +2,7 @@
 #ifndef SRC_GPU_OPERATIONS_TRSM_DCSX_DDNY_DDNY_H
 #define SRC_GPU_OPERATIONS_TRSM_DCSX_DDNY_DDNY_H
 
+#include "math/primitives_new/allocator_new.h"
 #include "math/primitives_new/matrix_csx_view_new.h"
 #include "math/primitives_new/matrix_dense_view_new.h"
 #include "gpu/gpu_management.h"
@@ -38,7 +39,6 @@ public:
     void set_matrix_B(MatrixDenseView_new<T> * B_);
     void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(Allocator_new * ator_tmp_perform);
     void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;

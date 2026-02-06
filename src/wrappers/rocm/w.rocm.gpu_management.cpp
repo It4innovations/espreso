@@ -15,6 +15,8 @@ namespace espreso {
 namespace gpu {
 namespace mgm {
 
+    device current_device;
+
     gpu_wrapper_impl get_implementation()
     {
         return gpu_wrapper_impl::ROCM;
@@ -45,11 +47,27 @@ namespace mgm {
         CHECK(hipSetDevice(d->gpu_idx));
         CHECK(hipSetDeviceFlags(hipDeviceScheduleYield));
         CHECK(hipFree(nullptr));
+        {
+            hipMemPoolProps poolProps = {};
+            poolProps.allocType = hipMemAllocationTypePinned;
+            poolProps.location.id = d->gpu_idx;
+            poolProps.location.type = hipMemLocationTypeDevice;
+
+            CHECK(hipMemPoolCreate(&d->mempool, &poolProps));
+            // TODO: hipMemPoolDestroy somewhere
+
+            int zero = 0;
+            int one = 1;
+            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseFollowEventDependencies, &zero));
+            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseAllowOpportunistic, &one));
+            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseAllowInternalDependencies, &zero));
+        }
         CHECK(hipDeviceSynchronize());
     }
 
     void set_device(device & d)
     {
+        current_device = d;
         #pragma omp parallel
         {
             CHECK(hipSetDevice(d->gpu_idx));
@@ -161,8 +179,8 @@ namespace mgm {
 
     void * memalloc_device_async(queue & q, size_t num_bytes)
     {
-        void * ptr;
-        CHECK(hipMallocAsync(&ptr, num_bytes, q->stream));
+        void * ptr = nullptr;
+        CHECK(hipMallocFromPoolAsync(&ptr, num_bytes, current_device->mempool, q->stream));
         return ptr;
     }
 

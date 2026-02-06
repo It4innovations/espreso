@@ -30,26 +30,14 @@ void dualop_explicit_applicator<T,I>::set_config(bool wait_intermediate_, bool t
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::set_handles(gpu::mgm::queue * main_q_, std::vector<gpu::mgm::queue> * queues_, std::vector<gpu::dnblas::handle> * handles_dnblas_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    main_q = main_q_;
-    queues = queues_;
-    handles_dnblas = handles_dnblas_;
-
-    if(main_q == nullptr || queues == nullptr || handles_dnblas == nullptr) eslog::error("wrong handles\n");
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T, typename I>
 void dualop_explicit_applicator<T,I>::set_feti(FETI<T> * feti)
 {
+    if(fetigpu != nullptr) eslog::error("feti is already set\n");
+
+    fetigpu = &feti->gpu;
+
     n_dofs_cluster_interface = feti->lambdas.size;
-    use_gpu = feti->use_gpu;
+    use_gpu = fetigpu->use_gpu;
 }
 
 
@@ -96,9 +84,9 @@ void dualop_explicit_applicator<T,I>::set_apply_target(char target_)
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::setup()
+void dualop_explicit_applicator<T,I>::preprocess()
 {
-    stacktimer::push("dualop_explicit_applicator::setup");
+    stacktimer::push("dualop_explicit_applicator::preprocess");
 
     n_domains = Fs.size();
     n_queues = (queues == nullptr ? 0 : queues->size());
@@ -107,20 +95,15 @@ void dualop_explicit_applicator<T,I>::setup()
     if(apply_target != 'C' && apply_target != 'G') eslog::error("wrong apply target\n");
     if(vector_mem != 'C' && vector_mem != 'G') eslog::error("wrong vector memory\n");
     if(Fs_mem != 'C' && Fs_mem != 'G') eslog::error("wrong Fs memory\n");
-    if((apply_target == 'G' || vector_mem == 'G') && !called_set_handles) eslog::error("handles must be set if gpu is used\n");
+    if((apply_target == 'G' || vector_mem == 'G') && (fetigpu == nullptr)) eslog::error("fetigpu must be set if gpu is used\n");
     if(D2C_old == nullptr) eslog::error("D2C is not set\n");
     if(D2C_old->size() != n_domains) eslog::error("wrong D2C\n");
-    if(handles_dnblas != nullptr && handles_dnblas->size() != n_queues) eslog::error("wrong handles\n");
     if(n_domains == 0) eslog::error("no subdomains\n");
     if(omp_get_max_threads() > 1 && n_queues > 0 && omp_get_max_threads() != (int)n_queues) eslog::error("mismatch between num threads and num queues\n");
     if(Fs_mem == 'C' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_cpu();})) eslog::error("non-matching Fs memory\n");
     if(Fs_mem == 'G' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_gpu();})) eslog::error("non-matching Fs memory\n");
     if(!use_gpu && (Fs_mem == 'G' || vector_mem == 'G')) eslog::error("wrong memory, gpu is not used\n");
     if(!use_gpu && apply_target == 'G') eslog::error("cannot perform dual_operator application on GPU. GPU support not built or no GPU available.\n");
-
-    wss_gpu_persistent = 0;
-
-    ator_ws_gpu_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
 
     need_copy_vectors = (apply_target != vector_mem);
     need_copy_Fs = (apply_target != Fs_mem);
@@ -138,7 +121,7 @@ void dualop_explicit_applicator<T,I>::setup()
 
     Allocator_new * ator_target = nullptr;
     if(apply_target == 'C') ator_target = (use_gpu ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton());
-    if(apply_target == 'G') ator_target = ator_ws_gpu_persistent.get();
+    if(apply_target == 'G') ator_target = fetigpu->ators_persistent[0].get();
 
     D2C = MultiVectorDenseData_new<I,I>::convert_from(*D2C_old, ator_host);
     offsets = D2C.offsets;
@@ -149,73 +132,21 @@ void dualop_explicit_applicator<T,I>::setup()
         for(size_t di = 0; di < n_domains; di++) {
             auto & F = *Fs[di];
             Fs_2[di].set(F.nrows, F.ncols, F.order, ator_target);
+            Fs_2[di].alloc();
             Fs_2[di].prop = F.prop;
         }
     }
 
     xs_vec.set(n_domains, total_dofs_interface, ator_target);
     ys_vec.set(n_domains, total_dofs_interface, ator_target);
-
-    if(apply_target == 'G') {
-        d_D2C.set(D2C.num_vectors, D2C.size, ator_ws_gpu_persistent.get());
-    }
-
-    if(apply_target == 'G') {
-        if(need_copy_Fs) {
-            for(size_t di = 0; di < n_domains; di++) {
-                wss_gpu_persistent += Fs_2[di].get_memory_impact();
-            }
-        }
-        wss_gpu_persistent += xs_vec.get_memory_impact();
-        wss_gpu_persistent += ys_vec.get_memory_impact();
-        wss_gpu_persistent += d_D2C.get_memory_impact();
-    }
-
-    stacktimer::pop();
-}
-
-
-
-template<typename T, typename I>
-size_t dualop_explicit_applicator<T,I>::get_wss_gpu_persistent()
-{
-    return wss_gpu_persistent;
-}
-
-
-
-template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::set_ws_gpu_persistent(void * ws_gpu_persistent_)
-{
-    if(ws_gpu_persistent_ == nullptr && wss_gpu_persistent > 0) eslog::error("persistent workspace is null\n");
-    if(ws_gpu_persistent != nullptr) eslog::error("cannot re-set persistent workspace\n");
-
-    ws_gpu_persistent = ws_gpu_persistent_;
-}
-
-
-
-template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::preprocess()
-{
-    stacktimer::push("dualop_explicit_applicator::preprocess");
-
-    if(apply_target == 'G') {
-        ator_ws_gpu_persistent->set(ws_gpu_persistent, wss_gpu_persistent);
-    }
-
-    if(need_copy_Fs) {
-        for(size_t di = 0; di < n_domains; di++) {
-            Fs_2[di].alloc();
-        }
-    }
-
     xs_vec.alloc();
     ys_vec.alloc();
 
     if(apply_target == 'G') {
+        d_D2C.set(D2C.num_vectors, D2C.size, ator_target);
         d_D2C.alloc();
-        gpu::mgm::copy_submit(*main_q, D2C, d_D2C);
+        gpu::mgm::queue_async_barrier({fetigpu->queues[0]}, {fetigpu->main_q});
+        gpu::mgm::copy_submit(fetigpu->main_q, D2C, d_D2C);
     }
 
     if(apply_target == 'C') {
@@ -223,12 +154,12 @@ void dualop_explicit_applicator<T,I>::preprocess()
         std::copy_n(offsets, n_domains + 1, ys_vec.offsets);
     }
     if(apply_target == 'G') {
-        gpu::mgm::copy_submit(*main_q, xs_vec.offsets, offsets, n_domains + 1);
-        gpu::mgm::copy_submit(*main_q, ys_vec.offsets, xs_vec.offsets, n_domains + 1);
+        gpu::mgm::copy_submit(fetigpu->main_q, xs_vec.offsets, offsets, n_domains + 1);
+        gpu::mgm::copy_submit(fetigpu->main_q, ys_vec.offsets, xs_vec.offsets, n_domains + 1);
     }
 
     if(apply_target == 'G') {
-        gpu::mgm::queue_wait(*main_q);
+        gpu::mgm::device_wait();
     }
 
     stacktimer::pop();
@@ -247,7 +178,7 @@ void dualop_explicit_applicator<T,I>::update_F(size_t di)
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, VectorDenseView_new<T> & y_cluster, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting)
+void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, VectorDenseView_new<T> & y_cluster, const std::function<void(void)> & func_while_waiting)
 {
     stacktimer::push("dualop_explicit_applicator::apply (vector)");
 
@@ -258,6 +189,9 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     if((y_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (y_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong y_cluster allocator\n");
 
     stacktimer::push("dualop_apply_submit");
+
+    void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
+    size_t wss_gpu_tmp = fetigpu->mem_tmp_size;
 
     AllocatorArena_new ator_ws_gpu_tmp(AllocatorGPU_new::get_singleton());
     ator_ws_gpu_tmp.set(ws_gpu_tmp, wss_gpu_tmp);
@@ -279,7 +213,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     VectorDenseView_new<T> * y_cluster_to_use = (need_copy_vectors ? &y_cluster_2 : &y_cluster);
     
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(*main_q, x_cluster, x_cluster_2);
+        gpu::mgm::copy_submit(fetigpu->main_q, x_cluster, x_cluster_2);
     }
 
     if(!timers_inner) stacktimer::disable();
@@ -332,14 +266,15 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     }
     if(apply_target == 'G') {
         // scatter
-        gpu::kernels::DCmap_scatter_new(*main_q, *x_cluster_to_use, xs_vec, d_D2C);
+        gpu::kernels::DCmap_scatter_new(fetigpu->main_q, *x_cluster_to_use, xs_vec, d_D2C);
 
-        gpu::mgm::queue_async_barrier({*main_q}, *queues);
+        gpu::mgm::queue_async_barrier({fetigpu->main_q}, *queues);
 
         // apply
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
-            gpu::dnblas::handle & hd = (*handles_dnblas)[di % n_queues];
+            size_t qi = di % n_queues;
+            gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
             MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
             size_t n_dofs_interface = n_dofs_interfaces[di];
@@ -358,18 +293,18 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         }
 
         // zerofill y_cluster on device
-        gpu::mgm::memset_submit(*main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
+        gpu::mgm::memset_submit(fetigpu->main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
 
-        gpu::mgm::queue_async_barrier(*queues, {*main_q});
+        gpu::mgm::queue_async_barrier(*queues, {fetigpu->main_q});
 
         // gather
-        gpu::kernels::DCmap_gather_new(*main_q, *y_cluster_to_use, ys_vec, d_D2C);
+        gpu::kernels::DCmap_gather_new(fetigpu->main_q, *y_cluster_to_use, ys_vec, d_D2C);
     }
 
     if(!timers_inner) stacktimer::enable();
 
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(*main_q, y_cluster_2, y_cluster);
+        gpu::mgm::copy_submit(fetigpu->main_q, y_cluster_2, y_cluster);
     }
 
     stacktimer::pop();
@@ -398,15 +333,15 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, MatrixDenseView_new<T> & Y_cluster, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting)
+void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, MatrixDenseView_new<T> & Y_cluster, const std::function<void(void)> & func_while_waiting)
 {
-    this->apply(X_cluster, Y_cluster, nullptr, ws_gpu_tmp, wss_gpu_tmp, func_while_waiting);
+    this->apply(X_cluster, Y_cluster, nullptr, func_while_waiting);
 }
 
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, MatrixDenseView_new<T> & Y_cluster, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting)
+void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, MatrixDenseView_new<T> & Y_cluster, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, const std::function<void(void)> & func_while_waiting)
 {
     stacktimer::push("dualop_explicit_applicator::apply (matrix)");
 
@@ -419,6 +354,9 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     if((Y_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (Y_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong Y_cluster allocator\n");
 
     stacktimer::push("dualop_apply_submit");
+
+    void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
+    size_t wss_gpu_tmp = fetigpu->mem_tmp_size;
 
     AllocatorArena_new ator_ws_gpu_tmp(AllocatorGPU_new::get_singleton());
     ator_ws_gpu_tmp.set(ws_gpu_tmp, wss_gpu_tmp);
@@ -440,14 +378,14 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     MatrixDenseView_new<T> * Y_cluster_to_use = (need_copy_vectors ? &Y_cluster_2 : &Y_cluster);
     
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(*main_q, X_cluster, X_cluster_2);
+        gpu::mgm::copy_submit(fetigpu->main_q, X_cluster, X_cluster_2);
     }
 
     MultiVectorDenseData_new<I,I> d_subdomain_rhs_filter;
     if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
         d_subdomain_rhs_filter.set(subdomain_rhs_filter->num_vectors, subdomain_rhs_filter->size, &ator_ws_gpu_tmp);
         d_subdomain_rhs_filter.alloc();
-        gpu::mgm::copy_submit(*main_q, *subdomain_rhs_filter, d_subdomain_rhs_filter);
+        gpu::mgm::copy_submit(fetigpu->main_q, *subdomain_rhs_filter, d_subdomain_rhs_filter);
     }
 
     size_t cbmb_size = ator_ws_gpu_tmp.get_remaining_capacity();
@@ -505,16 +443,17 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
         }
     }
     if(apply_target == 'G') {
-        gpu::mgm::memset_submit(*main_q, Y_cluster_to_use->vals, Y_cluster_to_use->get_size_primary() * Y_cluster_to_use->ld * sizeof(T), 0);
-        gpu::mgm::queue_async_barrier({*main_q}, *queues);
+        gpu::mgm::memset_submit(fetigpu->main_q, Y_cluster_to_use->vals, Y_cluster_to_use->get_size_primary() * Y_cluster_to_use->ld * sizeof(T), 0);
+        gpu::mgm::queue_async_barrier({fetigpu->main_q}, *queues);
 
         Xs_gpu.resize(n_domains);
         Ys_gpu.resize(n_domains);
 
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
-            gpu::mgm::queue & q = (*queues)[di % n_queues];
-            gpu::dnblas::handle & hd = (*handles_dnblas)[di % n_queues];
+            size_t qi = di % n_queues;
+            gpu::mgm::queue & q = (*queues)[qi];
+            gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
             MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
             size_t n_dofs_interface = n_dofs_interfaces[di];
@@ -546,7 +485,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 op_hemm->set_matrix_B(&X);
                 op_hemm->set_matrix_C(&Y);
                 op_hemm->set_coefficients(T{1}, T{0});
-                op_hemm->setup();
+                op_hemm->preprocess_submit();
                 wss_tmp_ghemm = op_hemm->get_wss_tmp_perform();
             }
             else {
@@ -556,7 +495,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 op_gemm->set_matrix_B(&X);
                 op_gemm->set_matrix_C(&Y);
                 op_gemm->set_coefficients(T{1}, T{0});
-                op_gemm->setup();
+                op_gemm->preprocess_submit();
                 wss_tmp_ghemm = op_gemm->get_wss_tmp_perform();
             }
 
@@ -566,6 +505,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 Y.alloc();
                 ws_tmp_ghemm = ator_gpu_cbmb.alloc(wss_tmp_ghemm);
             });
+            AllocatorSinglePointer_new ator_tmp_ghemm(&ator_gpu_cbmb, ws_tmp_ghemm, wss_tmp_ghemm);
 
             VectorDenseView_new<I> d_my_D2C;
             d_my_D2C.set_view(n_dofs_interface, d_D2C.vals + offsets[di], d_D2C.ator);
@@ -573,10 +513,10 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             gpu::operations::submatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, X_cluster_to_use, &X, &d_my_D2C, my_rhs_filter_ptr);
 
             if(is_hermitian<T>(F_to_use->prop.symm)) {
-                op_hemm->perform_submit(ws_tmp_ghemm);
+                op_hemm->perform_submit(&ator_tmp_ghemm);
             }
             else {
-                op_gemm->perform_submit(ws_tmp_ghemm);
+                op_gemm->perform_submit(&ator_tmp_ghemm);
             }
 
             gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, &Y, Y_cluster_to_use, &d_my_D2C, my_rhs_filter_ptr, gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::mode::accumulate_atomic);
@@ -592,10 +532,10 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
     if(!timers_inner) stacktimer::enable();
 
-    gpu::mgm::queue_async_barrier(*queues, {*main_q});
+    gpu::mgm::queue_async_barrier(*queues, {fetigpu->main_q});
 
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(*main_q, Y_cluster_2, Y_cluster);
+        gpu::mgm::copy_submit(fetigpu->main_q, Y_cluster_2, Y_cluster);
     }
 
     stacktimer::pop();

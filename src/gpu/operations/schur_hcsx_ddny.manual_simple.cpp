@@ -332,8 +332,8 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_perform_2_submit(AllocatorSing
 {
     void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
     AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
-    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
-    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
     ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);

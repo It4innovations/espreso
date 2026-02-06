@@ -90,7 +90,7 @@ void gemm_ddnx_ddny_ddnz<T>::set_coefficients(T alpha_, T beta_)
 
 
 template<typename T>
-void gemm_ddnx_ddny_ddnz<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gemm_ddnx_ddny_ddnz<T>::preprocess_submit()
 {
     stacktimer::push("gemm_ddnx_ddny_ddnz::preprocess_submit");
 
@@ -104,7 +104,7 @@ void gemm_ddnx_ddny_ddnz<T>::preprocess_submit(Allocator_new * ator_persistent, 
     if(!C->ator->is_data_accessible_gpu()) eslog::error("matrix C must be gpu-accessible\n");
     if(A->nrows != C->nrows || B->ncols != C->ncols || A->ncols != B->nrows) eslog::error("incompatible matrices\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit();
 
     called_preprocess = true;
 
@@ -129,9 +129,9 @@ void gemm_ddnx_ddny_ddnz<T>::perform_submit(AllocatorSinglePointer_new * ator_tm
     stacktimer::push("gemm_ddnx_ddny_ddnz::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform(ator_tmp_perform);
+    this->internal_perform_submit(ator_tmp_perform);
 
     stacktimer::pop();
 }

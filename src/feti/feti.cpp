@@ -16,26 +16,32 @@ template <typename T>
 FETI<T>::FETI(FETIConfiguration &configuration)
 : configuration(configuration), decomposition(nullptr)
 {
-    use_gpu = gpu::mgm::is_linked() && gpu::mgm::is_available();
-    if(use_gpu) {
-        device = gpu::mgm::get_device_by_mpi(info::mpi::rank, info::mpi::size);
+    bool need_gpu = false;
+    if(configuration.dual_operator == FETIConfiguration::DUAL_OPERATOR::EXPLICIT_GPU) need_gpu = true;
+    if(configuration.dual_operator == FETIConfiguration::DUAL_OPERATOR::IMPLICIT_GPU) need_gpu = true;
+    if(configuration.dual_operator == FETIConfiguration::DUAL_OPERATOR::EXPLICIT_GENERALSCHUR_GPU) need_gpu = true;
+    if(configuration.dual_operator == FETIConfiguration::DUAL_OPERATOR::EXPLICIT_GENERALSCHUR_CPU && configuration.dualop_totalfeti_explicit_generalschur_cpu_config.apply_where == DualopTotalfetiExplicitGeneralSchurCpuConfig::CPU_GPU::GPU) need_gpu = true;
+    if(configuration.preconditioner == FETIConfiguration::PRECONDITIONER::DIRICHLET_GENERALSCHUR_GPU) need_gpu = true;
+    gpu.use_gpu = gpu::mgm::is_linked() && gpu::mgm::is_available() && need_gpu;
+    if(gpu.use_gpu) {
+        gpu.device = gpu::mgm::get_device_by_mpi(info::mpi::rank, info::mpi::size);
 
-        gpu::mgm::init_gpu(device);
-        gpu::mgm::set_device(device);
+        gpu::mgm::init_gpu(gpu.device);
+        gpu::mgm::set_device(gpu.device);
 
-        size_t n_queues = omp_get_max_threads();
+        gpu.n_queues = omp_get_max_threads();
 
-        queues.resize(n_queues);
-        handles_dense.resize(n_queues);
-        handles_sparse.resize(n_queues);
+        gpu.queues.resize(gpu.n_queues);
+        gpu.handles_dnblas.resize(gpu.n_queues);
+        gpu.handles_spblas.resize(gpu.n_queues);
 
-        gpu::mgm::queue_create(main_q);
-        for(gpu::mgm::queue & q : queues) gpu::mgm::queue_create(q);
-        for(size_t i = 0; i < n_queues; i++) gpu::dnblas::handle_create(handles_dense[i], queues[i]);
-        for(size_t i = 0; i < n_queues; i++) gpu::spblas::handle_create(handles_sparse[i], queues[i]);
+        gpu::mgm::queue_create(gpu.main_q);
+        for(gpu::mgm::queue & q : gpu.queues) gpu::mgm::queue_create(q);
+        for(size_t i = 0; i < gpu.n_queues; i++) gpu::dnblas::handle_create(gpu.handles_dnblas[i], gpu.queues[i]);
+        for(size_t i = 0; i < gpu.n_queues; i++) gpu::spblas::handle_create(gpu.handles_spblas[i], gpu.queues[i]);
 
-        gpu::dnblas::init_library(main_q);
-        gpu::mgm::queue_wait(main_q);
+        gpu::dnblas::init_library(gpu.main_q);
+        gpu::mgm::queue_wait(gpu.main_q);
     }
 }
 
@@ -47,8 +53,8 @@ FETI<T>::~FETI()
     delete dualOperator;
     delete preconditioner;
 
-    if(use_gpu) {
-        gpu::mgm::memfree_device(gpu_mem_allocd);
+    if(gpu.use_gpu) {
+        gpu::mgm::memfree_device(gpu.mem_tmp_ptr);
     }
 }
 
@@ -79,21 +85,18 @@ bool FETI<T>::set(const step::Step &step)
     preconditioner = Preconditioner<T>::create(*this, step);
     iterativeSolver = IterativeSolver<T>::create(*this, step);
 
-    if(use_gpu) {
-        size_t mem_capacity = gpu::mgm::get_device_memory_capacity();
-        size_t mem_for_tmp = (mem_capacity * 25) / 100; // TODO configurable
-        ator_tmp_ptr = gpu::mgm::memalloc_device(mem_for_tmp);
-        ator_tmp = std::make_unique<AllocatorCBMB_new>(AllocatorGPU_new::get_singleton(), ator_tmp_ptr, mem_for_tmp);
-
-        ators_persistent.resize(queues.size());
-        for(size_t i = 0; i < ators_persistent.size(); i++) {
-            ators_persistent[i] = std::make_unique<AllocatorGPUasync_new>(queues[i]);
-        }
-    }
-
     eslog::checkpointln("FETI: SOLVER CREATED");
 
-    size_t gpu_mem_free_before_set = gpu::mgm::get_device_memory_free();
+    if(gpu.use_gpu) {
+        size_t limit_hard = (90 * gpu::mgm::get_device_memory_free()) / 100; // TODO configurable
+        size_t limit_soft = limit_hard / 5;
+        gpu.glag_resource = std::make_unique<gradually_limited_async_gpu_allocator_resource>(limit_soft, limit_hard, gpu.queues);
+
+        gpu.ators_persistent.resize(gpu.n_queues);
+        for(size_t qi = 0; qi < gpu.n_queues; qi++) {
+            gpu.ators_persistent[qi] = std::make_unique<AllocatorGLAGpersistent_new>(*gpu.glag_resource, qi);
+        }
+    }
 
     dualOperator->set(step);
     eslog::checkpointln("DUAL: SET FINISHED");
@@ -104,13 +107,17 @@ bool FETI<T>::set(const step::Step &step)
     iterativeSolver->set(step);
     eslog::checkpointln("ITER: SET FINISHED");
 
-    size_t gpu_mem_free_after_set = gpu::mgm::get_device_memory_free();
-    size_t gpu_mem_allocd_in_set = gpu_mem_free_before_set - gpu_mem_free_after_set;
-    // eslog::info("set allocated %zu B = %zu MiB of persistent GPU memory\n", gpu_mem_allocd_in_set, gpu_mem_allocd_in_set >> 20);
+    if(gpu.use_gpu) {
+        gpu::mgm::device_wait();
 
-    if(use_gpu) {
-        ator_tmp.reset();
-        gpu::mgm::memfree_device(ator_tmp_ptr);
+        size_t mem_capacity = gpu::mgm::get_device_memory_capacity();
+        size_t reserve = (mem_capacity * 5) / 100; // TODO configurable
+        size_t mem_free_size = gpu::mgm::get_device_memory_free();
+        if(reserve >= mem_free_size) {
+            eslog::error("not enough free gpu memory, decrease reserve size\n");
+        }
+        gpu.mem_tmp_size = mem_free_size - reserve;
+        gpu.mem_tmp_ptr = gpu::mgm::memalloc_device(gpu.mem_tmp_size);
     }
 
     eslog::info(" = ----------------------------------------------------------------------------------------- = \n");

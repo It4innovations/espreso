@@ -200,7 +200,7 @@ void schur_hcsx_ddny<T,I>::perform_2_submit(AllocatorSinglePointer_new * ator_tm
     stacktimer::push("schur_hcsx_ddny::perform_2_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     this->internal_perform_2_submit(ator_tmp_perform);
 

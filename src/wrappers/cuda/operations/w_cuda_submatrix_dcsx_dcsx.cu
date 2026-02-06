@@ -111,9 +111,9 @@ void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(AllocatorSinglePoi
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
-    CHECK(cudaMemcpyAsync(M_dst->ptrs, dst_ptrs, (dst_size_primary + 1) * sizeof(I), cudaMemcpyDefault, q->stream));
+    CHECK(cudaMemcpyAsync(M_dst->ptrs, dst_ptrs.vals, (dst_size_primary + 1) * sizeof(I), cudaMemcpyDefault, q->stream));
 
-    calc_dst_idxs_vals<T,I><<<dst_size_primary,256,0,q->stream>>>(src_start_ptrs, src_end_ptrs, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
+    calc_dst_idxs_vals<T,I><<<dst_size_primary,256,0,q->stream>>>(src_start_ptrs.vals, src_end_ptrs.vals, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
     CHECK(cudaPeekAtLastError());
 }
 

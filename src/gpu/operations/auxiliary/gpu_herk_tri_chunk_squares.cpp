@@ -157,7 +157,7 @@ void gpu_herk_tri_chunk_squares<T,I>::perform_submit(AllocatorSinglePointer_new 
     stacktimer::push("gpu_herk_tri_chunk_squares::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     op_sub_C.perform();
     op_sub_A_top.perform();

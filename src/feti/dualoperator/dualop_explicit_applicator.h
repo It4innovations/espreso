@@ -28,31 +28,25 @@ public:
     ~dualop_explicit_applicator() = default;
 public:
     void set_config(bool wait_intermediate_, bool timers_inner_);
-    void set_handles(gpu::mgm::queue * main_q_, std::vector<gpu::mgm::queue> * queues_, std::vector<gpu::dnblas::handle> * handles_dense_);
     void set_feti(FETI<T> * feti);
     void set_memory(char vector_mem_, char Fs_mem_);
     void set_D2C_map(std::vector<std::vector<I>> * D2C_old_);
     void set_Fs(std::vector<MatrixDenseView_new<T>*> Fs_);
     void set_apply_target(char target_);
-    // void setup();
-    // size_t get_wss_gpu_persistent();
-    // void set_ws_gpu_persistent(void * ws_gpu_persistent_);
-    // void preprocess();
+    void preprocess();
     void update_F(size_t di);
-    void apply(VectorDenseView_new<T> & cluster_x, VectorDenseView_new<T> & cluster_y, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting = [](){});
-    void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting = [](){});
-    void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, void * ws_gpu_tmp, size_t wss_gpu_tmp, const std::function<void(void)> & func_while_waiting = [](){});
+    void apply(VectorDenseView_new<T> & cluster_x, VectorDenseView_new<T> & cluster_y, const std::function<void(void)> & func_while_waiting = [](){});
+    void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, const std::function<void(void)> & func_while_waiting = [](){});
+    void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, const std::function<void(void)> & func_while_waiting = [](){});
 private:
     size_t n_domains = 0;
     size_t n_queues = 0;
     size_t n_dofs_cluster_interface = 0; // size of cluster-wide dual vector
     size_t total_dofs_interface = 0; // sum of subdomain inteface sizes
+    typename FETI<T>::gpustruct * fetigpu = nullptr;
     gpu::mgm::queue * main_q = nullptr;
     std::vector<gpu::mgm::queue> * queues = nullptr;
     std::vector<gpu::dnblas::handle> * handles_dnblas = nullptr;
-    size_t wss_gpu_persistent = 0;
-    void * ws_gpu_persistent = nullptr;
-    std::unique_ptr<AllocatorArena_new> ator_ws_gpu_persistent;
     std::vector<std::vector<I>> * D2C_old = nullptr;
     MultiVectorDenseData_new<I,I> D2C;
     MultiVectorDenseData_new<I,I> d_D2C;
@@ -70,7 +64,6 @@ private:
     char vector_mem = '_';
     bool need_copy_vectors = false;
     bool need_copy_Fs = false;
-    bool called_set_handles = false;
     bool called_setup = false;
 };
 

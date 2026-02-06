@@ -88,7 +88,7 @@ void hemm_ddnx_ddny_ddnz<T>::set_coefficients(T alpha_, T beta_)
 
 
 template<typename T>
-void hemm_ddnx_ddny_ddnz<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void hemm_ddnx_ddny_ddnz<T>::preprocess_submit()
 {
     stacktimer::push("hemm_ddnx_ddny_ddnz::preprocess_submit");
 
@@ -103,7 +103,7 @@ void hemm_ddnx_ddny_ddnz<T>::preprocess_submit(Allocator_new * ator_persistent, 
     if(!is_hermitian<T>(A->prop.symm)) eslog::error("matrix A must be hermitian\n");
     if(A->nrows != C->nrows || B->ncols != C->ncols || A->ncols != B->nrows) eslog::error("incompatible matrices\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit();
 
     called_preprocess = true;
 
@@ -128,7 +128,7 @@ void hemm_ddnx_ddny_ddnz<T>::perform_submit(AllocatorSinglePointer_new * ator_tm
     stacktimer::push("hemm_ddnx_ddny_ddnz::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     this->internal_perform_submit(ator_tmp_perform);
 

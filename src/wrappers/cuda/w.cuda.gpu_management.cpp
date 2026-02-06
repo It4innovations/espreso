@@ -15,6 +15,8 @@ namespace espreso {
 namespace gpu {
 namespace mgm {
 
+    device current_device;
+
     gpu_wrapper_impl get_implementation()
     {
         return gpu_wrapper_impl::CUDA;
@@ -45,11 +47,27 @@ namespace mgm {
         CHECK(cudaSetDevice(d->gpu_idx));
         CHECK(cudaSetDeviceFlags(cudaDeviceScheduleYield));
         CHECK(cudaFree(nullptr));
+        {
+            cudaMemPoolProps poolProps = {};
+            poolProps.allocType = cudaMemAllocationTypePinned;
+            poolProps.location.id = d->gpu_idx;
+            poolProps.location.type = cudaMemLocationTypeDevice;
+
+            CHECK(cudaMemPoolCreate(&d->mempool, &poolProps));
+            // TODO: cudaMemPoolDestroy somewhere
+
+            int zero = 0;
+            int one = 1;
+            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseFollowEventDependencies, &zero));
+            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseAllowOpportunistic, &one));
+            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseAllowInternalDependencies, &zero));
+        }
         CHECK(cudaDeviceSynchronize());
     }
 
     void set_device(device & d)
     {
+        current_device = d;
         #pragma omp parallel
         {
             CHECK(cudaSetDevice(d->gpu_idx));
@@ -162,8 +180,8 @@ namespace mgm {
 
     void * memalloc_device_async(queue & q, size_t num_bytes)
     {
-        void * ptr;
-        CHECK(cudaMallocAsync(&ptr, num_bytes, q->stream));
+        void * ptr = nullptr;
+        CHECK(cudaMallocFromPoolAsync(&ptr, num_bytes, current_device->mempool, q->stream));
         return ptr;
     }
 

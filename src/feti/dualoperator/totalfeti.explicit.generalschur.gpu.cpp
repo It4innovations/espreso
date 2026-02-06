@@ -20,10 +20,10 @@ namespace espreso {
 
 template<typename T, typename I>
 TotalFETIExplicitGeneralSchurGpu<T,I>::TotalFETIExplicitGeneralSchurGpu(FETI<T> &feti) : DualOperator<T>(feti)
-    , main_q(feti.main_q)
-    , queues(feti.queues)
-    , handles_dense(feti.handles_dense)
-    , handles_sparse(feti.handles_sparse)
+    , main_q(feti.gpu.main_q)
+    , queues(feti.gpu.queues)
+    , handles_dnblas(feti.gpu.handles_dnblas)
+    , handles_spblas(feti.gpu.handles_spblas)
 {
     setup_config(cfg, feti.configuration);
 }
@@ -66,15 +66,10 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::info()
 
 
 template<typename T, typename I>
-void TotalFETIExplicitGeneralSchurGpu<T,I>::setup()
+void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
 {
     if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::setup");
-
-    total_wss_gpu_persistent = 0;
-    total_wss_gpu_internal = 0;
-
-    ator_ws_gpu_persistent = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
+    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set");
 
     n_domains = feti.K.size();
     n_queues = queues.size();
@@ -96,34 +91,27 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::setup()
         std::sort(domain_idxs_sorted_by_f_size_desc.rbegin(), domain_idxs_sorted_by_f_size_desc.rend(), [&](size_t dl, size_t dr){ return domain_data[dl].n_dofs_interface < domain_data[dr].n_dofs_interface; });
         for(size_t i = 0; i < n_domains; i++) {
             size_t di = domain_idxs_sorted_by_f_size_desc[i];
+            size_t qi = i % n_queues;
             size_t di_bigger = domain_idxs_sorted_by_f_size_desc[(i / 2) * 2];
             size_t allocated_F_index = i / 2;
             MatrixDenseData_new<T> & d_F_allocd = d_Fs_allocated[allocated_F_index];
             per_domain_stuff & data_bigger = domain_data[di_bigger];
             per_domain_stuff & data_di = domain_data[di];
             if(di == di_bigger) {
-                d_F_allocd.set(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, ator_ws_gpu_persistent.get());
+                d_F_allocd.set(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, feti.gpu.ators_persistent[qi].get());
+                d_F_allocd.alloc();
             }
-            data_di.d_F.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, d_F_allocd.ld, d_F_allocd.order, nullptr, d_F_allocd.ator);
-            data_di.op_sub_F_from_allocd.set_matrix_src(&d_F_allocd);
-            data_di.op_sub_F_from_allocd.set_matrix_dst(&data_di.d_F);
             if(di == di_bigger) {
-                data_di.op_sub_F_from_allocd.set_bounds(0, data_di.d_F.nrows, 0, data_di.d_F.ncols);
+                data_di.d_F = d_F_allocd.get_submatrix_view(0, data_di.d_F.nrows, 0, data_di.d_F.ncols);
                 data_di.d_F.prop.uplo = (d_F_allocd.order == 'R') ? 'U' : 'L';
             }
             else {
-                data_di.op_sub_F_from_allocd.set_bounds((int)(cfg.order_F == 'R'), data_di.d_F.nrows + (int)(cfg.order_F == 'R'), (int)(cfg.order_F == 'C'), data_di.d_F.ncols + (int)(cfg.order_F == 'C'));
+                data_di.d_F = d_F_allocd.get_submatrix_view((int)(cfg.order_F == 'R'), data_di.d_F.nrows + (int)(cfg.order_F == 'R'), (int)(cfg.order_F == 'C'), data_di.d_F.ncols + (int)(cfg.order_F == 'C'));
                 data_di.d_F.prop.uplo = (d_F_allocd.order == 'R') ? 'L' : 'U';
             }
             data_di.d_F.prop.symm = MatrixSymmetry_new::hermitian;
         }
     }
-
-    size_t wss_pers_Fs = 0;
-    for(const auto & d_F : d_Fs_allocated) {
-        wss_pers_Fs += d_F.get_memory_impact();
-    }
-    total_wss_gpu_persistent += wss_pers_Fs;
 
     {
         std::vector<MatrixDenseView_new<T>*> Fs_vector(n_domains);
@@ -132,26 +120,22 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::setup()
         }
 
         applicator.set_config(cfg.apply_wait_intermediate, cfg.inner_timers);
-        applicator.set_handles(&main_q, &queues, &handles_dense);
         applicator.set_feti(&feti);
         applicator.set_memory('C', 'G');
         applicator.set_D2C_map(&feti.D2C);
         applicator.set_Fs(Fs_vector);
         applicator.set_apply_target(cfg.apply_where);
-        applicator.setup();
+        applicator.preprocess();
     }
-    total_wss_gpu_persistent += applicator.get_wss_gpu_persistent();
 
-    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::setup op_sc");
+    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set preprocess");
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        gpu::mgm::queue & q = queues[di % n_queues];
-        gpu::spblas::handle & hs = handles_sparse[di % n_queues];
-        gpu::dnblas::handle & hd = handles_dense[di % n_queues];
+        size_t qi = di % n_queues;
         per_domain_stuff & data = domain_data[di];
 
-        stacktimer::info("setup subdomain %zu", di);
+        stacktimer::info("preprocess subdomain %zu", di);
 
         math::combine(data.Kreg_old, feti.K[di], feti.RegMat[di]);
         if constexpr(utils::is_real<T>())    data.Kreg_old.type = Matrix_Type::REAL_SYMMETRIC_POSITIVE_DEFINITE;
@@ -161,100 +145,22 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::setup()
         data.Bt = MatrixCsxView_new<T,I>::from_old(feti.B1[di]).get_transposed_reordered_view();
         data.Kreg = MatrixCsxView_new<T,I>::from_old(data.Kreg_old);
 
+        AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
+    
         data.op_sc = gpu::operations::schur_hcsx_ddny<T,I>::make(cfg.schur_impl);
-        data.op_sc->set_handles(q, hs, hd);
+        data.op_sc->set_handles(queues[qi], handles_spblas[qi], handles_dnblas[qi]);
         data.op_sc->set_coefficients(-1);
         data.op_sc->set_matrix(&data.Kreg, &data.Bt, nullptr, nullptr);
         data.op_sc->set_sc(&data.d_F);
         data.op_sc->set_need_solve_A11(true);
-        data.op_sc->setup();
-    }
-    if(!cfg.inner_timers) stacktimer::enable();
-    stacktimer::pop();
-
-    // clean up the mess from buggy openmp in clang
-    utils::run_dummy_parallel_region();
-
-    size_t op_sc_wss_gpu_internal = 0;
-    size_t op_sc_wss_gpu_persistent = 0;
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & data = domain_data[di];
-        op_sc_wss_gpu_internal += data.op_sc->get_wss_internal();
-        op_sc_wss_gpu_persistent += data.op_sc->get_wss_persistent();
-    }
-    op_sc_wss_gpu_internal += utils::round_up((op_sc_wss_gpu_internal * 105) / 100, gpu::mgm::get_natural_pitch_align());
-    total_wss_gpu_internal += op_sc_wss_gpu_internal;
-    total_wss_gpu_persistent += op_sc_wss_gpu_persistent;
-
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_Fs %zd", wss_pers_Fs);
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_applicator %zd", applicator.get_wss_gpu_persistent());
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup wss_gpu_persistent_op_sc %zu", op_sc_wss_gpu_persistent);
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup wss_gpu_internal_op_sc %zu", op_sc_wss_gpu_internal);
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup max_wss_tmp_preprocess_op_sc %zu", std::max_element(domain_data.begin(), domain_data.end(), [](const per_domain_stuff & l, const per_domain_stuff & r){ return l.op_sc->get_wss_tmp_preprocess() < r.op_sc->get_wss_tmp_preprocess(); })->op_sc->get_wss_tmp_preprocess());
-    stacktimer::info("TotalFETIExplicitGeneralSchurGpu::setup max_wss_tmp_perform_op_sc %zu", std::max_element(domain_data.begin(), domain_data.end(), [](const per_domain_stuff & l, const per_domain_stuff & r){ return l.op_sc->get_wss_tmp_perform() < r.op_sc->get_wss_tmp_perform(); })->op_sc->get_wss_tmp_perform());
-
-    stacktimer::pop();
-    if(cfg.outer_timers) stacktimer::disable();
-}
-
-
-
-template<typename T, typename I>
-void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
-{
-    if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set");
-
-    if(ws_gpu_persistent == nullptr) eslog::error("persistent gpu workspace is not set\n");
-
-    ator_ws_gpu_persistent->set(ws_gpu_persistent, total_wss_gpu_persistent);
-
-    for(auto & d_F : d_Fs_allocated) d_F.alloc();
-
-    if(!cfg.inner_timers) stacktimer::disable();
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & my = domain_data[di];
-        my.op_sub_F_from_allocd.perform();
-    }
-    if(!cfg.inner_timers) stacktimer::enable();
-
-    applicator.set_ws_gpu_persistent(ator_ws_gpu_persistent->alloc(applicator.get_wss_gpu_persistent()));
-    applicator.preprocess();
-
-    for(size_t di = 0; di < n_domains; di++) {
-        per_domain_stuff & data = domain_data[di];
-        data.op_sc->set_ws_persistent(ator_ws_gpu_persistent->alloc(data.op_sc->get_wss_persistent()));
-    }
-
-    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu_tmp_mem, feti.gpu_tmp_size);
-
-    ssize_t free_mem_before_preprocess = gpu::mgm::get_device_memory_free();
-
-    stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set preprocess");
-    if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1)
-    for(size_t di = 0; di < n_domains; di++) {
-        gpu::mgm::queue & q = queues[di % n_queues];
-        per_domain_stuff & data = domain_data[di];
-
-        stacktimer::info("preprocess subdomain %zu", di);
-
-        void * ws_tmp = ator_tmp_cbmba.alloc(data.op_sc->get_wss_tmp_preprocess());
-
-        data.op_sc->preprocess_submit(ws_tmp);
-
-        gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-            void * ws_tmp_ = ws_tmp;
-            ator_tmp_cbmba.free(ws_tmp_);
-        });
+        data.op_sc->preprocess_submit(feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
     }
     gpu::mgm::device_wait();
     if(!cfg.inner_timers) stacktimer::enable();
     stacktimer::pop();
 
-    ssize_t free_mem_after_preprocess = gpu::mgm::get_device_memory_free();
-    ssize_t allocd_in_preprocess = free_mem_before_preprocess - free_mem_after_preprocess;
-    stacktimer::info("TotalFETIExplicitScTriaGpu::set allocd_in_preprocess %zd", allocd_in_preprocess);
+    // clean up the mess from buggy openmp in clang
+    utils::run_dummy_parallel_region();
 
     stacktimer::pop();
     if(cfg.outer_timers) stacktimer::disable();
@@ -268,7 +174,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     if(cfg.outer_timers) stacktimer::enable();
     stacktimer::push("TotalFETIExplicitGeneralSchurGpu::update");
 
-    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu_tmp_mem, feti.gpu_tmp_size);
+    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu.mem_tmp_ptr, feti.gpu.mem_tmp_size);
 
     stacktimer::push("update_mainloop");
     if(cfg.mainloop_update_split == 'C') {
@@ -282,11 +188,13 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
             stacktimer::push("update_cbmba_allocation");
-            void * ws_tmp = ator_tmp_cbmba.alloc(data.op_sc->get_wss_tmp_perform());
+            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
+            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
+            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
             stacktimer::pop();
 
             data.op_sc->perform_1_submit();
-            data.op_sc->perform_2_submit(ws_tmp);
+            data.op_sc->perform_2_submit(&ator_tmp);
 
             gpu::mgm::submit_host_function(q, [&,ws_tmp](){
                 void * ws_tmp_ = ws_tmp;
@@ -333,10 +241,12 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
             gpu::mgm::queue & q = queues[di % n_queues];
 
             stacktimer::push("update_cbmba_allocation");
-            void * ws_tmp = ator_tmp_cbmba.alloc(data.op_sc->get_wss_tmp_perform());
+            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
+            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
+            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
             stacktimer::pop();
 
-            domain_data[di].op_sc->perform_2_submit(ws_tmp);
+            domain_data[di].op_sc->perform_2_submit(&ator_tmp);
 
             gpu::mgm::submit_host_function(q, [&,ws_tmp](){
                 void * ws_tmp_ = ws_tmp;
@@ -404,7 +314,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::apply(const Vector_Dual<T> &x_cluste
     VectorDenseView_new<T> x_cluster_new = VectorDenseView_new<T>::from_old(x_cluster);
     VectorDenseView_new<T> y_cluster_new = VectorDenseView_new<T>::from_old(y_cluster);
 
-    applicator.apply(x_cluster_new, y_cluster_new, feti.gpu_tmp_mem, feti.gpu_tmp_size);
+    applicator.apply(x_cluster_new, y_cluster_new);
 
     stacktimer::push("dual_synchronize");
     y_cluster.synchronize();
@@ -425,7 +335,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::apply(const Matrix_Dual<T> &X_cluste
     MatrixDenseView_new<T> X_cluster_new = MatrixDenseView_new<T>::from_old(X_cluster).get_transposed_reordered_view();
     MatrixDenseView_new<T> Y_cluster_new = MatrixDenseView_new<T>::from_old(Y_cluster).get_transposed_reordered_view();
 
-    applicator.apply(X_cluster_new, Y_cluster_new, feti.gpu_tmp_mem, feti.gpu_tmp_size);
+    applicator.apply(X_cluster_new, Y_cluster_new);
     
     stacktimer::push("dual_synchronize");
     Y_cluster.synchronize();
@@ -465,7 +375,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::apply(const Matrix_Dual<T> &X_cluste
 
     math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster_new, &X_cluster_filtered, nullptr, &filter_map);
 
-    applicator.apply(X_cluster_filtered, Y_cluster_filtered, feti.gpu_tmp_mem, feti.gpu_tmp_size);
+    applicator.apply(X_cluster_filtered, Y_cluster_filtered);
 
     math::operations::fill_dnx<T>::do_all(&Y_cluster_new, T{0});
     math::operations::supermatrix_dnx_dnx_noncontig<T,I>::do_all(&Y_cluster_filtered, &Y_cluster_new, nullptr, &filter_map);
@@ -501,7 +411,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::apply(const Matrix_Dual<T> &X_cluste
     MatrixDenseView_new<T> X_cluster_new = MatrixDenseView_new<T>::from_old(X_cluster).get_transposed_reordered_view();
     MatrixDenseView_new<T> Y_cluster_new = MatrixDenseView_new<T>::from_old(Y_cluster).get_transposed_reordered_view();
 
-    applicator.apply(X_cluster_new, Y_cluster_new, &my_filter, feti.gpu_tmp_mem, feti.gpu_tmp_size);
+    applicator.apply(X_cluster_new, Y_cluster_new, &my_filter);
     
     stacktimer::push("dual_synchronize");
     Y_cluster.synchronize();

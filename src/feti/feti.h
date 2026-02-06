@@ -74,19 +74,19 @@ struct FETI {
     Projector<T> *projector = nullptr;
     DualOperator<T> *dualOperator = nullptr;
 
-    bool use_gpu = false;
-    gpu::mgm::device device;
-    gpu::mgm::queue main_q;
-    std::vector<gpu::mgm::queue> queues;
-    std::vector<gpu::dnblas::handle> handles_dense;
-    std::vector<gpu::spblas::handle> handles_sparse;
-    std::vector<std::unique_ptr<AllocatorGPUasync_new>> ators_persistent;
-    std::unique_ptr<AllocatorCBMB_new> ator_tmp;
-    void * ator_tmp_ptr = nullptr;
-    // void * gpu_mem_allocd = nullptr;
-    // std::unique_ptr<AllocatorArena_new> ator_gpu_arena;
-    // void * gpu_tmp_mem = nullptr;
-    // size_t gpu_tmp_size = 0;
+    struct gpustruct {
+        bool use_gpu = false;
+        size_t n_queues = 0;
+        gpu::mgm::device device;
+        gpu::mgm::queue main_q;
+        std::vector<gpu::mgm::queue> queues;
+        std::vector<gpu::dnblas::handle> handles_dnblas;
+        std::vector<gpu::spblas::handle> handles_spblas;
+        std::unique_ptr<gradually_limited_async_gpu_allocator_resource> glag_resource;
+        std::vector<std::unique_ptr<AllocatorGLAGpersistent_new>> ators_persistent;
+        void * mem_tmp_ptr = nullptr;
+        size_t mem_tmp_size = 0;
+    } gpu;
 };
 
 }

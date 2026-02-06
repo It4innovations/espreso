@@ -2,8 +2,8 @@
 #ifndef SRC_GPU_OPERATIONS_GEMM_DCSX_DDNY_DDNZ_H
 #define SRC_GPU_OPERATIONS_GEMM_DCSX_DDNY_DDNZ_H
 
-#include "math/primitives_new/matrix_csx_view_new.h"
-#include "math/primitives_new/matrix_dense_view_new.h"
+#include "math/primitives_new.h"
+#include "math/primitives_new/allocator_new.h"
 #include "gpu/gpu_management.h"
 #include "gpu/gpu_spblas.h"
 
@@ -50,8 +50,8 @@ protected:
     bool called_set_handles = false;
     bool called_preprocess = false;
 protected:
-    virtual void internal_preprocess(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); }
-    virtual void internal_perform(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }
+    virtual void internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); }
+    virtual void internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }
 };
 
 

@@ -197,16 +197,14 @@ namespace mgm {
         free(ptr);
     }
 
-    void * memalloc_device_async(queue & /*q*/, size_t num_bytes)
+    void * memalloc_device_async(queue & q, size_t num_bytes)
     {
-        // TODO
-        return memalloc_device(num_bytes);
+        eslog::error("not supported yet, TODO implement\n");
     }
 
-    void memfree_device_async(queue & /*q*/, void * ptr)
+    void memfree_device_async(queue & q, void * ptr)
     {
-        // TODO
-        memfree_device(ptr);
+        eslog::error("not supported yet, TODO implement\n");
     }
 
     void submit_host_function(queue & q, const std::function<void(void)> & f)

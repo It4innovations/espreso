@@ -25,7 +25,7 @@ w_oneblas_gemm_ddnx_ddny_ddnz<T>::~w_oneblas_gemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit()
 {
     wss_tmp_perform = 0;
 }

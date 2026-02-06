@@ -268,12 +268,12 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(AllocatorSinglePointer_new *
     stacktimer::push("gemm_hcsx_ddny_ddnz_prune::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
     AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
-    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
-    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
     ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
@@ -284,7 +284,7 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(AllocatorSinglePointer_new *
     if(d_C_to_use == &d_C_pruned) d_C_pruned.alloc();
 
     if(prune_rows || prune_cols) {
-        op_h_prune_A.perform_submit();
+        op_h_prune_A.perform();
     }
 
     gpu::mgm::copy_submit(q, *h_A_to_use, d_A_pruned_sp, true, true);

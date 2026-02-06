@@ -73,7 +73,7 @@ protected:
     size_t size_A11 = 0;
     bool is_matrix_hermitian = false;
 protected:
-    virtual void internal_preprocess_submit() { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_perform_1_submit() { eslog::error("missing override method in derived type\n"); };
     virtual void internal_perform_2_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_solve_A11(VectorDenseView_new<T> & /*rhs*/, VectorDenseView_new<T> & /*sol*/) { eslog::error("missing override method in derived type\n"); };

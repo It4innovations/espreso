@@ -219,7 +219,7 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::perform_submit(AllocatorSinglePointer_
     stacktimer::push("trsm_hcsx_ddny_tri_splitfactor::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     for(size_t ch = 0; ch < num_chunks; ch++) {
         stacktimer::info("trsm_hcsx_ddny_tri_splitfactor::perform_submit chunk %zu", ch);

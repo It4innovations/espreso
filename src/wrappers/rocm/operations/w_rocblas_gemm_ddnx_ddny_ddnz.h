@@ -34,7 +34,7 @@ protected:
     using gemm_ddnx_ddny_ddnz<T>::alpha;
     using gemm_ddnx_ddny_ddnz<T>::beta;
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_preprocess_submit() override;
     void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     void do_call(char stage);

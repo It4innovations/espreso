@@ -40,7 +40,6 @@ public:
     void set_mode(math::blas::herk_mode mode_);
     void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(Allocator_new * ator_tmp_perform);
     void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;

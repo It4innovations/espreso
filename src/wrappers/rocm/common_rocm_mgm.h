@@ -28,6 +28,7 @@ namespace mgm {
     struct _device
     {
         int gpu_idx;
+        hipMemPool_t mempool;
     };
 
     struct _queue

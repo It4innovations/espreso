@@ -2,7 +2,8 @@
 #ifndef SRC_GPU_OPERATIONS_HEMM_DDNX_DDNY_DDNZ_H
 #define SRC_GPU_OPERATIONS_HEMM_DDNX_DDNY_DDNZ_H
 
-#include "math/primitives_new/matrix_dense_view_new.h"
+#include "math/primitives_new.h"
+#include "math/primitives_new/allocator_new.h"
 #include "gpu/gpu_management.h"
 #include "gpu/gpu_dnblas.h"
 
@@ -34,9 +35,8 @@ public:
     void set_matrix_B(MatrixDenseView_new<T> * B_);
     void set_matrix_C(MatrixDenseView_new<T> * C_);
     void set_coefficients(T alpha_, T beta_);
-    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    void preprocess_submit();
     size_t get_wss_tmp_perform();
-    void perform_submit(Allocator_new * ator_tmp_perform);
     void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;
@@ -50,7 +50,7 @@ protected:
     bool called_set_handles = false;
     bool called_preprocess = false;
 protected:
-    virtual void internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); }
+    virtual void internal_preprocess_submit() { eslog::error("missing override method in derived type\n"); }
     virtual void internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }
 };
 

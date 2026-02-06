@@ -2,8 +2,8 @@
 #ifndef SRC_GPU_OPERATIONS_CONVERT_CSX_DNY_H
 #define SRC_GPU_OPERATIONS_CONVERT_CSX_DNY_H
 
-#include "math/primitives_new/matrix_csx_view_new.h"
-#include "math/primitives_new/matrix_dense_view_new.h"
+#include "math/primitives_new.h"
+#include "math/primitives_new/allocator_new.h"
 #include "gpu/gpu_management.h"
 #include "gpu/gpu_spblas.h"
 

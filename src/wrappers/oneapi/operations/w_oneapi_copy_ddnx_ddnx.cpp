@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T>
-void w_oneapi_copy_ddnx_ddnx<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_oneapi_copy_ddnx_ddnx<T>::internal_preprocess_submit()
 {
     wss_tmp_perform = 0;
 }

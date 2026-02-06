@@ -181,7 +181,7 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::perform_submit(AllocatorSinglePoint
     stacktimer::push("gpu_trsm_trirhs_chunk_splitfactor::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     op_h_submatrix_L_top.perform();
 

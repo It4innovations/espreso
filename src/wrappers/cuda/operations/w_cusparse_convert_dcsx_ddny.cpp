@@ -55,7 +55,7 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new
 
     CHECK(cusparseSparseToDense_bufferSize(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn));
 
-    wss_tmp_perform = utils::round_up(data->wss_tmp_sp2dn, ator_tmp_preprocess.get_align());
+    wss_tmp_perform = utils::round_up(data->wss_tmp_sp2dn, gpu::mgm::get_natural_pitch_align());
 }
 
 

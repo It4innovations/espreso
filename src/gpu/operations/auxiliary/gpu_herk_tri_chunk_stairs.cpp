@@ -158,7 +158,7 @@ void gpu_herk_tri_chunk_stairs<T,I>::preprocess_submit(Allocator_new * ator_pers
         op_gemm->set_matrix_B(&d_sub_A_top);
         op_gemm->set_matrix_C(&d_sub_C_gemm);
         op_gemm->set_coefficients(alpha, beta);
-        op_gemm->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_gemm->preprocess_submit();
         wss_tmp_perform = std::max(wss_tmp_perform, op_gemm->get_wss_tmp_perform());
     }
 
@@ -185,7 +185,7 @@ void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(AllocatorSinglePointer_new *
     stacktimer::push("gpu_herk_tri_chunk_stairs::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     if(d_C->prop.uplo == 'U') {
         d_C_reordered = d_C->get_transposed_reordered_view();

@@ -17,11 +17,6 @@ public:
     TotalFETIExplicitGeneralSchurCpu(FETI<T> &feti);
     virtual ~TotalFETIExplicitGeneralSchurCpu();
 
-    void setup() override;
-    size_t get_wss_gpu_persistent() override { return total_wss_gpu_persistent; }
-    size_t get_wss_gpu_internal() override { return 0; }
-    void set_ws_gpu_persistent(void * ws_gpu_persistent_) override { ws_gpu_persistent = ws_gpu_persistent_; }
-
     void info() override;
     void set(const step::Step &step) override;
     void update(const step::Step &step) override;

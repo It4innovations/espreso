@@ -68,14 +68,17 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::info()
 
 
 template<typename T, typename I>
-void HybridFETIExplicitGeneralSchurCpu<T,I>::setup()
+void HybridFETIExplicitGeneralSchurCpu<T,I>::set(const step::Step &step)
 {
     if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("HybridFETIExplicitGeneralSchurCpu::setup");
+    stacktimer::push("HybridFETIExplicitGeneralSchurCpu::set");
 
     n_domains = feti.K.size();
 
     domain_data.resize(n_domains);
+    Btx.resize(feti.K.size());
+    KplusBtx.resize(feti.K.size());
+    dKB0.resize(feti.K.size());
 
     for(size_t di = 0; di < n_domains; di++) {
         per_domain_stuff & data = domain_data[di];
@@ -103,8 +106,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::setup()
                 F_allocd.alloc();
                 data_di.F1.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, F_allocd.ld, F_allocd.order, F_allocd.vals + F_allocd.ld, F_allocd.ator);
                 data_di.F1.prop.uplo = (F_allocd.order == 'R') ? 'L' : 'U';
-            }
-            else {
+            } else {
                 data_di.F1 = F_allocd.get_submatrix_view(0, data_di.n_dofs_interface, 0, data_di.n_dofs_interface);
                 data_di.F1.prop.uplo = (F_allocd.order == 'R') ? 'U' : 'L';
             }
@@ -119,34 +121,13 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::setup()
         }
 
         F1_applicator.set_config(cfg.apply_wait_intermediate, cfg.inner_timers);
-        F1_applicator.set_handles(&feti.main_q, &feti.queues, &feti.handles_dense);
         F1_applicator.set_feti(&feti);
         F1_applicator.set_memory('C', 'C');
         F1_applicator.set_D2C_map(&feti.D2C);
         F1_applicator.set_Fs(Fs_vector);
         F1_applicator.set_apply_target(cfg.apply_where);
-        F1_applicator.setup();
-        total_wss_gpu_persistent += F1_applicator.get_wss_gpu_persistent();
+        F1_applicator.preprocess();
     }
-
-    stacktimer::pop();
-    if(cfg.outer_timers) stacktimer::disable();
-}
-
-
-
-template<typename T, typename I>
-void HybridFETIExplicitGeneralSchurCpu<T,I>::set(const step::Step &step)
-{
-    if(cfg.outer_timers) stacktimer::enable();
-    stacktimer::push("HybridFETIExplicitGeneralSchurCpu::set");
-
-    Btx.resize(feti.K.size());
-    KplusBtx.resize(feti.K.size());
-    dKB0.resize(feti.K.size());
-
-    F1_applicator.set_ws_gpu_persistent(ws_gpu_persistent);
-    F1_applicator.preprocess();
 
     stacktimer::push("HybridFETIExplicitGeneralSchurCpu::set preprocess");
     if(!cfg.inner_timers) stacktimer::disable();
@@ -319,7 +300,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Vector_Dual<T> &x_clust
 
     std::copy_n(x_cluster.vals, x_cluster.size, apply_x_cluster_2.vals);
 
-    F1_applicator.apply(apply_x_cluster_2, apply_y_cluster_2, feti.gpu_tmp_mem, feti.gpu_tmp_size, [&](){_apply_hfeti_stuff(x_cluster_old, y_cluster_old);});
+    F1_applicator.apply(apply_x_cluster_2, apply_y_cluster_2, [&](){_apply_hfeti_stuff(x_cluster_old, y_cluster_old);});
 
     math::operations::lincomb_vector<T>::do_all(&y_cluster, T{1}, &y_cluster, T{1}, &apply_y_cluster_2);
 
@@ -352,7 +333,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
 
     math::operations::copy_dnx<T>::do_all(&X_cluster, &X_cluster_2);
 
-    F1_applicator.apply(X_cluster_2, Y_cluster_2, feti.gpu_tmp_mem, feti.gpu_tmp_size, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old);});
+    F1_applicator.apply(X_cluster_2, Y_cluster_2, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old);});
 
     math::operations::lincomb_matrix_dnx<T>::do_all(&Y_cluster, T{1}, &Y_cluster, T{1}, &Y_cluster_2);
 
@@ -394,7 +375,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
 
     math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster, &X_cluster_2, nullptr, &filter_map);
 
-    F1_applicator.apply(X_cluster_2, Y_cluster_2, feti.gpu_tmp_mem, feti.gpu_tmp_size, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old, filter);});
+    F1_applicator.apply(X_cluster_2, Y_cluster_2, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old, filter);});
 
     math::operations::supermatrix_dnx_dnx_noncontig<T,I>::do_all(&Y_cluster_2, &Y_cluster, nullptr, &filter_map, math::operations::supermatrix_dnx_dnx_noncontig<T,I>::mode::accumulate);
 
@@ -433,7 +414,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
     Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_2);
     Y_cluster_2.alloc();
 
-    F1_applicator.apply(X_cluster, Y_cluster_2, &my_filter, feti.gpu_tmp_mem, feti.gpu_tmp_size, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old, filter);});
+    F1_applicator.apply(X_cluster, Y_cluster_2, &my_filter, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old, filter);});
 
     math::operations::lincomb_matrix_dnx<T>::do_all(&Y_cluster, T{1}, &Y_cluster, T{1}, &Y_cluster_2);
 

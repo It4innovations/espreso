@@ -1,6 +1,6 @@
 
-#ifndef SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_CPU_H_
-#define SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_CPU_H_
+#ifndef SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_H_
+#define SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_H_
 
 #include "preconditioner.h"
 #include "math/primitives_new.h"
@@ -16,11 +16,6 @@ template <typename T, typename I>
 struct DirichletGeneralSchur: public Preconditioner<T> {
     DirichletGeneralSchur(FETI<T> &feti, char assemble_apply_where_);
     ~DirichletGeneralSchur();
-
-    void setup() override;
-    size_t get_wss_gpu_persistent() override { return wss_gpu_persistent; }
-    size_t get_wss_gpu_internal() override { return wss_gpu_internal; }
-    void set_ws_gpu_persistent(void * ws_gpu_persistent_) override { ws_gpu_persistent = ws_gpu_persistent_; }
 
     void info() override;
     void set(const step::Step &step) override;
@@ -55,7 +50,6 @@ private:
         MatrixCsxView_new<T,I> B_new;
         MatrixCsxData_new<T,I> Kperm;
         MatrixDenseView_new<T> sc;
-        math::operations::submatrix_dnx_dnx_view<T> op_sc_sub_from_allocd;
         PermutationData_new<I> perm_surface_to_botright;
         VectorDenseData_new<I> map_domain_to_surface;
         math::operations::permute_csx_csx_map<T,I> op_perm_K;
@@ -70,16 +64,11 @@ private:
     char assemble_apply_where;
     config cfg;
     size_t n_domains;
-    std::unique_ptr<AllocatorArena_new> ator_ws_gpu_persistent;
     std::vector<per_domain_data> domain_data;
     std::vector<MatrixDenseData_new<T>> sc_allocated;
-    void * ws_gpu_persistent = nullptr;
-    size_t wss_gpu_persistent = 0;
-    size_t wss_gpu_internal = 0;
     bool are_all_hermitian = false;
-    bool called_setup = false;
 };
 
 }
 
-#endif /* SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_CPU_H_ */
+#endif /* SRC_FETI_PREDONCITIONER_DIRICHLET_GENERALSCHUR_H_ */

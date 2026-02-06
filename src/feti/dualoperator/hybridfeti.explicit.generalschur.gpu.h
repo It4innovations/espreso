@@ -68,8 +68,8 @@ private:
     size_t n_queues = 0;
     gpu::mgm::queue & main_q;
     std::vector<gpu::mgm::queue> & queues;
-    std::vector<gpu::dnblas::handle> & handles_dense;
-    std::vector<gpu::spblas::handle> & handles_sparse;
+    std::vector<gpu::dnblas::handle> & handles_dnblas;
+    std::vector<gpu::spblas::handle> & handles_spblas;
     std::vector<per_domain_stuff> domain_data;
     std::vector<MatrixDenseData_new<T>> d_F1s_allocated;
     dualop_explicit_applicator<T,I> F1_applicator;

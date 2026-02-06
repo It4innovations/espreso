@@ -108,7 +108,7 @@ void trsm_ddnx_ddny<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_per
     stacktimer::push("trsm_ddnx_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     this->internal_perform_submit(ator_tmp_perform);
 

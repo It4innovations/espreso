@@ -34,8 +34,8 @@ protected:
     using trsm_dcsx_ddny_ddny<T,I>::place;
 protected:
     char internal_get_native_place() override;
-    void internal_preprocess_setup(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_setup(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     std::unique_ptr<w_rocsparse_trsm_dcsx_ddny_ddny_data> data;
 };

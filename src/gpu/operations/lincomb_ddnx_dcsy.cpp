@@ -125,9 +125,9 @@ void lincomb_ddnx_dcsy<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tm
     stacktimer::push("lincomb_ddnx_dcsy::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform(ator_tmp_perform);
+    this->internal_perform_submit(ator_tmp_perform);
 
     stacktimer::pop();
 }

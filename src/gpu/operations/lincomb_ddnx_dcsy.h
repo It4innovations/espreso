@@ -3,6 +3,7 @@
 #define SRC_GPU_OPERATIONS_LINCOMB_DDNX_DCSY_H
 
 #include "math/primitives_new.h"
+#include "math/primitives_new/allocator_new.h"
 #include "gpu/gpu_management.h"
 
 
@@ -39,7 +40,6 @@ public:
     void set_coefficients(Treal alpha_, Treal beta_);
     void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(Allocator_new * ator_tmp_perform);
     void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
     gpu::mgm::queue q;

@@ -37,7 +37,7 @@ w_rocblas_gemm_ddnx_ddny_ddnz<T>::~w_rocblas_gemm_ddnx_ddny_ddnz() {}
 
 
 template<typename T>
-void w_rocblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_rocblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit()
 {
     data = std::make_unique<w_rocblas_gemm_ddnx_ddny_ddnz_data>();
 

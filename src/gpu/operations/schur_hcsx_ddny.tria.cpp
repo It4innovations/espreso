@@ -253,7 +253,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
 
             data->h_perm_to_sort_back_sc = data->h_perm_to_sort_A12_cols.get_inverse_view();
 
-            data->d_perm_to_sort_back_sc.set(data->h_perm_to_sort_back_sc.size, ator_ws_persistent);
+            data->d_perm_to_sort_back_sc.set(data->h_perm_to_sort_back_sc.size, ator_persistent);
             data->d_perm_to_sort_back_sc.alloc();
             gpu::mgm::copy_submit(q, data->h_perm_to_sort_back_sc, data->d_perm_to_sort_back_sc);
 
@@ -273,12 +273,12 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
     data->d_X_dn.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->cfg.order_X, &ator_tmp_linear);
     wss_tmp_perform_linear += data->d_X_dn.get_memory_impact();
 
-    data->d_sc_tmp1_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_ws_tmp_linear);
+    data->d_sc_tmp1_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_tmp_linear);
     data->d_sc_tmp1_x.prop.uplo = d_sc->prop.uplo;
     wss_tmp_perform_linear += data->d_sc_tmp1_x.get_memory_impact();
     data->d_sc_tmp1_y = data->d_sc_tmp1_x.get_transposed_reordered_view();
 
-    data->d_sc_tmp2_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_ws_tmp_linear);
+    data->d_sc_tmp2_x.set(d_sc->nrows, d_sc->ncols, d_sc->order, &ator_tmp_linear);
     data->d_sc_tmp2_x.prop.uplo = d_sc->prop.uplo;
     wss_tmp_perform_linear += data->d_sc_tmp2_x.get_memory_impact();
     data->d_sc_tmp2_y = data->d_sc_tmp2_x.get_transposed_reordered_view();
@@ -318,7 +318,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
     data->op_d_copy_sc_tmp->set_matrix_src(&data->d_sc_tmp2_x);
     data->op_d_copy_sc_tmp->set_matrix_dst(&data->d_sc_tmp1_x);
     data->op_d_copy_sc_tmp->set_uplo(change_uplo(d_sc->prop.uplo));
-    data->op_d_copy_sc_tmp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    data->op_d_copy_sc_tmp->preprocess_submit();
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_copy_sc_tmp->get_wss_tmp_perform());
 
     data->op_d_perm_sc = permute_ddnx_ddnx<T,I>::make();
@@ -335,7 +335,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
     data->op_d_copy_sc_final->set_matrix_src(&data->d_sc_tmp2_x);
     data->op_d_copy_sc_final->set_matrix_dst(d_sc);
     data->op_d_copy_sc_final->set_uplo(d_sc->prop.uplo);
-    data->op_d_copy_sc_final->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    data->op_d_copy_sc_final->preprocess_submit();
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_copy_sc_final->get_wss_tmp_perform());
 
     if(h_A22 != nullptr) {
@@ -348,7 +348,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
     }
 
     if(h_A22 != nullptr) {
-        data->d_A22_sp.set(data->h_A22_to_use.nrows, data->h_A22_to_use.ncols, data->h_A22_to_use.nnz, data->h_A22_to_use.order, ator_ws_tmp_linear.get());
+        data->d_A22_sp.set(data->h_A22_to_use.nrows, data->h_A22_to_use.ncols, data->h_A22_to_use.nnz, data->h_A22_to_use.order, &ator_tmp_linear);
         data->d_A22_sp.prop = data->h_A22_to_use.prop;
         wss_tmp_perform_linear += data->d_A22_sp.get_memory_impact();
     }
@@ -390,8 +390,8 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit(AllocatorSinglePointer
 {
     void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
     AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
-    void * ws_tmp_perform_linear = ator_tmp_perform_arena->alloc(wss_tmp_perform_linear);
-    void * ws_tmp_perform_overlap = ator_tmp_perform_arena->alloc(wss_tmp_perform_overlap);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
     ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);

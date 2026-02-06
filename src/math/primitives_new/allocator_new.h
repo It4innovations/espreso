@@ -4,6 +4,7 @@
 
 #include "gpu/gpu_management.h"
 #include "basis/utilities/cbmb_allocator.h"
+#include "basis/utilities/glag_allocator.h"
 
 
 
@@ -86,13 +87,13 @@ public:
 
 
 
-class AllocatorGPUasync_new : public Allocator_new
+class AllocatorGpuAsync_new : public Allocator_new
 {
 private:
     gpu::mgm::queue q;
 public:
-    AllocatorGPUasync_new(gpu::mgm::queue q_) : q{q_} {}
-    virtual ~AllocatorGPUasync_new() {}
+    AllocatorGpuAsync_new(gpu::mgm::queue q_) : q{q_} {}
+    virtual ~AllocatorGpuAsync_new() {}
     void * alloc(size_t num_bytes) override
     {
         return gpu::mgm::memalloc_device_async(q, num_bytes);
@@ -408,6 +409,92 @@ public:
     size_t get_align() override
     {
         return align_B;
+    }
+};
+
+
+
+class AllocatorGLAGtemporary_new : public Allocator_new
+{
+private:
+    gradually_limited_async_gpu_allocator_resource & glag_res;
+    int queue_idx;
+public:
+    AllocatorGLAGtemporary_new(gradually_limited_async_gpu_allocator_resource & glag_res_, int queue_idx_)
+        : glag_res(glag_res_)
+        , queue_idx(queue_idx_)
+    {
+    }
+    AllocatorGLAGtemporary_new(const AllocatorGLAGtemporary_new & other) = delete;
+    AllocatorGLAGtemporary_new(AllocatorGLAGtemporary_new && other) = delete;
+    AllocatorGLAGtemporary_new & operator=(const AllocatorGLAGtemporary_new & other) = delete;
+    AllocatorGLAGtemporary_new & operator=(AllocatorGLAGtemporary_new && other) = delete;
+    virtual ~AllocatorGLAGtemporary_new() {}
+    void * alloc(size_t num_bytes) override
+    {
+        return glag_res.alloc_temporary(queue_idx, num_bytes);
+    }
+    void free(void * & ptr) override
+    {
+        glag_res.free_temporary(queue_idx, ptr);
+        ptr = nullptr;
+    }
+    bool is_data_accessible_cpu() override
+    {
+        return false;
+    }
+    bool is_data_accessible_gpu() override
+    {
+        return true;
+    }
+    size_t get_align() override
+    {
+        return gpu::mgm::get_natural_pitch_align();
+    }
+    void no_more_allocs()
+    {
+        glag_res.no_more_allocations_in_queue(queue_idx);
+    }
+};
+
+
+
+class AllocatorGLAGpersistent_new : public Allocator_new
+{
+private:
+    gradually_limited_async_gpu_allocator_resource & glag_res;
+    int queue_idx;
+public:
+    AllocatorGLAGpersistent_new(gradually_limited_async_gpu_allocator_resource & glag_res_, int queue_idx_)
+        : glag_res(glag_res_)
+        , queue_idx(queue_idx_)
+    {
+    }
+    AllocatorGLAGpersistent_new(const AllocatorGLAGpersistent_new & other) = delete;
+    AllocatorGLAGpersistent_new(AllocatorGLAGpersistent_new && other) = delete;
+    AllocatorGLAGpersistent_new & operator=(const AllocatorGLAGpersistent_new & other) = delete;
+    AllocatorGLAGpersistent_new & operator=(AllocatorGLAGpersistent_new && other) = delete;
+    virtual ~AllocatorGLAGpersistent_new() {}
+    void * alloc(size_t num_bytes) override
+    {
+        return glag_res.alloc_persistent(queue_idx, num_bytes);
+    }
+    void free(void * & ptr) override
+    {
+        glag_res.free_persistent(ptr);
+        ptr = nullptr;
+    }
+    bool is_data_accessible_cpu() override
+    {
+        return false;
+    }
+    bool is_data_accessible_gpu() override
+    {
+        return true;
+    }
+    size_t get_align() override
+    {
+        return gpu::mgm::get_natural_pitch_align();
     }
 };
 

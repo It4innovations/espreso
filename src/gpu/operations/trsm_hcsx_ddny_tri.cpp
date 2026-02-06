@@ -144,7 +144,7 @@ void trsm_hcsx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_t
     stacktimer::push("trsm_hcsx_ddny_tri::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     if(cfg.strategy == 'R') {
         trsm_splitrhs->perform_submit(ator_tmp_perform);

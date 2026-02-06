@@ -103,9 +103,6 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
 
     setup_config();
 
-    ator_ws_tmp_linear = std::make_unique<AllocatorArena_new>(AllocatorGPU_new::get_singleton());
-    ator_ws_tmp_overlap = std::make_unique<AllocatorSinglePointer_new>(AllocatorGPU_new::get_singleton());
-
     d_A_reordered = d_A->get_transposed_reordered_view();
 
     if(mode == math::blas::herk_mode::AAh) {
@@ -227,7 +224,7 @@ void herk_ddnx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_t
     stacktimer::push("herk_ddnx_ddny_tri::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
-    if(ator_tmp_perform->capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     d_A_reordered = d_A->get_transposed_reordered_view();
 
