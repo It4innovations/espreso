@@ -89,8 +89,8 @@ bool FETI<T>::set(const step::Step &step)
 
     if(gpu.use_gpu) {
         size_t limit_hard = (90 * gpu::mgm::get_device_memory_free()) / 100; // TODO configurable
-        size_t limit_soft = limit_hard / 5;
-        gpu.glag_resource = std::make_unique<gradually_limited_async_gpu_allocator_resource>(limit_soft, limit_hard, gpu.queues);
+        int limit_soft_percent = 20; // TODO configurable
+        gpu.glag_resource = std::make_unique<gradually_limited_async_gpu_allocator_resource>(limit_hard, limit_soft_percent, gpu.queues);
 
         gpu.ators_persistent.resize(gpu.n_queues);
         for(size_t qi = 0; qi < gpu.n_queues; qi++) {
@@ -116,7 +116,7 @@ bool FETI<T>::set(const step::Step &step)
         if(reserve >= mem_free_size) {
             eslog::error("not enough free gpu memory, decrease reserve size\n");
         }
-        gpu.mem_tmp_size = mem_free_size - reserve;
+        gpu.mem_tmp_size = utils::round_down(mem_free_size - reserve, gpu::mgm::get_natural_pitch_align());
         gpu.mem_tmp_ptr = gpu::mgm::memalloc_device(gpu.mem_tmp_size);
     }
 

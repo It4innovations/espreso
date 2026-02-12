@@ -89,7 +89,6 @@ void dualop_explicit_applicator<T,I>::preprocess()
     stacktimer::push("dualop_explicit_applicator::preprocess");
 
     n_domains = Fs.size();
-    n_queues = (queues == nullptr ? 0 : queues->size());
 
     if(called_setup) eslog::error("setup was already called\n");
     if(apply_target != 'C' && apply_target != 'G') eslog::error("wrong apply target\n");
@@ -99,7 +98,7 @@ void dualop_explicit_applicator<T,I>::preprocess()
     if(D2C_old == nullptr) eslog::error("D2C is not set\n");
     if(D2C_old->size() != n_domains) eslog::error("wrong D2C\n");
     if(n_domains == 0) eslog::error("no subdomains\n");
-    if(omp_get_max_threads() > 1 && n_queues > 0 && omp_get_max_threads() != (int)n_queues) eslog::error("mismatch between num threads and num queues\n");
+    if(omp_get_max_threads() > 1 && fetigpu->n_queues > 0 && omp_get_max_threads() != (int)fetigpu->n_queues) eslog::error("mismatch between num threads and num queues\n");
     if(Fs_mem == 'C' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_cpu();})) eslog::error("non-matching Fs memory\n");
     if(Fs_mem == 'G' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_gpu();})) eslog::error("non-matching Fs memory\n");
     if(!use_gpu && (Fs_mem == 'G' || vector_mem == 'G')) eslog::error("wrong memory, gpu is not used\n");
@@ -171,7 +170,7 @@ template<typename T, typename I>
 void dualop_explicit_applicator<T,I>::update_F(size_t di)
 {
     if(need_copy_Fs) {
-        gpu::mgm::copy_submit((*queues)[di % n_queues], *Fs[di], Fs_2[di]);
+        gpu::mgm::copy_submit(fetigpu->queues[di % fetigpu->n_queues], *Fs[di], Fs_2[di]);
     }
 }
 
@@ -268,12 +267,12 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         // scatter
         gpu::kernels::DCmap_scatter_new(fetigpu->main_q, *x_cluster_to_use, xs_vec, d_D2C);
 
-        gpu::mgm::queue_async_barrier({fetigpu->main_q}, *queues);
+        gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
 
         // apply
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
-            size_t qi = di % n_queues;
+            size_t qi = di % fetigpu->n_queues;
             gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
             MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
@@ -295,7 +294,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         // zerofill y_cluster on device
         gpu::mgm::memset_submit(fetigpu->main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
 
-        gpu::mgm::queue_async_barrier(*queues, {fetigpu->main_q});
+        gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
 
         // gather
         gpu::kernels::DCmap_gather_new(fetigpu->main_q, *y_cluster_to_use, ys_vec, d_D2C);
@@ -444,15 +443,15 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     }
     if(apply_target == 'G') {
         gpu::mgm::memset_submit(fetigpu->main_q, Y_cluster_to_use->vals, Y_cluster_to_use->get_size_primary() * Y_cluster_to_use->ld * sizeof(T), 0);
-        gpu::mgm::queue_async_barrier({fetigpu->main_q}, *queues);
+        gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
 
         Xs_gpu.resize(n_domains);
         Ys_gpu.resize(n_domains);
 
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
-            size_t qi = di % n_queues;
-            gpu::mgm::queue & q = (*queues)[qi];
+            size_t qi = di % fetigpu->n_queues;
+            gpu::mgm::queue & q = fetigpu->queues[qi];
             gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
             MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
@@ -532,7 +531,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
     if(!timers_inner) stacktimer::enable();
 
-    gpu::mgm::queue_async_barrier(*queues, {fetigpu->main_q});
+    gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
 
     if(need_copy_vectors) {
         gpu::mgm::copy_submit(fetigpu->main_q, Y_cluster_2, Y_cluster);

@@ -71,7 +71,7 @@ private:
     VectorDenseData_new<I> X_rowtrails;
     size_t splitrhs_first_dense_chunk = 0;
     MatrixDenseData_new<T> L_dn;
-    convert_csx_dny<T,I> op_L_sp2dn;
+    submatrix_csx_dny<T,I> op_L_sub_sp2dn;
     std::vector<trsm_trirhs_chunk_splitrhs<T,I>> ops_chunks_splitrhs;
     std::vector<trsm_trirhs_chunk_splitfactor<T,I>> ops_chunks_splifactor;
     bool called_set_pattern = false;

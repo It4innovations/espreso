@@ -129,7 +129,7 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
         op_submatrix_L_dn.set_matrix_src(L_dn);
         op_submatrix_L_dn.set_matrix_dst(&sub_L_dn);
         size_t dense_k_start = L_dn->nrows - k_size;
-        op_submatrix_L_dn.set_bounds(dense_k_start, k_end, dense_k_start, k_end);
+        op_submatrix_L_dn.set_bounds(dense_k_start, L_dn->nrows, dense_k_start, L_dn->nrows);
 
         op_trsm_dn.set_system_matrix(&sub_L_dn);
         op_trsm_dn.set_rhs_sol(&sub_X);

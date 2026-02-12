@@ -40,13 +40,9 @@ public:
     void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, const std::function<void(void)> & func_while_waiting = [](){});
 private:
     size_t n_domains = 0;
-    size_t n_queues = 0;
     size_t n_dofs_cluster_interface = 0; // size of cluster-wide dual vector
     size_t total_dofs_interface = 0; // sum of subdomain inteface sizes
     typename FETI<T>::gpustruct * fetigpu = nullptr;
-    gpu::mgm::queue * main_q = nullptr;
-    std::vector<gpu::mgm::queue> * queues = nullptr;
-    std::vector<gpu::dnblas::handle> * handles_dnblas = nullptr;
     std::vector<std::vector<I>> * D2C_old = nullptr;
     MultiVectorDenseData_new<I,I> D2C;
     MultiVectorDenseData_new<I,I> d_D2C;

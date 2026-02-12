@@ -60,6 +60,14 @@ void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePoi
         std::swap(A_ld, B_ld);
     }
 
+    if(m == 0 || n == 0) {
+        return;
+    }
+    if(k == 0) { // fake pointers to they are not nullptr
+        A_vals = (U*)sizeof(U);
+        B_vals = (U*)sizeof(U);
+    }
+
     if constexpr(std::is_same_v<T,float>)                CHECK(cublasSgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
     if constexpr(std::is_same_v<T,double>)               CHECK(cublasDgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
     if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));

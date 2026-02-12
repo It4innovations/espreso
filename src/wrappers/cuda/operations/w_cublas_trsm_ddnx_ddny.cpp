@@ -47,6 +47,10 @@ void w_cublas_trsm_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_
         std::swap(m, n);
     }
 
+    if(m == 0 || n == 0) {
+        return;
+    }
+
     using U = cpp_to_cuda_type_t<T>;
     U one = U{1};
     if constexpr(std::is_same_v<T,float>)                CHECK(cublasStrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));

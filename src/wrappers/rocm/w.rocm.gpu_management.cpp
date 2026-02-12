@@ -48,19 +48,14 @@ namespace mgm {
         CHECK(hipSetDeviceFlags(hipDeviceScheduleYield));
         CHECK(hipFree(nullptr));
         {
-            hipMemPoolProps poolProps = {};
-            poolProps.allocType = hipMemAllocationTypePinned;
-            poolProps.location.id = d->gpu_idx;
-            poolProps.location.type = hipMemLocationTypeDevice;
-
-            CHECK(hipMemPoolCreate(&d->mempool, &poolProps));
-            // TODO: hipMemPoolDestroy somewhere
+            hipMemPool_t mempool;
+            CHECK(hipDeviceGetDefaultMemPool(&mempool, d->gpu_idx));
 
             int zero = 0;
             int one = 1;
-            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseFollowEventDependencies, &zero));
-            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseAllowOpportunistic, &one));
-            CHECK(hipMemPoolSetAttribute(d->mempool, hipMemPoolReuseAllowInternalDependencies, &zero));
+            CHECK(hipMemPoolSetAttribute(mempool, hipMemPoolReuseFollowEventDependencies, &zero));
+            CHECK(hipMemPoolSetAttribute(mempool, hipMemPoolReuseAllowOpportunistic, &one));
+            CHECK(hipMemPoolSetAttribute(mempool, hipMemPoolReuseAllowInternalDependencies, &zero));
         }
         CHECK(hipDeviceSynchronize());
     }
@@ -180,7 +175,7 @@ namespace mgm {
     void * memalloc_device_async(queue & q, size_t num_bytes)
     {
         void * ptr = nullptr;
-        CHECK(hipMallocFromPoolAsync(&ptr, num_bytes, current_device->mempool, q->stream));
+        CHECK(hipMallocAsync(&ptr, num_bytes, q->stream));
         return ptr;
     }
 

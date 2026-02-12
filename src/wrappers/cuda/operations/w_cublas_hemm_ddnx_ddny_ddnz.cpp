@@ -46,6 +46,10 @@ void w_cublas_hemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePoi
     size_t n = C->ncols;
     if(side == CUBLAS_SIDE_RIGHT) std::swap(m, n);
 
+    if(m == 0 || n == 0) {
+        return;
+    }
+
     using U = cpp_to_cuda_type_t<T>;
     if constexpr(std::is_same_v<T,float>)                CHECK(cublasSsymm(handle_dnblas->h, side, uplo, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)B->vals, B->ld, (U*)&beta, (U*)C->vals, C->ld));
     if constexpr(std::is_same_v<T,double>)               CHECK(cublasDsymm(handle_dnblas->h, side, uplo, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)B->vals, B->ld, (U*)&beta, (U*)C->vals, C->ld));

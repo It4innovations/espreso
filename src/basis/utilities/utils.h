@@ -181,6 +181,13 @@ namespace utils {
     {
         return (curr_val == T{0}) ? new_val : curr_val;
     }
+
+    template<typename T>
+    inline T * replace_if_nullptr(T * ptr, T * replacement = (T*)sizeof(T))
+    {
+        if(ptr == nullptr) return replacement;
+        return ptr;
+    }
 }
 
 }

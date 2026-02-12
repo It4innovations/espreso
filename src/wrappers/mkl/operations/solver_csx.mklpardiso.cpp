@@ -57,16 +57,15 @@ void solver_csx_mklpardiso<T,I>::internal_factorize_symbolic()
     if(need_factors) eslog::error("no support for factor extraction\n");
 
     data->size_matrix_mklint = A->nrows;
+    data->mtype = get_pardiso_matrix_type<T>(A->prop);
 
-    std::fill_n(data->pt, 64, nullptr);
-    std::fill_n(data->iparm, 64, 0);
+    pardisoinit(data->pt, &data->mtype, data->iparm);
+
     data->iparm[0] = 1; // I did popullate iparm
     data->iparm[1] = 2; // metis fill reduction
     data->iparm[5] = 0; // out-of-place solve
     data->iparm[7] = 0; // Max number of refinement iterations (default changed between 2024.2 and 2025.0)
     data->iparm[34] = 1; // zero-based indexing
-
-    data->mtype = get_pardiso_matrix_type<T>(A->prop);
 
     MKL_INT phase = 11;
     MKL_INT one = 1;

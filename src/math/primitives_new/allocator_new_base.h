@@ -23,6 +23,8 @@ public:
     virtual ~Allocator_new() {}
     virtual void * alloc(size_t num_bytes) = 0;
     virtual void free(void * & ptr) = 0; // must set ptr to nullptr
+    virtual void fake_alloc(size_t num_bytes) {}
+    virtual void fake_free(size_t num_bytes) {}
     virtual bool is_data_accessible_cpu() = 0;
     virtual bool is_data_accessible_gpu() = 0;
 public:
@@ -31,14 +33,14 @@ public:
         return 1;
     }
     template<typename T>
-    void free(T * & ptr)
-    {
-        free((void*&)ptr);
-    }
-    template<typename T>
     T * alloc(size_t num_elements)
     {
         return reinterpret_cast<T*>(alloc(num_elements * sizeof(T)));
+    }
+    template<typename T>
+    void free(T * & ptr)
+    {
+        free((void*&)ptr);
     }
 };
 

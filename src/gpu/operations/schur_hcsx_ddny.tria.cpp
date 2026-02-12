@@ -251,13 +251,13 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(Allocator_new * ator_
             data->h_perm_to_sort_A12_cols.set(h_A12->ncols, AllocatorHostPinned_new::get_singleton());
             data->h_perm_to_sort_A12_cols.alloc();
 
+            math::operations::sorting_permutation<I,I>::do_all(&colpivots, &data->h_perm_to_sort_A12_cols);
+
             data->h_perm_to_sort_back_sc = data->h_perm_to_sort_A12_cols.get_inverse_view();
 
             data->d_perm_to_sort_back_sc.set(data->h_perm_to_sort_back_sc.size, ator_persistent);
             data->d_perm_to_sort_back_sc.alloc();
             gpu::mgm::copy_submit(q, data->h_perm_to_sort_back_sc, data->d_perm_to_sort_back_sc);
-
-            math::operations::sorting_permutation<I,I>::do_all(&colpivots, &data->h_perm_to_sort_A12_cols);
         }
     }
 

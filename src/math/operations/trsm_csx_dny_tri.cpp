@@ -238,14 +238,17 @@ void trsm_csx_dny_tri<T,I>::preprocess()
     }
 
     if(cfg.strategy == 'R') {
-        size_t dense_k_start = partition.vals[splitrhs_first_dense_chunk];
+        size_t dense_rhs_start = partition.vals[splitrhs_first_dense_chunk];
+        size_t dense_k_start = ((splitrhs_first_dense_chunk >= num_chunks) ? X->nrows : X_colpivots.vals[dense_rhs_start]);
         size_t dense_k_size = L->nrows - dense_k_start;
         L_dn.set(dense_k_size, dense_k_size, cfg.splitrhs.factor_order_dn, AllocatorCPU_new::get_singleton());
         L_dn.prop.uplo = L->prop.uplo;
         L_dn.prop.diag = L->prop.diag;
 
-        op_L_sp2dn.set_matrix_src(L);
-        op_L_sp2dn.set_matrix_dst(&L_dn);
+        op_L_sub_sp2dn.set_matrix_src(L);
+        op_L_sub_sp2dn.set_matrix_dst(&L_dn);
+        op_L_sub_sp2dn.set_bounds(dense_k_start, L->nrows, dense_k_start, L->ncols);
+        op_L_sub_sp2dn.preprocess();
     }
 
     for(size_t ch = 0; ch < num_chunks; ch++) {
@@ -273,7 +276,7 @@ void trsm_csx_dny_tri<T,I>::perform()
 
     if(cfg.strategy == 'R' && splitrhs_first_dense_chunk != num_chunks) {
         L_dn.alloc();
-        op_L_sp2dn.perform_all();
+        op_L_sub_sp2dn.perform_all();
     }
 
     for(size_t ch = 0; ch < num_chunks; ch++) {

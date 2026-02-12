@@ -157,11 +157,11 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
                 sc_allocd.alloc();
             }
             if(di == di_bigger) {
-                data_di.sc = sc_allocd.get_submatrix_view(0, data_di.sc.nrows, 0, data_di.sc.ncols);
+                data_di.sc = sc_allocd.get_submatrix_view(0, data_di.n_dofs_surface, 0, data_di.n_dofs_surface);
                 data_di.sc.prop.uplo = (sc_allocd.order == 'R') ? 'U' : 'L';
             }
             else {
-                data_di.sc = sc_allocd.get_submatrix_view((int)(cfg.order_sc == 'R'), data_di.sc.nrows + (int)(cfg.order_sc == 'R'), (int)(cfg.order_sc == 'C'), data_di.sc.ncols + (int)(cfg.order_sc == 'C'));
+                data_di.sc = sc_allocd.get_submatrix_view((int)(cfg.order_sc == 'R'), data_di.n_dofs_surface + (int)(cfg.order_sc == 'R'), (int)(cfg.order_sc == 'C'), data_di.n_dofs_surface + (int)(cfg.order_sc == 'C'));
                 data_di.sc.prop.uplo = (sc_allocd.order == 'R') ? 'L' : 'U';
             }
             data_di.sc.prop.symm = MatrixSymmetry_new::hermitian;

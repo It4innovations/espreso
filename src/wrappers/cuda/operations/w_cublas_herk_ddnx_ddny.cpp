@@ -47,12 +47,22 @@ void w_cublas_herk_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_
         std::swap(n, k);
     }
 
-    if(utils::is_complex<T>()) eslog::error("complex types not yet supported in herk\n");
     using U = cpp_to_cuda_type_t<T>;
-    if constexpr(std::is_same_v<T,float>)                CHECK(cublasSsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, (U*)A->vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,double>)               CHECK(cublasDsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, (U*)A->vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, (U*)A->vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, (U*)A->vals, A->ld, &beta, (U*)C->vals, C->ld));
+
+    U * A_vals = (U*)A->vals;
+
+    if(n == 0) {
+        return;
+    }
+    if(k == 0) { // fake pointers to they are not nullptr
+        A_vals = (U*)sizeof(U);
+    }
+
+    if(utils::is_complex<T>()) eslog::error("complex types not yet supported in herk\n");
+    if constexpr(std::is_same_v<T,float>)                CHECK(cublasSsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+    if constexpr(std::is_same_v<T,double>)               CHECK(cublasDsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
 }
 
 

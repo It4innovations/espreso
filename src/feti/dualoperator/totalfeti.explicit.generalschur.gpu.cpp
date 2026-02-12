@@ -102,11 +102,10 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
                 d_F_allocd.alloc();
             }
             if(di == di_bigger) {
-                data_di.d_F = d_F_allocd.get_submatrix_view(0, data_di.d_F.nrows, 0, data_di.d_F.ncols);
+                data_di.d_F = d_F_allocd.get_submatrix_view(0, data_di.n_dofs_interface, 0, data_di.n_dofs_interface);
                 data_di.d_F.prop.uplo = (d_F_allocd.order == 'R') ? 'U' : 'L';
-            }
-            else {
-                data_di.d_F = d_F_allocd.get_submatrix_view((int)(cfg.order_F == 'R'), data_di.d_F.nrows + (int)(cfg.order_F == 'R'), (int)(cfg.order_F == 'C'), data_di.d_F.ncols + (int)(cfg.order_F == 'C'));
+            } else {
+                data_di.d_F = d_F_allocd.get_submatrix_view((int)(cfg.order_F == 'R'), data_di.n_dofs_interface + (int)(cfg.order_F == 'R'), (int)(cfg.order_F == 'C'), data_di.n_dofs_interface + (int)(cfg.order_F == 'C'));
                 data_di.d_F.prop.uplo = (d_F_allocd.order == 'R') ? 'L' : 'U';
             }
             data_di.d_F.prop.symm = MatrixSymmetry_new::hermitian;

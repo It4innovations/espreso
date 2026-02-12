@@ -48,19 +48,14 @@ namespace mgm {
         CHECK(cudaSetDeviceFlags(cudaDeviceScheduleYield));
         CHECK(cudaFree(nullptr));
         {
-            cudaMemPoolProps poolProps = {};
-            poolProps.allocType = cudaMemAllocationTypePinned;
-            poolProps.location.id = d->gpu_idx;
-            poolProps.location.type = cudaMemLocationTypeDevice;
-
-            CHECK(cudaMemPoolCreate(&d->mempool, &poolProps));
-            // TODO: cudaMemPoolDestroy somewhere
+            cudaMemPool_t mempool;
+            CHECK(cudaDeviceGetDefaultMemPool(&mempool, d->gpu_idx));
 
             int zero = 0;
             int one = 1;
-            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseFollowEventDependencies, &zero));
-            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseAllowOpportunistic, &one));
-            CHECK(cudaMemPoolSetAttribute(d->mempool, cudaMemPoolReuseAllowInternalDependencies, &zero));
+            CHECK(cudaMemPoolSetAttribute(mempool, cudaMemPoolReuseFollowEventDependencies, &zero));
+            CHECK(cudaMemPoolSetAttribute(mempool, cudaMemPoolReuseAllowOpportunistic, &one));
+            CHECK(cudaMemPoolSetAttribute(mempool, cudaMemPoolReuseAllowInternalDependencies, &zero));
         }
         CHECK(cudaDeviceSynchronize());
     }
@@ -181,7 +176,7 @@ namespace mgm {
     void * memalloc_device_async(queue & q, size_t num_bytes)
     {
         void * ptr = nullptr;
-        CHECK(cudaMallocFromPoolAsync(&ptr, num_bytes, current_device->mempool, q->stream));
+        CHECK(cudaMallocAsync(&ptr, num_bytes, q->stream));
         return ptr;
     }
 

@@ -85,21 +85,21 @@ void schur_csx_dny_mklpardiso<T,I>::internal_preprocess()
     data = std::make_unique<schur_csx_dny_mklpardiso_data<T,I>>();
 
     if(size_matrix > (size_t)std::numeric_limits<MKL_INT>::max()) eslog::error("size_matrix too large for MKL_INT\n");
-    data->size_matrix_mklint = (MKL_INT)size_matrix;
 
     if(called_set_matrix == '4') {
         this->helper_concat(data->A_whole, 'P');
     }
 
-    std::fill_n(data->pt, 64, nullptr);
-    std::fill_n(data->iparm, 64, 0);
+    data->size_matrix_mklint = (MKL_INT)size_matrix;
+    data->mtype = get_pardisoType(*A);
+
+    pardisoinit(data->pt, &data->mtype, data->iparm);
+
     data->iparm[0] = 1; // I did popullate iparm
     data->iparm[1] = 2; // metis fill reduction
     data->iparm[7] = 0; // Max number of refinement iterations (default changed between 2024.2 and 2025.0)
     data->iparm[34] = 1; // zero-based indexing
-    data->iparm[35] = 1; // schur complement
-
-    data->mtype = get_pardisoType(*A);
+    data->iparm[35] = (need_solve_A11 ? 2 : 1); // schur complement, optionally computing internal factors
 
     data->perm.set(size_matrix, AllocatorCPU_new::get_singleton());
     data->perm.alloc();
@@ -187,63 +187,46 @@ void schur_csx_dny_mklpardiso<T,I>::internal_solve_A11(MatrixDenseView_new<T> & 
 {
     if(rhs.ncols == 0) return;
 
-    // no support for leading dimension in pardiso. matrix has to be colmajor. so I have to reallocate and convert
     Allocator_new * ator = AllocatorCPU_new::get_singleton();
-    if((&rhs == &sol) && ((rhs.order != 'C') || (rhs.ld != rhs.nrows))) {
-        T * tmp_mem = ator->template alloc<T>(rhs.nrows * rhs.ncols);
-        MatrixDenseView_new<T> tmp;
-        tmp.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', tmp_mem, ator);
-        math::operations::convert_dnx_dny<T>::do_all(&rhs, &tmp, false);
-        this->internal_solve_A11(tmp, tmp);
-        math::operations::convert_dnx_dny<T>::do_all(&tmp, &sol, false);
-        ator->free(tmp_mem);
-        return;
-    }
-    if((rhs.order != 'C') || (rhs.ld != rhs.nrows)) {
-        T * rhs_2_mem = ator->template alloc<T>(rhs.nrows * rhs.ncols);
-        MatrixDenseView_new<T> rhs_2;
-        rhs_2.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', rhs_2_mem, ator);
-        math::operations::convert_dnx_dny<T>::do_all(&rhs, &rhs_2, false);
-        this->internal_solve_A11(rhs_2, sol);
-        ator->free(rhs_2_mem);
-        return;
-    }
-    if((sol.order != 'C') || (sol.ld != sol.nrows)) {
-        T * sol_2_mem = ator->template alloc<T>(sol.nrows * sol.ncols);
-        MatrixDenseView_new<T> sol_2;
-        sol_2.set_view(sol.nrows, sol.ncols, sol.nrows, 'C', sol_2_mem, ator);
-        this->internal_solve_A11(rhs, sol_2);
-        math::operations::convert_dnx_dny<T>::do_all(&sol_2, &sol, false);
-        ator->free(sol_2_mem);
-        return;
-    }
 
-    T * tmp_mem = ator->template alloc<T>(rhs.nrows * rhs.ncols);
-    MatrixDenseView_new<T> tmp;
-    tmp.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', tmp_mem, ator);
+    T * tmp_x_data = ator->template alloc<T>(size_matrix * rhs.ncols);
+    MatrixDenseView_new<T> tmp_x;
+    tmp_x.set_view(size_matrix, rhs.ncols, size_matrix, 'C', tmp_x_data, AllocatorCPU_new::get_singleton());
+
+    T * tmp_y_data = ator->template alloc<T>(size_matrix * rhs.ncols);
+    MatrixDenseView_new<T> tmp_y;
+    tmp_y.set_view(size_matrix, sol.ncols, size_matrix, 'C', tmp_y_data, AllocatorCPU_new::get_singleton());
+
+    MatrixDenseView_new<T> tmp_x_sub_top = tmp_x.get_submatrix_view(0,        size_A11,    0, tmp_x.ncols);
+    MatrixDenseView_new<T> tmp_x_sub_bot = tmp_x.get_submatrix_view(size_A11, tmp_x.nrows, 0, tmp_x.ncols);
+    MatrixDenseView_new<T> tmp_y_sub_top = tmp_y.get_submatrix_view(0,        size_A11,    0, tmp_y.ncols);
+    MatrixDenseView_new<T> tmp_y_sub_bot = tmp_y.get_submatrix_view(size_A11, tmp_y.nrows, 0, tmp_y.ncols);
+
+    math::operations::convert_dnx_dny<T>::do_all(&rhs, &tmp_x_sub_top, false);
+    math::operations::fill_dnx<T>::do_all(&tmp_x_sub_bot, T{0});
 
     MKL_INT phase;
     MKL_INT one = 1;
     MKL_INT nrhs = rhs.ncols;
 
     phase = 331;
-    pardiso(data->pt, &one, &one, &data->mtype, &phase, &data->size_matrix_mklint, A->vals, A->ptrs, A->idxs, nullptr, &nrhs, data->iparm, &data->msglvl, rhs.vals, tmp.vals, &data->error);
+    pardiso(data->pt, &one, &one, &data->mtype, &phase, &data->size_matrix_mklint, A->vals, A->ptrs, A->idxs, nullptr, &nrhs, data->iparm, &data->msglvl, tmp_x.vals, tmp_y.vals, &data->error);
     if(data->error != 0) {
         eslog::error("pardiso error %d\n", (int)data->error);
     }
 
-    {
-        MatrixDenseView_new<T> tmp_sub_bottom = tmp.get_submatrix_view(size_A11, size_matrix, 0, tmp.ncols);
-        math::operations::fill_dnx<T>::do_all(&tmp_sub_bottom, T{0});
-    }
+    math::operations::fill_dnx<T>::do_all(&tmp_y_sub_bot, T{0});
 
     phase = 333;
-    pardiso(data->pt, &one, &one, &data->mtype, &phase, &data->size_matrix_mklint, A->vals, A->ptrs, A->idxs, nullptr, &nrhs, data->iparm, &data->msglvl, tmp.vals, sol.vals, &data->error);
+    pardiso(data->pt, &one, &one, &data->mtype, &phase, &data->size_matrix_mklint, A->vals, A->ptrs, A->idxs, nullptr, &nrhs, data->iparm, &data->msglvl, tmp_y.vals, tmp_x.vals, &data->error);
     if(data->error != 0) {
         eslog::error("pardiso error %d\n", (int)data->error);
     }
 
-    ator->free(tmp_mem);
+    math::operations::convert_dnx_dny<T>::do_all(&tmp_x_sub_top, &sol, false);
+
+    ator->free(tmp_x_data);
+    ator->free(tmp_y_data);
 }
 
 

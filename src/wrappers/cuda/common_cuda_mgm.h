@@ -37,7 +37,6 @@ namespace mgm {
     struct _device
     {
         int gpu_idx;
-        cudaMemPool_t mempool;
     };
 
     struct _queue

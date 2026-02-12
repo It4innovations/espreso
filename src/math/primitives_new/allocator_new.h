@@ -4,7 +4,7 @@
 
 #include "gpu/gpu_management.h"
 #include "basis/utilities/cbmb_allocator.h"
-#include "basis/utilities/glag_allocator.h"
+#include "gpu/glag_allocator.h"
 
 
 
@@ -346,6 +346,8 @@ public:
     }
     void free(void * & ptr) override
     {
+        if(ptr == nullptr) return;
+
         if(wrapped_ator == nullptr) eslog::error("wrapped_ator is not set\n");
 
         wrapped_ator->free(ptr);
@@ -439,6 +441,14 @@ public:
         glag_res.free_temporary(queue_idx, ptr);
         ptr = nullptr;
     }
+    void fake_alloc(size_t num_bytes)
+    {
+        glag_res.alloc_temporary_fake(queue_idx, num_bytes);
+    }
+    void fake_free(size_t num_bytes)
+    {
+        glag_res.free_temporary_fake(queue_idx, num_bytes);
+    }
     bool is_data_accessible_cpu() override
     {
         return false;
@@ -483,6 +493,14 @@ public:
     {
         glag_res.free_persistent(ptr);
         ptr = nullptr;
+    }
+    void fake_alloc(size_t num_bytes)
+    {
+        glag_res.alloc_persistent_fake(queue_idx, num_bytes);
+    }
+    void fake_free(size_t num_bytes)
+    {
+        glag_res.free_persistent_fake(num_bytes);
     }
     bool is_data_accessible_cpu() override
     {

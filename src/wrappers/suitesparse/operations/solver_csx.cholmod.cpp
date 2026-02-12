@@ -203,6 +203,8 @@ void solver_csx_cholmod<T,I>::internal_solve(VectorDenseView_new<T> & rhs, Vecto
 {
     if (!data) return;
 
+    if(rhs.size == 0) return;
+
     MatrixDenseView_new<T> rhs_mat;
     rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals, rhs.ator);
 
@@ -223,6 +225,8 @@ template<typename T, typename I>
 void solver_csx_cholmod<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol)
 {
     if (!data) return;
+
+    if(rhs.nrows == 0 || rhs.ncols == 0) return;
 
     if(rhs.order != 'C') { // sol.order is equal
         MatrixDenseData_new<T> tmp;
