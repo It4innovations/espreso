@@ -28,9 +28,6 @@ private:
     using schur_impl_cpu_t = typename math::operations::schur_csx_dny<T,I>::implementation_selector;
     using schur_impl_gpu_t = typename gpu::operations::schur_hcsx_ddny<T,I>::implementation_selector;
     struct config {
-        bool parallel_set;
-        bool parallel_update;
-        bool parallel_apply;
         bool outer_timers;
         bool inner_timers;
         bool print_config;

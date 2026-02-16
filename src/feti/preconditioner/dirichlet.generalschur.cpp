@@ -43,9 +43,6 @@ void DirichletGeneralSchur<T,I>::info()
         auto schur_impl_gpu_to_string = [](schur_impl_gpu_t schur_impl){ switch(schur_impl) { case schur_impl_gpu_t::autoselect: return "autoselect"; case schur_impl_gpu_t::manual_simple: return "manual_simple"; case schur_impl_gpu_t::triangular: return "triangular"; default: return "UNDEFINED"; } };
         auto schur_impl_gpu_to_string_actual = [](schur_impl_gpu_t schur_impl){ return gpu::operations::schur_hcsx_ddny<T,I>::make(schur_impl)->get_name(); };
 
-        eslog::info(" =   %-50s       %+30s = \n", "parallel_set", bool_to_string(cfg.parallel_set));
-        eslog::info(" =   %-50s       %+30s = \n", "parallel_update", bool_to_string(cfg.parallel_update));
-        eslog::info(" =   %-50s       %+30s = \n", "parallel_apply", bool_to_string(cfg.parallel_apply));
         eslog::info(" =   %-50s       %+30s = \n", "inner_timers", bool_to_string(cfg.inner_timers));
         eslog::info(" =   %-50s       %+30s = \n", "outer_timers", bool_to_string(cfg.outer_timers));
         eslog::info(" =   %-50s       %+30s = \n", "order_sc", order_to_string(cfg.order_sc));
@@ -72,7 +69,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
     domain_data.resize(n_domains);
 
     if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1) if(cfg.parallel_set)
+    #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
         size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
@@ -180,7 +177,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
     }
 
     if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1) if(cfg.parallel_set)
+    #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
         size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
@@ -229,7 +226,7 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
     AllocatorCBMB_new ator_gpu_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu.mem_tmp_ptr, feti.gpu.mem_tmp_size);
 
     if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1) if(cfg.parallel_set)
+    #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
         size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
@@ -279,7 +276,7 @@ void DirichletGeneralSchur<T,I>::apply(const Vector_Dual<T> &x, Vector_Dual<T> &
     
     stacktimer::push("apply_all_subdomains");
     if(!cfg.inner_timers) stacktimer::disable();
-    #pragma omp parallel for schedule(static,1) if(cfg.parallel_apply)
+    #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
         size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
@@ -359,24 +356,6 @@ void DirichletGeneralSchur<T,I>::setup_config()
 {
     using ecf_config = DirichletGeneralSchurConfig;
     const ecf_config & ecf = feti.configuration.dirichlet_generalschur_config;
-    
-    switch(ecf.parallel_set) {
-        case ecf_config::AUTOBOOL::AUTO:  cfg.parallel_set = true;  break;
-        case ecf_config::AUTOBOOL::TRUE:  cfg.parallel_set = true;  break;
-        case ecf_config::AUTOBOOL::FALSE: cfg.parallel_set = false; break;
-    }
-
-    switch(ecf.parallel_update) {
-        case ecf_config::AUTOBOOL::AUTO:  cfg.parallel_update = true;  break;
-        case ecf_config::AUTOBOOL::TRUE:  cfg.parallel_update = true;  break;
-        case ecf_config::AUTOBOOL::FALSE: cfg.parallel_update = false; break;
-    }
-
-    switch(ecf.parallel_apply) {
-        case ecf_config::AUTOBOOL::AUTO:  cfg.parallel_apply = true;  break;
-        case ecf_config::AUTOBOOL::TRUE:  cfg.parallel_apply = true;  break;
-        case ecf_config::AUTOBOOL::FALSE: cfg.parallel_apply = false; break;
-    }
 
     switch(ecf.timers_outer) {
         case ecf_config::AUTOBOOL::AUTO:  cfg.outer_timers = false; break;

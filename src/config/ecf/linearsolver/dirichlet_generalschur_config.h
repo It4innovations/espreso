@@ -36,9 +36,6 @@ struct DirichletGeneralSchurConfig: public ECFDescription {
         TRIANGULAR,
     };
 
-    AUTOBOOL parallel_set;
-    AUTOBOOL parallel_update;
-    AUTOBOOL parallel_apply;
     AUTOBOOL timers_outer;
     AUTOBOOL timers_inner;
     AUTOBOOL print_config;
