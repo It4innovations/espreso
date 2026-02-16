@@ -52,6 +52,7 @@ namespace spblas {
     struct _handle
     {
         cusparseHandle_t h;
+        int version;
         cudaStream_t get_stream()
         {
             cudaStream_t stream;

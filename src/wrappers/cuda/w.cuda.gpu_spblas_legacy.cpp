@@ -212,6 +212,7 @@ namespace spblas {
         h = std::make_shared<_handle>();
         CHECK(cusparseCreate(&h->h));
         CHECK(cusparseSetStream(h->h, q->stream));
+        CHECK(cusparseGetVersion(h->h, &h->version));
     }
 
     void handle_destroy(handle & h)

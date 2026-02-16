@@ -82,9 +82,8 @@ public:
 public:
     size_t get_memory_impact() const
     {
-        size_t mem_secdary = this->get_size_secdary() * sizeof(T);
-        mem_secdary = utils::round_up(mem_secdary, ator->get_align());
-        size_t mem_total = mem_secdary * this->get_size_primary();
+        if(!was_set) eslog::error("matrix was not set\n");
+        size_t mem_total = this->get_size_primary() * ld * sizeof(T);
         return mem_total;
     }
 };

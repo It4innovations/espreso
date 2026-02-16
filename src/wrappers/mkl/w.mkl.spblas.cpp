@@ -326,6 +326,17 @@ void mm(MatrixCsxView_new<T,I> & A, MatrixDenseView_new<T> & B, MatrixDenseView_
 
     if(A.nrows == 0) return;
     if(B.ncols == 0) return;
+    if(A.ncols == 0) {
+        // just scale the matrix C. MKL cannot handle k=0 (or maybe rather nullptr as a matrix)
+        if(stage == 'C') {
+            size_t size_primary = C.get_size_primary();
+            size_t size_secdary = C.get_size_secdary();
+            for(size_t ip = 0; ip < size_primary; ip++) {
+                math::blas::scale(size_secdary, beta, C.vals + ip * C.ld, 1);
+            }
+        }
+        return;
+    }
 
     if(stage == 'A') { // All at once
         mm<T,I>(A, B, C, alpha, beta, handle, 'p'); // no need to optimize for a single call

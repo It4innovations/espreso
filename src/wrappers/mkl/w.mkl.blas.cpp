@@ -210,6 +210,8 @@ void trsm(MatrixDenseView_new<T> & A, MatrixDenseView_new<T> & X, T alpha)
     if(A.nrows != A.ncols) eslog::error("system matrix has to be square\n");
     if(X.nrows != A.nrows) eslog::error("matrices are incompatible\n");
 
+    if(X.nrows == 0 || X.ncols == 0) return;
+
     auto layout = ((X.order == 'R') ? CblasRowMajor : CblasColMajor);
     auto trans_A = ((A.order == X.order) ? CblasNoTrans : CblasTrans);
     auto uplo_A = (((A.prop.uplo == 'U') == (A.order == X.order)) ? CblasUpper : CblasLower);
