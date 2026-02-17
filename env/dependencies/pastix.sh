@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+suffix="${1}"
 compiler_CXX="${2}"
+suffix="${1}"
+complier_CXX="${2}"
 compiler_C="${3}"
 compiler_F="${4}"
 bla_vendor="${5}"
@@ -29,7 +31,7 @@ internal_download()
 internal_install()
 {
     cd "${software_dir}"
-    builddir_name="build_${prefix}"
+    builddir_name="build_${suffix}"
     rm -rf "${builddir_name}"
     mkdir "${builddir_name}"
     cd "${builddir_name}"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+suffix="${1}"
 
 software_name="nose2"
 software_dir_name="nose2"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+suffix="${1}"
 compiler_C="${2}"
 
 software_name="elfutils"
@@ -25,8 +25,8 @@ internal_download()
 internal_install()
 {
     cd "${software_dir}"
-    mkdir -p "build_${prefix}"
-    cd "build_${prefix}"
+    mkdir -p "build_${suffix}"
+    cd "build_${suffix}"
     CC=${compiler_C} CFLAGS+=" -Wno-error" ../configure --prefix="${install_dir}"
     make -j$(nproc)
     make install

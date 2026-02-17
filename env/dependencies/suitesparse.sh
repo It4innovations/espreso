@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+suffix="${1}"
 compiler_C="${2}"
 compiler_F="${3}"
 more_cmake_options="${4}"
@@ -21,7 +21,7 @@ internal_download()
 internal_install()
 {
     cd "${software_dir}"
-    builddir_name="build_${prefix}"
+    builddir_name="build_${suffix}"
     rm -rf "${builddir_name}"
     mkdir "${builddir_name}"
     cd "${builddir_name}"

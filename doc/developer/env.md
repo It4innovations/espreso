@@ -42,7 +42,7 @@ Keep in mind, that there may be dependencies between the softwares, e.g., CMake 
 There is the possibility of multiple installations/instances of ESPRESO on a single machine with different compilers, BLAS libraries, or even architectures (x86 and ARM). There is typically only a single directory where the software is located/downloaded, but inside, multiple `install_*` directories reside, one for each ESPRESO installation.
 
 The `dependencies/<software>.sh` script shall:
-- assign `prefix="${1}"`
+- assign `suffix="${1}"`
     - this defines the ESPRESO installation/instance
 - define `software_name` variable
     - only for printed messages, use official capitalization and spaces

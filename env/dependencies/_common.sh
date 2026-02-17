@@ -26,7 +26,7 @@ if [ "${stage}" == "all" ] || [[ ${stage} == *"source"*   ]]; then do_source=1; 
 espreso_root_dir="${PWD}"
 dependencies_dir="${espreso_root_dir}/dependencies"
 software_dir="${dependencies_dir}/${software_dir_name}"
-install_dir_name="install-${prefix}"
+install_dir_name="install_${suffix}"
 install_dir="${software_dir}/${install_dir_name}"
 
 mkdir -p "${dependencies_dir}"

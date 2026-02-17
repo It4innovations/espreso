@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+suffix="${1}"
 compiler_C="${2}"
 compiler_F="${3}"
 MY_MUMPS_LAPACK_LINK="${4}"
