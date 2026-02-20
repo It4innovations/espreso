@@ -16,8 +16,6 @@ internal_download()
     perl -i -p0e 's/\/\* The array for the state vector \*\/\nstatic uint64_t mt\[NN\]; \n\/\* mti==NN\+1 means mt\[NN\] is not initialized \*\/\nstatic int mti=NN\+1; \n/`cat gklib_patch.txt`/se' src/random.c
     sed -i '1i#define USE_GKRAND' src/random.c
     rm gklib_patch.txt
-    # fix the bug in the compilation script
-    sed -i 's/BUILD_SHARED_LIBS/SHARED/'g CMakeLists.txt
 }
 
 
@@ -29,6 +27,12 @@ internal_install()
     make config shared=1 cc=${compiler_C} prefix="${install_dir}"
     make -j$(nproc)
     make install
+    if [ -e "${install_dir}/lib/libGKlib.so.0" ]; then
+        ln -s ${install_dir}/lib/libGKlib.so.0 ${install_dir}/lib/libGKlib.so
+    fi
+    if [ -e "${install_dir}/lib64/libGKlib.so.0" ]; then
+        ln -s ${install_dir}/lib64/libGKlib.so.0 ${install_dir}/lib64/libGKlib.so
+    fi
 }
 
 
