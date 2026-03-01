@@ -29,7 +29,7 @@ namespace espreso {
 template<typename T, typename I>
 HybridFETIExplicitGeneralSchurGpu<T,I>::HybridFETIExplicitGeneralSchurGpu(FETI<T> &feti)
     : DualOperator<T>(feti)
-    , main_q(feti.gpu.main_q)
+    , main_q(*feti.gpu.main_q)
     , queues(feti.gpu.queues)
     , handles_dnblas(feti.gpu.handles_dnblas)
     , handles_spblas(feti.gpu.handles_spblas)
@@ -81,7 +81,7 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
     stacktimer::push("HybridFETIExplicitGeneralSchurGpu::set");
 
     n_domains = feti.K.size();
-    n_queues = queues.size();
+    n_queues = feti.gpu.n_queues;
 
     domain_data.resize(n_domains);
     Btx.resize(n_domains);
@@ -199,8 +199,6 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     if(cfg.outer_timers) stacktimer::enable();
     stacktimer::push("HybridFETIExplicitGeneralSchurGpu::update");
 
-    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu.mem_tmp_ptr, feti.gpu.mem_tmp_size);
-
     stacktimer::push("update_mainloop");
     if(cfg.mainloop_update_split == 'C') {
         stacktimer::push("update_mainloop_combined");
@@ -208,23 +206,16 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
             per_domain_stuff & data = domain_data[di];
-            gpu::mgm::queue & q = queues[di % n_queues];
+            size_t qi = di % n_queues;
     
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
-            stacktimer::push("update_cbmba_allocation");
-            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
-            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
-            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
-            stacktimer::pop();
-
-
             data.op_sc->perform_1_submit();
-            data.op_sc->perform_2_submit(&ator_tmp);
 
-            gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-                void * ws_tmp_ = ws_tmp;
-                ator_tmp_cbmba.free(ws_tmp_);
+            stacktimer::push("update_blag_allocation");
+            AllocatorSinglePointer_new::alloc_from_with_scope(feti.gpu.ators_blag[qi].get(), data.op_sc->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator_tmp){
+                stacktimer::pop();
+                data.op_sc->perform_2_submit(&ator_tmp);
             });
 
             F1_applicator.update_F(di);
@@ -264,19 +255,12 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
             per_domain_stuff & data = domain_data[di];
-            gpu::mgm::queue & q = queues[di % n_queues];
+            size_t qi = di % n_queues;
 
-            stacktimer::push("update_cbmba_allocation");
-            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
-            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
-            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
-            stacktimer::pop();
-
-            domain_data[di].op_sc->perform_2_submit(&ator_tmp);
-
-            gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-                void * ws_tmp_ = ws_tmp;
-                ator_tmp_cbmba.free(ws_tmp_);
+            stacktimer::push("update_blag_allocation");
+            AllocatorSinglePointer_new::alloc_from_with_scope(feti.gpu.ators_blag[qi].get(), data.op_sc->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator_tmp){
+                stacktimer::pop();
+                data.op_sc->perform_2_submit(&ator_tmp);
             });
 
             F1_applicator.update_F(di);

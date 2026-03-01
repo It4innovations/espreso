@@ -78,14 +78,16 @@ struct FETI {
         bool use_gpu = false;
         size_t n_queues = 0;
         gpu::mgm::device device;
-        gpu::mgm::queue main_q;
-        std::vector<gpu::mgm::queue> queues;
+        std::vector<gpu::mgm::queue> queues; // n_queues+1: n_queues normal ones, and one main_q (the last one)
+        gpu::mgm::queue * main_q = nullptr;
         std::vector<gpu::dnblas::handle> handles_dnblas;
         std::vector<gpu::spblas::handle> handles_spblas;
         std::unique_ptr<gradually_limited_async_gpu_allocator_resource> glag_resource;
         std::vector<std::unique_ptr<AllocatorGLAGpersistent_new>> ators_persistent;
-        void * mem_tmp_ptr = nullptr;
-        size_t mem_tmp_size = 0;
+        AllocatorGLAGpersistent_new * main_ator_persistent = nullptr;
+        std::unique_ptr<blocking_limited_async_gpu_allocator_resource> blag_resource;
+        std::vector<std::unique_ptr<AllocatorBLAG_new>> ators_blag;
+        AllocatorBLAG_new * main_ator_blag = nullptr;
     } gpu;
 };
 

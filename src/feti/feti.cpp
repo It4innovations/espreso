@@ -29,19 +29,19 @@ FETI<T>::FETI(FETIConfiguration &configuration)
         gpu::mgm::init_gpu(gpu.device);
         gpu::mgm::set_device(gpu.device);
 
-        gpu.n_queues = omp_get_max_threads();
+        gpu.n_queues = omp_get_max_threads(); // TODO configurable
 
-        gpu.queues.resize(gpu.n_queues);
+        gpu.queues.resize(gpu.n_queues + 1);
         gpu.handles_dnblas.resize(gpu.n_queues);
         gpu.handles_spblas.resize(gpu.n_queues);
 
-        gpu::mgm::queue_create(gpu.main_q);
         for(gpu::mgm::queue & q : gpu.queues) gpu::mgm::queue_create(q);
+        gpu.main_q = &gpu.queues[gpu.n_queues];
         for(size_t i = 0; i < gpu.n_queues; i++) gpu::dnblas::handle_create(gpu.handles_dnblas[i], gpu.queues[i]);
         for(size_t i = 0; i < gpu.n_queues; i++) gpu::spblas::handle_create(gpu.handles_spblas[i], gpu.queues[i]);
 
-        gpu::dnblas::init_library(gpu.main_q);
-        gpu::mgm::queue_wait(gpu.main_q);
+        gpu::dnblas::init_library(*gpu.main_q);
+        gpu::mgm::queue_wait(*gpu.main_q);
     }
 }
 
@@ -52,10 +52,6 @@ FETI<T>::~FETI()
     delete projector;
     delete dualOperator;
     delete preconditioner;
-
-    if(gpu.use_gpu) {
-        gpu::mgm::memfree_device(gpu.mem_tmp_ptr);
-    }
 }
 
 template <typename T>
@@ -92,10 +88,11 @@ bool FETI<T>::set(const step::Step &step)
         int limit_soft_percent = 20; // TODO configurable
         gpu.glag_resource = std::make_unique<gradually_limited_async_gpu_allocator_resource>(limit_hard, limit_soft_percent, gpu.queues);
 
-        gpu.ators_persistent.resize(gpu.n_queues);
-        for(size_t qi = 0; qi < gpu.n_queues; qi++) {
+        gpu.ators_persistent.resize(gpu.n_queues+1);
+        for(size_t qi = 0; qi <= gpu.n_queues; qi++) {
             gpu.ators_persistent[qi] = std::make_unique<AllocatorGLAGpersistent_new>(*gpu.glag_resource, qi);
         }
+        gpu.main_ator_persistent = gpu.ators_persistent[gpu.n_queues].get();
     }
 
     dualOperator->set(step);
@@ -113,11 +110,16 @@ bool FETI<T>::set(const step::Step &step)
         size_t mem_capacity = gpu::mgm::get_device_memory_capacity();
         size_t reserve = (mem_capacity * 5) / 100; // TODO configurable
         size_t mem_free_size = gpu::mgm::get_device_memory_free();
-        if(reserve >= mem_free_size) {
-            eslog::error("not enough free gpu memory, decrease reserve size\n");
+        size_t limit = mem_free_size - reserve;
+        if(reserve >= mem_free_size / 2) {
+            limit = mem_free_size / 2;
         }
-        gpu.mem_tmp_size = utils::round_down(mem_free_size - reserve, gpu::mgm::get_natural_pitch_align());
-        gpu.mem_tmp_ptr = gpu::mgm::memalloc_device(gpu.mem_tmp_size);
+        gpu.blag_resource = std::make_unique<blocking_limited_async_gpu_allocator_resource>(limit, gpu.queues);
+        gpu.ators_blag.resize(gpu.n_queues+1);
+        for(size_t qi = 0; qi <= gpu.n_queues; qi++) {
+            gpu.ators_blag[qi] = std::make_unique<AllocatorBLAG_new>(*gpu.blag_resource, qi);
+        }
+        gpu.main_ator_blag = gpu.ators_blag[gpu.n_queues].get();
     }
 
     eslog::info(" = ----------------------------------------------------------------------------------------- = \n");

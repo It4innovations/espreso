@@ -120,7 +120,7 @@ void dualop_explicit_applicator<T,I>::preprocess()
 
     Allocator_new * ator_target = nullptr;
     if(apply_target == 'C') ator_target = (use_gpu ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton());
-    if(apply_target == 'G') ator_target = fetigpu->ators_persistent[0].get();
+    if(apply_target == 'G') ator_target = fetigpu->main_ator_persistent;
 
     D2C = MultiVectorDenseData_new<I,I>::convert_from(*D2C_old, ator_host);
     offsets = D2C.offsets;
@@ -144,8 +144,7 @@ void dualop_explicit_applicator<T,I>::preprocess()
     if(apply_target == 'G') {
         d_D2C.set(D2C.num_vectors, D2C.size, ator_target);
         d_D2C.alloc();
-        gpu::mgm::queue_async_barrier({fetigpu->queues[0]}, {fetigpu->main_q});
-        gpu::mgm::copy_submit(fetigpu->main_q, D2C, d_D2C);
+        gpu::mgm::copy_submit(*fetigpu->main_q, D2C, d_D2C);
     }
 
     if(apply_target == 'C') {
@@ -153,8 +152,8 @@ void dualop_explicit_applicator<T,I>::preprocess()
         std::copy_n(offsets, n_domains + 1, ys_vec.offsets);
     }
     if(apply_target == 'G') {
-        gpu::mgm::copy_submit(fetigpu->main_q, xs_vec.offsets, offsets, n_domains + 1);
-        gpu::mgm::copy_submit(fetigpu->main_q, ys_vec.offsets, xs_vec.offsets, n_domains + 1);
+        gpu::mgm::copy_submit(*fetigpu->main_q, xs_vec.offsets, offsets, n_domains + 1);
+        gpu::mgm::copy_submit(*fetigpu->main_q, ys_vec.offsets, xs_vec.offsets, n_domains + 1);
     }
 
     if(apply_target == 'G') {
@@ -189,30 +188,47 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
 
     stacktimer::push("dualop_apply_submit");
 
-    void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
-    size_t wss_gpu_tmp = fetigpu->mem_tmp_size;
+    std::unique_ptr<AllocatorArena_new> main_ator_ws_gpu_tmp;
 
-    AllocatorArena_new ator_ws_gpu_tmp(AllocatorGPU_new::get_singleton());
-    ator_ws_gpu_tmp.set(ws_gpu_tmp, wss_gpu_tmp);
-
-    Allocator_new * ator_tmp_target = nullptr;
-    if(apply_target == 'C') ator_tmp_target = AllocatorHostPinned_new::get_singleton();
-    if(apply_target == 'G') ator_tmp_target = &ator_ws_gpu_tmp;
+    Allocator_new * main_ator_tmp_target = nullptr;
+    if(apply_target == 'C') {
+        main_ator_tmp_target = AllocatorHostPinned_new::get_singleton();
+    }
+    if(apply_target == 'G') {
+        main_ator_ws_gpu_tmp = std::make_unique<AllocatorArena_new>(fetigpu->main_ator_blag);
+        main_ator_tmp_target = main_ator_ws_gpu_tmp.get();
+    }
 
     VectorDenseData_new<T> x_cluster_2;
     VectorDenseData_new<T> y_cluster_2;
-    if(need_copy_vectors) {
-        x_cluster_2.set(x_cluster.size, ator_tmp_target);
-        x_cluster_2.alloc();
-        y_cluster_2.set(y_cluster.size, ator_tmp_target);
-        y_cluster_2.alloc();
-    }
 
     VectorDenseView_new<T> * x_cluster_to_use = (need_copy_vectors ? &x_cluster_2 : &x_cluster);
     VectorDenseView_new<T> * y_cluster_to_use = (need_copy_vectors ? &y_cluster_2 : &y_cluster);
+
+    if(need_copy_vectors) {
+        x_cluster_2.set(x_cluster.size, main_ator_tmp_target);
+        y_cluster_2.set(y_cluster.size, main_ator_tmp_target);
+    }
+
+    size_t wss_gpu_tmp = 0;
+    if(need_copy_vectors && (apply_target == 'G')) {
+        wss_gpu_tmp += x_cluster_2.get_memory_impact();
+        wss_gpu_tmp += y_cluster_2.get_memory_impact();
+    }
+
+    void * ws_gpu_tmp = nullptr;
+    if(wss_gpu_tmp > 0) {
+        ws_gpu_tmp = fetigpu->main_ator_blag->alloc(wss_gpu_tmp);
+        main_ator_ws_gpu_tmp->set(ws_gpu_tmp, wss_gpu_tmp);
+    }
+
+    if(need_copy_vectors) {
+        x_cluster_2.alloc();
+        y_cluster_2.alloc();
+    }
     
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(fetigpu->main_q, x_cluster, x_cluster_2);
+        gpu::mgm::copy_submit(*fetigpu->main_q, x_cluster, x_cluster_2);
     }
 
     if(!timers_inner) stacktimer::disable();
@@ -265,9 +281,9 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     }
     if(apply_target == 'G') {
         // scatter
-        gpu::kernels::DCmap_scatter_new(fetigpu->main_q, *x_cluster_to_use, xs_vec, d_D2C);
+        gpu::kernels::DCmap_scatter_new(*fetigpu->main_q, *x_cluster_to_use, xs_vec, d_D2C);
 
-        gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
+        gpu::mgm::queue_async_barrier({*fetigpu->main_q}, fetigpu->queues);
 
         // apply
         #pragma omp parallel for schedule(static,1)
@@ -292,18 +308,18 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         }
 
         // zerofill y_cluster on device
-        gpu::mgm::memset_submit(fetigpu->main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
+        gpu::mgm::memset_submit(*fetigpu->main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
 
-        gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
+        gpu::mgm::queue_async_barrier(fetigpu->queues, {*fetigpu->main_q});
 
         // gather
-        gpu::kernels::DCmap_gather_new(fetigpu->main_q, *y_cluster_to_use, ys_vec, d_D2C);
+        gpu::kernels::DCmap_gather_new(*fetigpu->main_q, *y_cluster_to_use, ys_vec, d_D2C);
     }
 
     if(!timers_inner) stacktimer::enable();
 
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(fetigpu->main_q, y_cluster_2, y_cluster);
+        gpu::mgm::copy_submit(*fetigpu->main_q, y_cluster_2, y_cluster);
     }
 
     stacktimer::pop();
@@ -324,7 +340,17 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     }
     stacktimer::pop();
 
-    ator_ws_gpu_tmp.unset();
+    if(need_copy_vectors) {
+        x_cluster_2.free();
+        y_cluster_2.free();
+    }
+    if(apply_target == 'G') {
+        main_ator_ws_gpu_tmp->unset();
+    }
+    if(ws_gpu_tmp != nullptr) {
+        fetigpu->main_ator_blag->free(ws_gpu_tmp);
+        gpu::mgm::queue_wait(*fetigpu->main_q);
+    }
 
     stacktimer::pop();
 }
@@ -354,45 +380,59 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
     stacktimer::push("dualop_apply_submit");
 
-    void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
-    size_t wss_gpu_tmp = fetigpu->mem_tmp_size;
+    std::unique_ptr<AllocatorArena_new> main_ator_ws_gpu_tmp;
 
-    AllocatorArena_new ator_ws_gpu_tmp(AllocatorGPU_new::get_singleton());
-    ator_ws_gpu_tmp.set(ws_gpu_tmp, wss_gpu_tmp);
-
-    Allocator_new * ator_tmp_target = nullptr;
-    if(apply_target == 'C') ator_tmp_target = AllocatorHostPinned_new::get_singleton();
-    if(apply_target == 'G') ator_tmp_target = &ator_ws_gpu_tmp;
+    Allocator_new * main_ator_tmp_target = nullptr;
+    if(apply_target == 'C') {
+        main_ator_tmp_target = AllocatorHostPinned_new::get_singleton();
+    }
+    if(apply_target == 'G') {
+        main_ator_ws_gpu_tmp = std::make_unique<AllocatorArena_new>(fetigpu->main_ator_blag);
+        main_ator_tmp_target = main_ator_ws_gpu_tmp.get();
+    }
 
     MatrixDenseData_new<T> X_cluster_2;
     MatrixDenseData_new<T> Y_cluster_2;
-    if(need_copy_vectors) {
-        X_cluster_2.set(X_cluster.nrows, X_cluster.ncols, X_cluster.order, ator_tmp_target);
-        X_cluster_2.alloc();
-        Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_tmp_target);
-        Y_cluster_2.alloc();
-    }
+    MultiVectorDenseData_new<I,I> d_subdomain_rhs_filter;
 
     MatrixDenseView_new<T> * X_cluster_to_use = (need_copy_vectors ? &X_cluster_2 : &X_cluster);
     MatrixDenseView_new<T> * Y_cluster_to_use = (need_copy_vectors ? &Y_cluster_2 : &Y_cluster);
-    
+
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(fetigpu->main_q, X_cluster, X_cluster_2);
+        X_cluster_2.set(X_cluster.nrows, X_cluster.ncols, X_cluster.order, main_ator_tmp_target);
+        Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, main_ator_tmp_target);
     }
-
-    MultiVectorDenseData_new<I,I> d_subdomain_rhs_filter;
     if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
-        d_subdomain_rhs_filter.set(subdomain_rhs_filter->num_vectors, subdomain_rhs_filter->size, &ator_ws_gpu_tmp);
-        d_subdomain_rhs_filter.alloc();
-        gpu::mgm::copy_submit(fetigpu->main_q, *subdomain_rhs_filter, d_subdomain_rhs_filter);
+        d_subdomain_rhs_filter.set(subdomain_rhs_filter->num_vectors, subdomain_rhs_filter->size, main_ator_tmp_target);
     }
 
-    size_t cbmb_size = ator_ws_gpu_tmp.get_remaining_capacity();
-    void * cbmb_mem = ator_ws_gpu_tmp.alloc(cbmb_size);
-    AllocatorCBMB_new ator_gpu_cbmb(&ator_ws_gpu_tmp, cbmb_mem, cbmb_size);
+    size_t wss_main_gpu_tmp = 0;
+    if(need_copy_vectors && (apply_target == 'G')) {
+        wss_main_gpu_tmp += X_cluster_2.get_memory_impact();
+        wss_main_gpu_tmp += Y_cluster_2.get_memory_impact();
+    }
+    if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
+        wss_main_gpu_tmp += d_subdomain_rhs_filter.get_memory_impact();
+    }
 
-    std::vector<MatrixDenseData_new<T>> Xs_gpu;
-    std::vector<MatrixDenseData_new<T>> Ys_gpu;
+    void * ws_main_gpu_tmp = nullptr;
+    if(apply_target == 'G') {
+        ws_main_gpu_tmp = fetigpu->main_ator_blag->alloc(wss_main_gpu_tmp);
+        main_ator_ws_gpu_tmp->set(ws_main_gpu_tmp, wss_main_gpu_tmp);
+    }
+
+    if(need_copy_vectors) {
+        // TODO: this does not actually conform to the ator_blag contract
+        //   I allocate here, but free can only occur if other allocs and frees succeed. But the free should be inevitable.
+        X_cluster_2.alloc();
+        Y_cluster_2.alloc();
+        gpu::mgm::copy_submit(*fetigpu->main_q, X_cluster, X_cluster_2);
+    }
+
+    if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
+        d_subdomain_rhs_filter.alloc();
+        gpu::mgm::copy_submit(*fetigpu->main_q, *subdomain_rhs_filter, d_subdomain_rhs_filter);
+    }
 
     if(!timers_inner) stacktimer::disable();
 
@@ -442,11 +482,8 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
         }
     }
     if(apply_target == 'G') {
-        gpu::mgm::memset_submit(fetigpu->main_q, Y_cluster_to_use->vals, Y_cluster_to_use->get_size_primary() * Y_cluster_to_use->ld * sizeof(T), 0);
-        gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
-
-        Xs_gpu.resize(n_domains);
-        Ys_gpu.resize(n_domains);
+        gpu::mgm::memset_submit(*fetigpu->main_q, Y_cluster_to_use->vals, Y_cluster_to_use->get_size_primary() * Y_cluster_to_use->ld * sizeof(T), 0);
+        gpu::mgm::queue_async_barrier({*fetigpu->main_q}, fetigpu->queues);
 
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
@@ -467,11 +504,12 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 my_width = my_rhs_filter.size;
             }
 
-            MatrixDenseData_new<T> & X = Xs_gpu[di];
-            MatrixDenseData_new<T> & Y = Ys_gpu[di];
+            AllocatorArena_new ator_tmp(fetigpu->ators_blag[qi].get());
 
-            X.set(n_dofs_interface, my_width, X_cluster_to_use->order, &ator_gpu_cbmb);
-            Y.set(n_dofs_interface, my_width, Y_cluster_to_use->order, &ator_gpu_cbmb);
+            MatrixDenseData_new<T> X;
+            MatrixDenseData_new<T> Y;
+            X.set(n_dofs_interface, my_width, X_cluster_to_use->order, &ator_tmp);
+            Y.set(n_dofs_interface, my_width, Y_cluster_to_use->order, &ator_tmp);
 
             std::unique_ptr<gpu::operations::hemm_ddnx_ddny_ddnz<T>> op_hemm;
             std::unique_ptr<gpu::operations::gemm_ddnx_ddny_ddnz<T>> op_gemm;
@@ -498,43 +536,47 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 wss_tmp_ghemm = op_gemm->get_wss_tmp_perform();
             }
 
-            void * ws_tmp_ghemm = nullptr;
-            ator_gpu_cbmb.resource.do_transaction([&](){
+            size_t wss_tmp = 0;
+            wss_tmp += X.get_memory_impact();
+            wss_tmp += Y.get_memory_impact();
+            wss_tmp += wss_tmp_ghemm;
+
+            fetigpu->ators_blag[qi]->scope(wss_tmp, [&](void * ws_tmp){
+                ator_tmp.set(ws_tmp, wss_tmp);
+
                 X.alloc();
                 Y.alloc();
-                ws_tmp_ghemm = ator_gpu_cbmb.alloc(wss_tmp_ghemm);
-            });
-            AllocatorSinglePointer_new ator_tmp_ghemm(&ator_gpu_cbmb, ws_tmp_ghemm, wss_tmp_ghemm);
+                void * ws_tmp_ghemm = ator_tmp.alloc(wss_tmp_ghemm);
+                AllocatorSinglePointer_new ator_tmp_ghemm(fetigpu->ators_blag[qi].get(), ws_tmp_ghemm, wss_tmp_ghemm);
 
-            VectorDenseView_new<I> d_my_D2C;
-            d_my_D2C.set_view(n_dofs_interface, d_D2C.vals + offsets[di], d_D2C.ator);
+                VectorDenseView_new<I> d_my_D2C;
+                d_my_D2C.set_view(n_dofs_interface, d_D2C.vals + offsets[di], d_D2C.ator);
 
-            gpu::operations::submatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, X_cluster_to_use, &X, &d_my_D2C, my_rhs_filter_ptr);
+                gpu::operations::submatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, X_cluster_to_use, &X, &d_my_D2C, my_rhs_filter_ptr);
 
-            if(is_hermitian<T>(F_to_use->prop.symm)) {
-                op_hemm->perform_submit(&ator_tmp_ghemm);
-            }
-            else {
-                op_gemm->perform_submit(&ator_tmp_ghemm);
-            }
+                if(is_hermitian<T>(F_to_use->prop.symm)) {
+                    op_hemm->perform_submit(&ator_tmp_ghemm);
+                }
+                else {
+                    op_gemm->perform_submit(&ator_tmp_ghemm);
+                }
 
-            gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, &Y, Y_cluster_to_use, &d_my_D2C, my_rhs_filter_ptr, gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::mode::accumulate_atomic);
+                gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, &Y, Y_cluster_to_use, &d_my_D2C, my_rhs_filter_ptr, gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::mode::accumulate_atomic);
 
-            gpu::mgm::submit_host_function(q, [&,ws_tmp_ghemm,di](){
-                Xs_gpu[di].free();
-                Ys_gpu[di].free();
-                void * ws_tmp_ghemm_ = ws_tmp_ghemm;
-                ator_gpu_cbmb.free(ws_tmp_ghemm_);
+                X.free();
+                Y.free();
+                ator_tmp.free(ws_tmp_ghemm);
+                ator_tmp.unset();
             });
         }
+
+        gpu::mgm::queue_async_barrier(fetigpu->queues, {*fetigpu->main_q});
     }
 
     if(!timers_inner) stacktimer::enable();
 
-    gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
-
     if(need_copy_vectors) {
-        gpu::mgm::copy_submit(fetigpu->main_q, Y_cluster_2, Y_cluster);
+        gpu::mgm::copy_submit(*fetigpu->main_q, Y_cluster_2, Y_cluster);
     }
 
     stacktimer::pop();
@@ -555,7 +597,20 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     }
     stacktimer::pop();
 
-    ator_ws_gpu_tmp.unset();
+    if(need_copy_vectors) {
+        X_cluster_2.free();
+        Y_cluster_2.free();
+    }
+    if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
+        d_subdomain_rhs_filter.free();
+    }
+    if(apply_target == 'G') {
+        fetigpu->main_ator_blag->free(ws_main_gpu_tmp);
+        gpu::mgm::queue_wait(fetigpu->queues[0]);
+    }
+    if(apply_target == 'G') {
+        main_ator_ws_gpu_tmp->unset();
+    }
 
     stacktimer::pop();
 }

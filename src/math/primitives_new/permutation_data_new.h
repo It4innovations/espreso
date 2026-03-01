@@ -19,6 +19,7 @@ public:
     using PermutationView_new<T>::src_to_dst;
     using PermutationView_new<T>::was_set;
     using VectorBase_new::size;
+    bool allocated = false;
 public:
     PermutationData_new() = default;
     PermutationData_new(const PermutationData_new &) = delete;
@@ -31,6 +32,7 @@ public:
     {
         if(this != &other) {
             std::swap(*static_cast<PermutationView_new<T>*>(this), *static_cast<PermutationView_new<T>*>(&other));
+            std::swap(this->allocated, other.allocated);
             other.free();
         }
         return *this;
@@ -51,17 +53,19 @@ public:
     {
         if(!was_set) eslog::error("permutation has not been set\n");
         if(ator == nullptr) eslog::error("permutation has not been set\n");
-        if(dst_to_src != nullptr || src_to_dst != nullptr) eslog::error("permutation already contains data\n");
+        if(allocated) eslog::error("permutation already contains data\n");
         if(size > 0) {
             dst_to_src = ator->template alloc<T>(size);
             src_to_dst = ator->template alloc<T>(size);
         }
+        allocated = true;
     }
     void free()
     {
-        if(ator != nullptr) {
+        if(allocated) {
             ator->free(dst_to_src);
             ator->free(src_to_dst);
+            allocated = false;
         }
     }
     void clear()
