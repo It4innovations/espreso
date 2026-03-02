@@ -22,6 +22,7 @@ public:
     using MatrixBase_new::nrows;
     using MatrixBase_new::ncols;
     using MatrixBase_new::prop;
+    bool allocated = false;
 public:
     MatrixDenseData_new() = default;
     MatrixDenseData_new(const MatrixDenseData_new &) = delete;
@@ -34,6 +35,7 @@ public:
     {
         if(this != &other) {
             std::swap(*static_cast<MatrixDenseView_new<T>*>(this), *static_cast<MatrixDenseView_new<T>*>(&other));
+            std::swap(this->allocated, other.allocated);
             other.free();
         }
         return *this;
@@ -60,15 +62,17 @@ public:
     {
         if(!was_set) eslog::error("matrix has not been set\n");
         if(ator == nullptr) eslog::error("matrix data has not been set\n");
-        if(vals != nullptr) eslog::error("matrix is already allocated\n");
+        if(allocated) eslog::error("matrix is already allocated\n");
         if(nrows > 0 && ncols > 0) {
             vals = ator->template alloc<T>(this->get_size_primary() * ld);
         }
+        allocated = true;
     }
     void free()
     {
-        if(ator != nullptr) {
+        if(allocated) {
             ator->free(vals);
+            allocated = false;
         }
     }
     void clear()

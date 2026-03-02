@@ -375,7 +375,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
     MatrixDenseView_new<T> * X_cluster_to_use = (need_copy_vectors ? &X_cluster_2 : &X_cluster);
     MatrixDenseView_new<T> * Y_cluster_to_use = (need_copy_vectors ? &Y_cluster_2 : &Y_cluster);
-    
+
     if(need_copy_vectors) {
         gpu::mgm::copy_submit(fetigpu->main_q, X_cluster, X_cluster_2);
     }
@@ -527,11 +527,11 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
                 ator_gpu_cbmb.free(ws_tmp_ghemm_);
             });
         }
+
+        gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
     }
 
     if(!timers_inner) stacktimer::enable();
-
-    gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
 
     if(need_copy_vectors) {
         gpu::mgm::copy_submit(fetigpu->main_q, Y_cluster_2, Y_cluster);

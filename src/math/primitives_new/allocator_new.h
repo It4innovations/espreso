@@ -164,6 +164,7 @@ private:
     size_t capacity = 0;
     size_t curr_used = 0;
     size_t align_B;
+    bool is_set = false;
 public:
     AllocatorArena_new(Allocator_new * origin_ator_) : origin_ator(origin_ator_)
     {
@@ -176,12 +177,13 @@ public:
     virtual ~AllocatorArena_new() {}
     void set(void * ptr_, size_t capacity_)
     {
-        if(start_ptr != nullptr) eslog::error("arena allocator has already been set\n");
+        if(is_set) eslog::error("arena allocator has already been set\n");
         if((uintptr_t)ptr_ % align_B != 0) eslog::error("arena buffer pointer must be a multiple of align\n");
 
         start_ptr = (char*)ptr_;
         capacity = capacity_;
         curr_used = 0;
+        is_set = true;
     }
     void clear()
     {
@@ -190,14 +192,14 @@ public:
     void unset()
     {
         start_ptr = nullptr;
+        is_set = false;
     }
     void * alloc(size_t num_bytes) override
     {
-        if(num_bytes == 0) return nullptr;
-        if(start_ptr == nullptr) eslog::error("arena allocator has not been set yet\n");
+        if(!is_set) eslog::error("arena allocator has not been set yet\n");
 
         char * ptr = nullptr;
-        #pragma omp critical(espreso_AllocatorArena_new_alloc)
+        if(num_bytes > 0)
         {
             ptr = start_ptr + curr_used;
             curr_used += num_bytes;
@@ -210,6 +212,8 @@ public:
     }
     void free(void * & ptr) override
     {
+        if(!is_set) eslog::error("arena allocator has not been set yet\n");
+
         ptr = nullptr;
     }
     bool is_data_accessible_cpu() override
@@ -232,6 +236,16 @@ public:
     {
         return utils::round_down(capacity - curr_used, align_B);
     }
+    template<typename F>
+    static void alloc_from_with_scope(Allocator_new * origin_ator, size_t num_bytes, F f)
+    {
+        void * ptr = origin_ator->alloc(num_bytes);
+        {
+            AllocatorArena_new ator(origin_ator, ptr, num_bytes);
+            f(ator);
+        }
+        origin_ator->free(ptr);
+    }
 };
 
 
@@ -243,6 +257,7 @@ private:
     void * pointer = nullptr;
     size_t capacity = 0;
     size_t align_B;
+    bool is_set = false;
 public:
     AllocatorSinglePointer_new(Allocator_new * origin_ator_) : origin_ator(origin_ator_)
     {
@@ -255,27 +270,32 @@ public:
     virtual ~AllocatorSinglePointer_new() {}
     void set(void * ptr_, size_t capacity_)
     {
-        if(pointer != nullptr) eslog::error("singlepointer allocator has already been set\n");
+        if(is_set) eslog::error("singlepointer allocator has already been set\n");
         if((uintptr_t)ptr_ % align_B != 0) eslog::error("singlepointer buffer pointer must be a multiple of align\n");
 
         pointer = ptr_;
         capacity = capacity_;
+        is_set = true;
     }
     void unset()
     {
         pointer = nullptr;
+        is_set = false;
     }
     void * alloc(size_t num_bytes) override
     {
-        if(num_bytes == 0) return nullptr;
-        if(pointer == nullptr) eslog::error("singlepointer allocator has not been set yet\n");
+        if(!is_set) eslog::error("singlepointer allocator has not been set yet\n");
+
         if(num_bytes > capacity) {
             eslog::error("singlepointer allocator exceeded its capacity (%zu > %zu)\n", num_bytes, capacity);
         }
+
         return pointer;
     }
     void free(void * & ptr) override
     {
+        if(!is_set) eslog::error("singlepointer allocator has not been set yet\n");
+
         ptr = nullptr;
     }
     bool is_data_accessible_cpu() override
@@ -297,6 +317,17 @@ public:
     size_t get_capacity()
     {
         return capacity;
+    }
+public:
+    template<typename F>
+    static void alloc_from_with_scope(Allocator_new * origin_ator, size_t num_bytes, F f)
+    {
+        void * ptr = origin_ator->alloc(num_bytes);
+        {
+            AllocatorSinglePointer_new ator(origin_ator, ptr, num_bytes);
+            f(ator);
+        }
+        origin_ator->free(ptr);
     }
 };
 

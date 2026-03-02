@@ -113,10 +113,12 @@ bool FETI<T>::set(const step::Step &step)
         size_t mem_capacity = gpu::mgm::get_device_memory_capacity();
         size_t reserve = (mem_capacity * 5) / 100; // TODO configurable
         size_t mem_free_size = gpu::mgm::get_device_memory_free();
-        if(reserve >= mem_free_size) {
-            eslog::error("not enough free gpu memory, decrease reserve size\n");
+        if(reserve >= mem_free_size / 2) {
+            gpu.mem_tmp_size = mem_free_size / 2;
+        } else {
+            gpu.mem_tmp_size = mem_free_size - reserve;
         }
-        gpu.mem_tmp_size = utils::round_down(mem_free_size - reserve, gpu::mgm::get_natural_pitch_align());
+        gpu.mem_tmp_size = utils::round_down(gpu.mem_tmp_size, gpu::mgm::get_natural_pitch_align());
         gpu.mem_tmp_ptr = gpu::mgm::memalloc_device(gpu.mem_tmp_size);
     }
 

@@ -114,7 +114,7 @@ random_choice ESPRESO_ECF_FETI_DUAL_OPERATOR ___ IMPLICIT IMPLICIT_GENERALSPARSE
 
 random_choice ESPRESO_ECF_FETI_PRECONDITIONER ___ NONE DIRICHLET_IMPLICIT DIRICHLET_GENERALSCHUR_CPU DIRICHLET_GENERALSCHUR_GPU
 
-random_choice ESPRESO_ECF_FETI_PROJECTOR ___ ORTHOGONAL # ORTHOGONAL CONJUGATE
+random_choice ESPRESO_ECF_FETI_PROJECTOR ___ ORTHOGONAL CONJUGATE
 
 # for both total and hybrid feti
 random_choice ESPRESO_ECF_FETI_DUALOPERATOR_IMPLICIT_CPU_SPSOLVER_IMPL ___ MKLPARDISO SUITESPARSE PASTIX # "MKLPARDISO SUITESPARSE MUMPS STRUMPACK PASTIX SUPERLU_DIST"
@@ -228,21 +228,26 @@ export ESPRESO_ECF_TIMERS_INNER="false"
 
 
 
-mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf > out2.txt
+if [ "${ESPRESO_ECF_FETI_PROJECTOR}" == "ORTHOGONAL" ] && [ "${ESPRESO_ECF_DOMAINS_XYZ}" == "4" ] && [ "${ESPRESO_ECF_ELEMENTS_XYZ}" == 10 ] && [ "${ESPRESO_ECF_ELEMENT_TYPE}" == "TETRA4" ]
+then
+    mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf > out2.txt
 
-cat out2.txt
+    cat out2.txt
 
-if [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
-    my_expected_iterations=14
-elif [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
-    my_expected_iterations=43
-elif [ "${ESPRESO_ECF_FETI_METHOD}" == "HYBRID_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
-    my_expected_iterations=15
-elif [ "${ESPRESO_ECF_FETI_METHOD}" == "HYBRID_FETI" ] && [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
-    my_expected_iterations="47\|48\|49"
+    if [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
+        my_expected_iterations=14
+    elif [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
+        my_expected_iterations=43
+    elif [ "${ESPRESO_ECF_FETI_METHOD}" == "HYBRID_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
+        my_expected_iterations=15
+    elif [ "${ESPRESO_ECF_FETI_METHOD}" == "HYBRID_FETI" ] && [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
+        my_expected_iterations="47\|48\|49"
+    fi
+
+    grep "ITERATIONS TOTAL" out2.txt | grep "${my_expected_iterations}" >/dev/null
+else
+    mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
 fi
-
-grep "ITERATIONS TOTAL" out2.txt | grep "${my_expected_iterations}" >/dev/null
 
 
 

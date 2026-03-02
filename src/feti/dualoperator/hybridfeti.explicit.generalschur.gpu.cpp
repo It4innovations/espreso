@@ -212,14 +212,14 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
+            data.op_sc->perform_1_submit();
+
             stacktimer::push("update_cbmba_allocation");
             size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
             void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
             AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
             stacktimer::pop();
 
-
-            data.op_sc->perform_1_submit();
             data.op_sc->perform_2_submit(&ator_tmp);
 
             gpu::mgm::submit_host_function(q, [&,ws_tmp](){
