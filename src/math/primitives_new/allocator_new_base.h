@@ -42,20 +42,6 @@ public:
     {
         free((void*&)ptr);
     }
-    template<typename F>
-    void scope(size_t num_bytes, F f)
-    {
-        void * ptr = this->alloc(num_bytes);
-        f(ptr);
-        this->free(ptr);
-    }
-    template<typename F>
-    void scope_fake(size_t num_bytes, F f)
-    {
-        this->fake_alloc(num_bytes);
-        f();
-        this->fake_free(num_bytes);
-    }
 };
 
 

@@ -18,7 +18,6 @@ public:
     using VectorDenseView_new<T>::vals;
     using VectorDenseView_new<T>::was_set;
     using VectorBase_new::size;
-    bool allocated = false;
 public:
     VectorDenseData_new() = default;
     VectorDenseData_new(const VectorDenseData_new &) = delete;
@@ -31,7 +30,6 @@ public:
     {
         if(this != &other) {
             std::swap(*static_cast<VectorDenseView_new<T>*>(this), *static_cast<VectorDenseView_new<T>*>(&other));
-            std::swap(this->allocated, other.allocated);
             other.free();
         }
         return *this;
@@ -52,17 +50,15 @@ public:
     {
         if(!was_set) eslog::error("vector has not been set\n");
         if(ator == nullptr) eslog::error("vector has not been set\n");
-        if(allocated) eslog::error("vector already contains data\n");
+        if(vals != nullptr) eslog::error("vector already contains data\n");
         if(size > 0) {
             vals = ator->template alloc<T>(size);
         }
-        allocated = true;
     }
     void free()
     {
-        if(allocated) {
+        if(ator != nullptr) {
             ator->free(vals);
-            allocated = false;
         }
     }
     void clear()

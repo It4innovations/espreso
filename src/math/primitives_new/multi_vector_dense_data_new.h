@@ -22,7 +22,6 @@ public:
     using MultiVectorDenseView_new<T,I>::vals;
     using MultiVectorDenseView_new<T,I>::was_set;
     using VectorBase_new::size;
-    bool allocated = false;
 public:
     MultiVectorDenseData_new() = default;
     MultiVectorDenseData_new(const MultiVectorDenseData_new &) = delete;
@@ -35,7 +34,6 @@ public:
     {
         if(this != &other) {
             std::swap(*static_cast<MultiVectorDenseView_new<T,I>*>(this), *static_cast<MultiVectorDenseView_new<T,I>*>(&other));
-            std::swap(this->allocated, other.allocated);
             other.free();
         }
         return *this;
@@ -57,19 +55,17 @@ public:
     {
         if(!was_set) eslog::error("multivector has not been set\n");
         if(ator == nullptr) eslog::error("multivector has not been set\n");
-        if(allocated) eslog::error("multivector already contains data\n");
+        if(vals != nullptr) eslog::error("multivector already contains data\n");
         if(size > 0) {
             vals = ator->template alloc<T>(size);
         }
         offsets = ator->template alloc<I>(num_vectors + 1);
-        allocated = true;
     }
     void free()
     {
-        if(allocated) {
+        if(ator != nullptr) {
             ator->free(vals);
             ator->free(offsets);
-            allocated = false;
         }
     }
     void clear()

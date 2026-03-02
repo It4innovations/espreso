@@ -24,7 +24,6 @@ public:
     using MatrixBase_new::nrows;
     using MatrixBase_new::ncols;
     using MatrixBase_new::prop;
-    bool allocated = false;
 public:
     MatrixCsxData_new() = default;
     MatrixCsxData_new(const MatrixCsxData_new &) = delete;
@@ -37,7 +36,6 @@ public:
     {
         if(this != &other) {
             std::swap(*static_cast<MatrixCsxView_new<T,I>*>(this), *static_cast<MatrixCsxView_new<T,I>*>(&other));
-            std::swap(this->allocated, other.allocated);
             other.free();
         }
         return *this;
@@ -61,21 +59,19 @@ public:
     {
         if(!was_set) eslog::error("matrix has not been set\n");
         if(ator == nullptr) eslog::error("matrix data has not been set\n");
-        if(allocated) eslog::error("matrix is already allocated\n");
+        if(vals != nullptr) eslog::error("matrix is already allocated\n");
         ptrs = ator->template alloc<I>(this->get_size_primary() + 1);
         if(nnz > 0) {
             idxs = ator->template alloc<I>(nnz);
             vals = ator->template alloc<T>(nnz);
         }
-        allocated = true;
     }
     void free()
     {
-        if(allocated) {
+        if(ator != nullptr) {
             ator->free(ptrs);
             ator->free(idxs);
             ator->free(vals);
-            allocated = false;
         }
     }
     void clear()
