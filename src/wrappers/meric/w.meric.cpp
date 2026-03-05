@@ -39,22 +39,18 @@ void MERICWrapper::finish()
 
 void MERICWrapper::init()
 {
-	printf("MERIC::init\n");
 }
 
 void MERICWrapper::start(const char* region)
 {
-	printf("MERIC::start[%s]\n", region);
 }
 
 void MERICWrapper::end(const char* region)
 {
-	printf("MERIC::end[%s]\n", region);
 }
 
 void MERICWrapper::finish()
 {
-	printf("MERIC::finish\n");
 }
 
 #endif
