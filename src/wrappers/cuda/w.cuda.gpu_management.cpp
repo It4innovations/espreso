@@ -173,16 +173,66 @@ namespace mgm {
         CHECK(cudaFreeHost(ptr));
     }
 
-    void * memalloc_device_async(queue & q, size_t num_bytes)
+    void * memalloc_device_async(queue & q, size_t num_bytes, mempool * mp)
     {
         void * ptr = nullptr;
-        CHECK(cudaMallocAsync(&ptr, num_bytes, q->stream));
+        if(mp == nullptr) {
+            CHECK(cudaMallocAsync(&ptr, num_bytes, q->stream));
+        } else {
+            CHECK(cudaMallocFromPoolAsync(&ptr, num_bytes, (*mp)->mp, q->stream));
+        }
         return ptr;
     }
 
     void memfree_device_async(queue & q, void * ptr)
     {
         CHECK(cudaFreeAsync(ptr, q->stream));
+        CHECK(cudaStreamSynchronize(q->stream)); // workaround for the memory pool fragmentation and growing issue
+    }
+
+    void memalloc_device_async_mempool_grow(mempool * mp)
+    {
+        size_t threshold = std::numeric_limits<size_t>::max();
+        if(mp == nullptr) {
+            cudaMemPool_t mempool;
+            CHECK(cudaDeviceGetDefaultMemPool(&mempool, current_device->gpu_idx));
+            CHECK(cudaMemPoolSetAttribute(mempool, cudaMemPoolAttrReleaseThreshold, &threshold));
+        } else {
+            CHECK(cudaMemPoolSetAttribute((*mp)->mp, cudaMemPoolAttrReleaseThreshold, &threshold));
+        }
+    }
+
+    void memalloc_device_async_mempool_shrink(mempool * mp)
+    {
+        size_t threshold = 0;
+        if(mp == nullptr) {
+            cudaMemPool_t mempool;
+            CHECK(cudaDeviceGetDefaultMemPool(&mempool, current_device->gpu_idx));
+            CHECK(cudaMemPoolSetAttribute(mempool, cudaMemPoolAttrReleaseThreshold, &threshold));
+        } else {
+            CHECK(cudaMemPoolSetAttribute((*mp)->mp, cudaMemPoolAttrReleaseThreshold, &threshold));
+        }
+    }
+
+    void mempool_create(mempool & mp)
+    {
+        mp = std::make_shared<gpu::mgm::_mempool>();
+        cudaMemPoolProps props{};
+        props.allocType = cudaMemAllocationTypePinned;
+        props.location.type = cudaMemLocationTypeDevice;
+        props.location.id = current_device->gpu_idx;
+        CHECK(cudaMemPoolCreate(&mp->mp, &props));
+        int zero = 0;
+        int one = 1;
+        CHECK(cudaMemPoolSetAttribute(mp->mp, cudaMemPoolReuseFollowEventDependencies, &zero));
+        CHECK(cudaMemPoolSetAttribute(mp->mp, cudaMemPoolReuseAllowOpportunistic, &one));
+        CHECK(cudaMemPoolSetAttribute(mp->mp, cudaMemPoolReuseAllowInternalDependencies, &zero));
+    }
+
+    void mempool_destroy(mempool & mp)
+    {
+        CHECK(cudaMemPoolDestroy(mp->mp));
+        mp.reset();
     }
 
     void submit_host_function(queue & q, const std::function<void(void)> & f)

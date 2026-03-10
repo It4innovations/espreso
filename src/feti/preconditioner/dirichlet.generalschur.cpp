@@ -68,6 +68,10 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
 
     domain_data.resize(n_domains);
 
+    if(assemble_apply_where == 'G') {
+        feti.gpu.glag_resource->begin_usage();
+    }
+
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
@@ -206,6 +210,10 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
+
+    if(assemble_apply_where == 'G') {
+        feti.gpu.glag_resource->end_usage();
+    }
 
     if(assemble_apply_where == 'G') {
         gpu::mgm::device_wait();

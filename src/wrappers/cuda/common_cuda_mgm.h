@@ -44,6 +44,11 @@ namespace mgm {
         cudaStream_t stream;
     };
 
+    struct _mempool
+    {
+        cudaMemPool_t mp;
+    };
+
 }
 }
 }

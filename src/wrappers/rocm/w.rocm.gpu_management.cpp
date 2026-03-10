@@ -172,16 +172,66 @@ namespace mgm {
         CHECK(hipHostFree(ptr));
     }
 
-    void * memalloc_device_async(queue & q, size_t num_bytes)
+    void * memalloc_device_async(queue & q, size_t num_bytes, mempool * mp)
     {
         void * ptr = nullptr;
-        CHECK(hipMallocAsync(&ptr, num_bytes, q->stream));
+        if(mp == nullptr) {
+            CHECK(hipaMallocAsync(&ptr, num_bytes, q->stream));
+        } else {
+            CHECK(hipaMallocFromPoolAsync(&ptr, num_bytes, (*mp)->mp, q->stream));
+        }
         return ptr;
     }
 
     void memfree_device_async(queue & q, void * ptr)
     {
         CHECK(hipFreeAsync(ptr, q->stream));
+        CHECK(hipStreamSynchronize(q->stream)); // workaround for the memory pool fragmentation issue
+    }
+
+    void memalloc_device_async_mempool_grow(mempool * mp)
+    {
+        size_t threshold = std::numeric_limits<size_t>::max();
+        if(mp == nullptr) {
+            hipMemPool_t mempool;
+            CHECK(hipDeviceGetDefaultMemPool(&mempool, current_device->gpu_idx));
+            CHECK(hipMemPoolSetAttribute(mempool, hipMemPoolAttrReleaseThreshold, &threshold));
+        } else {
+            CHECK(hipMemPoolSetAttribute((*mp)->mp, hipMemPoolAttrReleaseThreshold, &threshold));
+        }
+    }
+
+    void memalloc_device_async_mempool_shrink(mempool * mp)
+    {
+        size_t threshold = 0;
+        if(mp == nullptr) {
+            hipMemPool_t mempool;
+            CHECK(hipDeviceGetDefaultMemPool(&mempool, current_device->gpu_idx));
+            CHECK(hipMemPoolSetAttribute(mempool, hipMemPoolAttrReleaseThreshold, &threshold));
+        } else {
+            CHECK(hipMemPoolSetAttribute((*mp)->mp, hipMemPoolAttrReleaseThreshold, &threshold));
+        }
+    }
+
+    void mempool_create(mempool & mp)
+    {
+        mp = std::make_shared<gpu::mgm::_mempool>();
+        hipMemPoolProps props{};
+        props.allocType = hipMemAllocationTypePinned;
+        props.location.type = hipMemLocationTypeDevice;
+        props.location.id = current_device->gpu_idx;
+        CHECK(hipMemPoolCreate(&mp->mp, &props));
+        int zero = 0;
+        int one = 1;
+        CHECK(hipMemPoolSetAttribute(mp->mp, hipMemPoolReuseFollowEventDependencies, &zero));
+        CHECK(hipMemPoolSetAttribute(mp->mp, hipMemPoolReuseAllowOpportunistic, &one));
+        CHECK(hipMemPoolSetAttribute(mp->mp, hipMemPoolReuseAllowInternalDependencies, &zero));
+    }
+
+    void mempool_destroy(mempool & mp)
+    {
+        CHECK(hipMemPoolDestroy(mp->mp));
+        mp.reset();
     }
 
     void submit_host_function(queue & q, const std::function<void(void)> & f)

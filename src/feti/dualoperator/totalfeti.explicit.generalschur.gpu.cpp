@@ -129,6 +129,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
 
     stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set preprocess");
     if(!cfg.inner_timers) stacktimer::disable();
+    feti.gpu.glag_resource->begin_usage();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
         size_t qi = di % n_queues;
@@ -154,6 +155,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
         data.op_sc->set_need_solve_A11(true);
         data.op_sc->preprocess_submit(feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
     }
+    feti.gpu.glag_resource->end_usage();
     gpu::mgm::device_wait();
     if(!cfg.inner_timers) stacktimer::enable();
     stacktimer::pop();

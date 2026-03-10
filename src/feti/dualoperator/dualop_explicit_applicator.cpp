@@ -324,6 +324,11 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     }
     stacktimer::pop();
 
+    if(need_copy_vectors) {
+        x_cluster_2.free();
+        y_cluster_2.free();
+    }
+
     ator_ws_gpu_tmp.unset();
 
     stacktimer::pop();
@@ -554,6 +559,14 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
         gpu::mgm::device_wait();
     }
     stacktimer::pop();
+
+    if(need_copy_vectors) {
+        X_cluster_2.free();
+        Y_cluster_2.free();
+    }
+    if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
+        d_subdomain_rhs_filter.free();
+    }
 
     ator_ws_gpu_tmp.unset();
 

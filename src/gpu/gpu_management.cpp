@@ -103,6 +103,8 @@ namespace mgm {
 
     struct _queue {};
 
+    struct _mempool {};
+
     device get_device_by_mpi(int /*mpi_rank*/, int /*mpi_size*/) { eslog::error("calling empty GPU wrapper.\n"); }
 
     void init_gpu(device & /*d*/) { eslog::error("calling empty GPU wrapper.\n"); }
@@ -137,9 +139,17 @@ namespace mgm {
 
     void memfree_hostpinned(void * /*ptr*/) {}
 
-    void * memalloc_device_async(queue & /*q*/, size_t /*num_bytes*/) { return nullptr; }
+    void * memalloc_device_async(queue & /*q*/, size_t /*num_bytes*/, mempool * /*mp*/) { return nullptr; }
 
     void memfree_device_async(queue & /*q*/, void * /*ptr*/) {}
+
+    void memalloc_device_async_mempool_grow(mempool * /*mp*/) {}
+
+    void memalloc_device_async_mempool_shrink(mempool * /*mp*/) {}
+
+    void mempool_create(mempool & /*mp*/) {}
+
+    void mempool_destroy(mempool & /*mp*/) {}
 
     void submit_host_function(queue & /*q*/, const std::function<void(void)> & /*f*/) {}
 

@@ -35,6 +35,11 @@ namespace mgm {
         hipStream_t stream;
     };
 
+    struct _mempool
+    {
+        hipMemPool_t mp;
+    };
+
 }
 }
 }

@@ -41,6 +41,9 @@ namespace mgm {
     struct _queue;
     using queue = std::shared_ptr<_queue>;
 
+    struct _mempool;
+    using mempool = std::shared_ptr<_mempool>;
+
     device get_device_by_mpi(int mpi_rank, int mpi_size);
 
     int _internal_get_local_gpu_idx(int device_count);
@@ -77,9 +80,17 @@ namespace mgm {
 
     void memfree_hostpinned(void * ptr);
 
-    void * memalloc_device_async(queue & q, size_t num_bytes);
+    void * memalloc_device_async(queue & q, size_t num_bytes, mempool * mp = nullptr);
 
     void memfree_device_async(queue & q, void * ptr);
+
+    void memalloc_device_async_mempool_grow(mempool * mp);
+
+    void memalloc_device_async_mempool_shrink(mempool * mp);
+
+    void mempool_create(mempool & mp);
+
+    void mempool_destroy(mempool & mp);
 
     void submit_host_function(queue & q, const std::function<void(void)> & f);
 

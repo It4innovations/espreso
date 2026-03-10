@@ -197,12 +197,32 @@ namespace mgm {
         free(ptr);
     }
 
-    void * memalloc_device_async(queue & q, size_t num_bytes)
+    void * memalloc_device_async(queue & q, size_t num_bytes, mempool * mp)
     {
         eslog::error("not supported yet, TODO implement\n");
     }
 
     void memfree_device_async(queue & q, void * ptr)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+    }
+
+    void memalloc_device_async_mempool_grow(mempool * mp)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+    }
+
+    void memalloc_device_async_mempool_shrink(mempool * mp)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+    }
+
+    void mempool_create(mempool & mp)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+    }
+
+    void mempool_destroy(mempool & mp)
     {
         eslog::error("not supported yet, TODO implement\n");
     }
