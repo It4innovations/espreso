@@ -232,10 +232,14 @@ void gemm(MatrixDenseView_new<T> & A, MatrixDenseView_new<T> & B, MatrixDenseVie
     auto trans_A = ((A.order == C.order) ? CblasNoTrans : CblasTrans);
     auto trans_B = ((B.order == C.order) ? CblasNoTrans : CblasTrans);
 
-    if constexpr(std::is_same_v<T, float>)                cblas_sgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols,  alpha, A.vals, A.ld, B.vals, B.ld,  beta, C.vals, C.ld);
-    if constexpr(std::is_same_v<T, double>)               cblas_dgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols,  alpha, A.vals, A.ld, B.vals, B.ld,  beta, C.vals, C.ld);
-    if constexpr(std::is_same_v<T, std::complex<float>>)  cblas_cgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols, &alpha, A.vals, A.ld, B.vals, B.ld, &beta, C.vals, C.ld);
-    if constexpr(std::is_same_v<T, std::complex<double>>) cblas_zgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols, &alpha, A.vals, A.ld, B.vals, B.ld, &beta, C.vals, C.ld);
+    size_t A_ld = ((A.ld == 0) ? 1 : A.ld);
+    size_t B_ld = ((B.ld == 0) ? 1 : B.ld);
+    size_t C_ld = ((C.ld == 0) ? 1 : C.ld);
+
+    if constexpr(std::is_same_v<T, float>)                cblas_sgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols,  alpha, A.vals, A_ld, B.vals, B_ld,  beta, C.vals, C_ld);
+    if constexpr(std::is_same_v<T, double>)               cblas_dgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols,  alpha, A.vals, A_ld, B.vals, B_ld,  beta, C.vals, C_ld);
+    if constexpr(std::is_same_v<T, std::complex<float>>)  cblas_cgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols, &alpha, A.vals, A_ld, B.vals, B_ld, &beta, C.vals, C_ld);
+    if constexpr(std::is_same_v<T, std::complex<double>>) cblas_zgemm(layout, trans_A, trans_B, C.nrows, C.ncols, A.ncols, &alpha, A.vals, A_ld, B.vals, B_ld, &beta, C.vals, C_ld);
 }
 
 template<typename T>

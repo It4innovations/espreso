@@ -63,9 +63,13 @@ void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePoi
     if(m == 0 || n == 0) {
         return;
     }
-    if(k == 0) { // fake pointers to they are not nullptr
+    if(k == 0) {
+        // fake pointers so they are not nullptr
         A_vals = (U*)sizeof(U);
         B_vals = (U*)sizeof(U);
+        // fake ld so they are not zero
+        if(A_ld == 0) A_ld = 1;
+        if(B_ld == 0) B_ld = 1;
     }
 
     if constexpr(std::is_same_v<T,float>)                CHECK(cublasSgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
