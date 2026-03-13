@@ -8,6 +8,7 @@ class ESPRESOTest:
 
     root = os.path.dirname(os.path.dirname(__file__))
     espreso = os.path.join(root, "build", "espreso")
+    dummycoupler = os.path.join(root, "build", "dummycoupler")
     env = dict(os.environ)
 
     env["OMPI_MCA_rmaps_base_oversubscribe"] = "1"
@@ -58,20 +59,6 @@ class ESPRESOTest:
         ESPRESOTest.external = False
 
     @staticmethod
-    def run_program(program):
-        ESPRESOTest._program = copy.deepcopy(program)
-        program.append("--OUTPUT::LOGGER=PARSER")
-        # program.append("--LOOP=CONDITIONS")
-        program.append("-ttt")
-        if not ESPRESOTest.store_results:
-            program.append("--OUTPUT::RESULTS_STORE_FREQUENCY=NEVER")
-            program.append("--OUTPUT::MODE=SYNC")
-
-        p = subprocess.Popen(program, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ESPRESOTest.path, env=ESPRESOTest.env)
-        output, error = p.communicate()
-        return (output.decode(), error.decode())
-
-    @staticmethod
     def run():
         if "PARALLEL_RUN" in os.environ:
             program = [ os.environ["PARALLEL_RUN"], "-n" ]
@@ -81,11 +68,60 @@ class ESPRESOTest:
         program.append(ESPRESOTest.espreso)
         program.extend([ "-c", os.path.join(ESPRESOTest.path, ESPRESOTest.ecf) ])
         program.extend(map(str, ESPRESOTest.args))
+        ESPRESOTest._program = copy.deepcopy(program)
+        program.append("--OUTPUT::LOGGER=PARSER")
+        program.append("-ttt")
+        if not ESPRESOTest.store_results:
+            program.append("--OUTPUT::RESULTS_STORE_FREQUENCY=NEVER")
+            program.append("--OUTPUT::MODE=SYNC")
 
-        output, error = ESPRESOTest.run_program(program)
+        p = subprocess.Popen(program, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ESPRESOTest.path, env=ESPRESOTest.env)
+        output, error = p.communicate()
+        output = output.decode()
+        error = error.decode()
+
         if error != "":
             ESPRESOTest.raise_error(error)
         return output
+
+    @staticmethod
+    def run_coupled():
+        if "PARALLEL_RUN" in os.environ:
+            mpi = [ os.environ["PARALLEL_RUN"], "-n" ]
+        else:
+            mpi = [ "mpirun", "-n" ]
+        dummycoupler = copy.deepcopy(mpi)
+        dummycoupler.append("1")
+        dummycoupler.append(ESPRESOTest.dummycoupler)
+        dummycoupler.extend([ "-c", os.path.join(ESPRESOTest.path, ESPRESOTest.ecf) ])
+        dummycoupler.extend(map(str, ESPRESOTest.args))
+
+        espreso = copy.deepcopy(mpi)
+        espreso.append(str(ESPRESOTest.processes))
+        espreso.append(ESPRESOTest.espreso)
+        espreso.extend([ "-c", os.path.join(ESPRESOTest.path, ESPRESOTest.ecf) ])
+        espreso.extend(map(str, ESPRESOTest.args))
+        ESPRESOTest._program = copy.deepcopy(espreso)
+        espreso.append("--OUTPUT::LOGGER=PARSER")
+        espreso.append("-ttt")
+        if not ESPRESOTest.store_results:
+            espreso.append("--OUTPUT::RESULTS_STORE_FREQUENCY=NEVER")
+            espreso.append("--OUTPUT::MODE=SYNC")
+
+        p1 = subprocess.Popen(dummycoupler, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ESPRESOTest.path, env=ESPRESOTest.env)
+        p2 = subprocess.Popen(espreso, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=ESPRESOTest.path, env=ESPRESOTest.env)
+        out1, err1 = p1.communicate()
+        out2, err2 = p2.communicate()
+        out1 = out1.decode()
+        err1 = err1.decode()
+        out2 = out2.decode()
+        err2 = err2.decode()
+
+        if err1 != "":
+            ESPRESOTest.raise_error(err1)
+        if err2 != "":
+            ESPRESOTest.raise_error(err2)
+        return out2
 
     @staticmethod
     def compare_emr(preset):

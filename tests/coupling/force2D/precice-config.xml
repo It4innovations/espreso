@@ -37,7 +37,6 @@
     <provide-mesh name="Solid-Mesh" />
     <write-data name="Displacement" mesh="Solid-Mesh" />
     <read-data name="Force" mesh="Solid-Mesh" />
-    <watch-point mesh="Solid-Mesh" name="Flap-Tip" coordinate="0.0;1" />
   </participant>
 
   <m2n:sockets acceptor="Fluid" connector="Solid" exchange-directory="." />
@@ -47,7 +46,7 @@
     <exchange data="Force" mesh="Solid-Mesh" from="Fluid" to="Solid" />
     <exchange data="Displacement" mesh="Solid-Mesh" from="Solid" to="Fluid" />
     <max-time-windows value="1" />
-    <time-window-size value="1" />
+    <time-window-size value="2" />
 
   </coupling-scheme:serial-explicit>
 </precice-configuration>

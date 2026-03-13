@@ -11,10 +11,6 @@ DEFAULT_ARGS {
 
   5        3;
   6       15;
-
-  7  SEQUENTIAL;
-  
-  8     0.01;
 }
 
 INPUT_TYPE              GENERATOR;
@@ -29,8 +25,6 @@ GENERATOR {
 
     LENGTH_X                  .1;
     LENGTH_Y                   2;
-
-#    PROJECTION_X    X - 0.2 * (1 - Y) * Y;
 
     NODES {
       X0   <0  , .1> <0 , 0> <0 , 0>;
@@ -53,12 +47,6 @@ GENERATOR {
   }
 }
 
-#INPUT {
-#  NOISE {
-#    X1 { Y [ARG8]; }
-#  }
-#}
-
 COUPLING {
   CONFIGURATION      precice-config.xml;
   SOLVER                          Solid;
@@ -79,11 +67,9 @@ COUPLING_DUMMY {
 
   EXCHANGE {
     Fluid-Mesh {
-      DISPLACEMENT;
-    }
-    Fluid-Mesh {
-      DUMMY_FUNCTION { X COORDINATE_X < 0.01 ? 1e2 * COORDINATE_Y : 0; }
+      DUMMY_FUNCTION { X COORDINATE_X < 0.01 ? 1e1 * COORDINATE_Y * TIME : 0; }
 
+      DISPLACEMENT;
       FORCE;
     }
   }
@@ -115,10 +101,10 @@ STRUCTURAL_MECHANICS {
 
   LOAD_STEPS_SETTINGS {
     1 {
-      DURATION_TIME     1;
+      DURATION_TIME     2;
       TYPE      TRANSIENT;
       MODE      NONLINEAR;
-      SOLVER       [ARG7];
+      SOLVER         FETI;
 
       TRANSIENT_SOLVER {
         TIME_STEP       1;
@@ -163,6 +149,12 @@ OUTPUT {
       REGION        ALL_NODES;
       STATISTICS          AVG;
       PROPERTY   DISPLACEMENT;
+    }
+
+    4 {
+      REGION        ALL_NODES;
+      STATISTICS          MAX;
+      PROPERTY          FORCE;
     }
   }
 }

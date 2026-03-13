@@ -1,0 +1,6 @@
+         ;          ;              ;    ALL_NODES   ;    ALL_NODES   ;    ALL_NODES   ;   ALL_NODES   ;
+loadstep ;  substep ;         time ;  DISPLACEMENT  ;  DISPLACEMENT  ;  DISPLACEMENT  ;     FORCE     ;
+         ;          ;              ;      <MIN>     ;      <MAX>     ;    <AVERAGE>   ;     <MAX>     ;
+
+       1 ;        1 ;     1.000000 ;   0.000000e+00 ;   1.401236e-01 ;   5.608332e-02 ;  2.000000e+01 ; 
+       1 ;        2 ;     2.000000 ;   0.000000e+00 ;   7.328442e-01 ;   2.955908e-01 ;  4.000000e+01 ; 

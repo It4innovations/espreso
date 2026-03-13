@@ -98,6 +98,12 @@ I4W_FETI:
   script:
     - sh tests/run.feti.sh
 
+I4W_COUPLING:
+  extends: I4W_INSTALL
+  needs: ["I4W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
+
 I8W_INSTALL:
   extends: .ws
   stage: INTEL_64
@@ -132,6 +138,12 @@ I8W_FETI:
   needs: ["I8W_INSTALL"]
   script:
     - sh tests/run.feti.sh
+
+I8W_COUPLING:
+  extends: I8W_INSTALL
+  needs: ["I8W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
 
 # ----------------------------------------------------------------------------------------------- #
 #                                    OPEN MPI + SUITESPARSE                                       #
@@ -172,6 +184,12 @@ F4W_FETI:
   script:
     - sh tests/run.feti.sh
 
+F4W_COUPLING:
+  extends: F4W_INSTALL
+  needs: ["F4W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
+
 F8W_INSTALL:
   extends: .ws
   stage: FOSS_64
@@ -206,6 +224,12 @@ F8W_FETI:
   needs: ["F8W_INSTALL"]
   script:
     - sh tests/run.feti.sh
+
+F8W_COUPLING:
+  extends: F8W_INSTALL
+  needs: ["F8W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
 
 # ----------------------------------------------------------------------------------------------- #
 #                                         OPEN MPI + MKL                                          #
@@ -246,6 +270,12 @@ M4W_FETI:
   script:
     - sh tests/run.feti.sh
 
+M4W_COUPLING:
+  extends: M4W_INSTALL
+  needs: ["M4W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
+
 M8W_INSTALL:
   extends: .ws
   stage: MKL_64
@@ -280,6 +310,12 @@ M8W_FETI:
   needs: ["M8W_INSTALL"]
   script:
     - sh tests/run.feti.sh
+
+M8W_COUPLING:
+  extends: M8W_INSTALL
+  needs: ["M8W_INSTALL"]
+  script:
+    - sh tests/run.coupling.sh
 
 # ----------------------------------------------------------------------------------------------- #
 #                                       COMPLEMENTARY SYSTEMS                                     #

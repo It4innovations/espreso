@@ -401,6 +401,8 @@ void Precice::dummy()
 {
     if (wrapper == nullptr) { return; }
 #ifdef HAVE_PRECICE
+    double time = 0;
+
     auto _write = [&] (const std::string &mesh, const std::string &data, const ECFExpressionVector &fnc, bool centers, int dim) {
         wrapper->mesh[mesh].buffer.resize(wrapper->mesh[mesh].ids.size() * dim, 0);
         if (centers) {
@@ -412,6 +414,7 @@ void Precice::dummy()
                 }
                 c /= enodes->size();
                 for (int d = 0; d < dim; ++d) {
+                    fnc.data[d].evaluator->getTime() = time;
                     fnc.data[d].evaluator->getCoordinateX() = c.x;
                     fnc.data[d].evaluator->getCoordinateY() = c.y;
                     fnc.data[d].evaluator->getCoordinateZ() = c.z;
@@ -423,6 +426,7 @@ void Precice::dummy()
             for (size_t n = 0; n < wrapper->surface->nodes->datatarray().size(); ++n) {
                 const Point &p = info::mesh->nodes->coordinates->datatarray()[wrapper->surface->nodes->datatarray()[n]];
                 for (int d = 0; d < dim; ++d) {
+                    fnc.data[d].evaluator->getTime() = time;
                     fnc.data[d].evaluator->getCoordinateX() = p.x;
                     fnc.data[d].evaluator->getCoordinateY() = p.y;
                     fnc.data[d].evaluator->getCoordinateZ() = p.z;
@@ -437,11 +441,13 @@ void Precice::dummy()
         wrapper->precice.readData(mesh, data, wrapper->mesh[mesh].ids, dt, wrapper->mesh[mesh].buffer);
     };
 
+
     while (wrapper->precice.isCouplingOngoing()) {
         if (wrapper->precice.requiresWritingCheckpoint()) {
             // checkpoint
         }
         double dt = wrapper->precice.getMaxTimeStepSize();
+        time += dt;
         for (auto data = wrapper->configuration.exchange.cbegin(); data != wrapper->configuration.exchange.cend(); ++data) {
             if (data->second.read.force)         { _write(data->first, "Force"      , data->second.dummy_function, data->second.centers, info::mesh->dimension); }
             if (data->second.read.pressure)      { _write(data->first, "Pressure"   , data->second.dummy_function, data->second.centers, 1); }
