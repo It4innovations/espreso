@@ -4,7 +4,7 @@ prefix="${1}"
 compiler_C="${2}"
 
 software_name="preCICE"
-version="3.1.2"
+version="3.2.0"
 software_dir_name="precice-${version}"
 
 
