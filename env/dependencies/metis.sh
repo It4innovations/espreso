@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}"
+prefix="${1}-${3}"
 compiler_C="${2}"
 metis_int_size="${3}"
 
