@@ -38,11 +38,10 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::set_range(size_t k_start_, size_t k
 
 
 template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitfactor<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
+void gpu_trsm_trirhs_chunk_splitfactor<T,I>::set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles have already been set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
     handle_dnblas = handle_dnblas_;
 
@@ -85,7 +84,7 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::set_h_X_rowtrails(VectorDenseView_n
 
 
 template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitfactor<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gpu_trsm_trirhs_chunk_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("gpu_trsm_trirhs_chunk_splitfactor::preprocess_submit");
 
@@ -136,23 +135,23 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::preprocess_submit(Allocator_new * a
     op_submatrix_d_X_bot.set_bounds(k_end, d_X->nrows, 0, rhs_end);
 
     op_trsm.set_config(cfg.trsm_factor_spdn);
-    op_trsm.set_handles(q, handle_spblas, handle_dnblas);
+    op_trsm.set_handles(handle_spblas, handle_dnblas);
     op_trsm.set_matrix_h_A(&h_sub_L_top_sp);
     op_trsm.set_matrix_d_X(&d_sub_X_top);
     op_trsm.set_matrix_d_B(&d_sub_X_top);
-    op_trsm.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    op_trsm.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_trsm.get_wss_tmp_perform());
 
     if(d_sub_X_bot.nrows > 0) {
         bool prune_rows = ((cfg.gemm_factor_prune == 'R') || (cfg.gemm_factor_prune == 'A'));
         bool prune_cols = ((cfg.gemm_factor_prune == 'C') || (cfg.gemm_factor_prune == 'A'));
         op_gemm.set_config(cfg.gemm_factor_spdn, prune_rows, prune_cols);
-        op_gemm.set_handles(q, handle_spblas, handle_dnblas);
+        op_gemm.set_handles(handle_spblas, handle_dnblas);
         op_gemm.set_matrix_h_A(&h_sub_L_bot_sp);
         op_gemm.set_matrix_d_B(&d_sub_X_top);
         op_gemm.set_matrix_d_C(&d_sub_X_bot);
         op_gemm.set_coefficients(T{-1}, T{1});
-        op_gemm.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_gemm.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_gemm.get_wss_tmp_perform());
     }
 
@@ -176,7 +175,7 @@ size_t gpu_trsm_trirhs_chunk_splitfactor<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_trsm_trirhs_chunk_splitfactor<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void gpu_trsm_trirhs_chunk_splitfactor<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_trsm_trirhs_chunk_splitfactor::perform_submit");
 
@@ -191,10 +190,10 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::perform_submit(AllocatorSinglePoint
 
     op_submatrix_d_X_bot.perform();
 
-    op_trsm.perform_submit(ator_tmp_perform);
+    op_trsm.perform_submit(q, ator_tmp_perform);
 
     if(d_sub_X_bot.nrows > 0) {
-        op_gemm.perform_submit(ator_tmp_perform);
+        op_gemm.perform_submit(q, ator_tmp_perform);
     }
 
     stacktimer::pop();

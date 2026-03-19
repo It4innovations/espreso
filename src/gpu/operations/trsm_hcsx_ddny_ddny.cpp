@@ -24,11 +24,10 @@ void trsm_hcsx_ddny_ddny<T,I>::set_config(char spdn_A_)
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_ddny<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
+void trsm_hcsx_ddny_ddny<T,I>::set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
     handle_dnblas = handle_dnblas_;
 
@@ -74,7 +73,7 @@ void trsm_hcsx_ddny_ddny<T,I>::set_matrix_d_B(MatrixDenseView_new<T> * d_B_)
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_hcsx_ddny_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_hcsx_ddny_ddny::preprocess_submit");
 
@@ -111,28 +110,28 @@ void trsm_hcsx_ddny_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent
 
     if(spdn_A == 'D') {
         op_d_sp2dn_A = convert_dcsx_ddny<T,I>::make();
-        op_d_sp2dn_A->set_handles(q, handle_spblas);
+        op_d_sp2dn_A->set_handles(handle_spblas);
         op_d_sp2dn_A->set_matrix_src(&d_A_sp);
         op_d_sp2dn_A->set_matrix_dst(&d_A_dn);
-        op_d_sp2dn_A->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_d_sp2dn_A->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_sp2dn_A->get_wss_tmp_perform());
     }
 
     if(spdn_A == 'S') {
         op_d_inner_trsm_sp = trsm_dcsx_ddny_ddny<T,I>::make();
-        op_d_inner_trsm_sp->set_handles(q, handle_spblas);
+        op_d_inner_trsm_sp->set_handles(handle_spblas);
         op_d_inner_trsm_sp->set_matrix_A(&d_A_sp);
         op_d_inner_trsm_sp->set_matrix_X(d_X);
         op_d_inner_trsm_sp->set_matrix_B(d_B);
-        op_d_inner_trsm_sp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_d_inner_trsm_sp->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_inner_trsm_sp->get_wss_tmp_perform());
     }
     if(spdn_A == 'D') {
         op_d_inner_trsm_dn = trsm_ddnx_ddny<T>::make();
-        op_d_inner_trsm_dn->set_handles(q, handle_dnblas);
+        op_d_inner_trsm_dn->set_handles(handle_dnblas);
         op_d_inner_trsm_dn->set_matrix_A(&d_A_dn);
         op_d_inner_trsm_dn->set_matrix_X(d_X);
-        op_d_inner_trsm_dn->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_d_inner_trsm_dn->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_inner_trsm_dn->get_wss_tmp_perform());
     }
 
@@ -159,7 +158,7 @@ size_t trsm_hcsx_ddny_ddny<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_ddny<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_hcsx_ddny_ddny<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_hcsx_ddny_ddny::perform_submit");
 
@@ -182,14 +181,14 @@ void trsm_hcsx_ddny_ddny<T,I>::perform_submit(AllocatorSinglePointer_new * ator_
     gpu::mgm::copy_submit(q, *h_A, d_A_sp, true, true);
 
     if(spdn_A == 'D') {
-        op_d_sp2dn_A->perform_submit(&ator_tmp_perform_overlap);
+        op_d_sp2dn_A->perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     if(spdn_A == 'S') {
-        op_d_inner_trsm_sp->perform_submit(&ator_tmp_perform_overlap);
+        op_d_inner_trsm_sp->perform_submit(q, &ator_tmp_perform_overlap);
     }
     if(spdn_A == 'D') {
-        op_d_inner_trsm_dn->perform_submit(&ator_tmp_perform_overlap);
+        op_d_inner_trsm_dn->perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     d_A_sp.free();

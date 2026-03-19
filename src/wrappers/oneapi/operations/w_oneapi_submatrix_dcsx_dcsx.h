@@ -23,7 +23,6 @@ public:
     w_oneapi_submatrix_dcsx_dcsx() = default;
     virtual ~w_oneapi_submatrix_dcsx_dcsx() = default;
 protected:
-    using submatrix_dcsx_dcsx<T,I>::q;
     using submatrix_dcsx_dcsx<T,I>::primary_start;
     using submatrix_dcsx_dcsx<T,I>::primary_end;
     using submatrix_dcsx_dcsx<T,I>::secdary_start;
@@ -32,8 +31,8 @@ protected:
     using submatrix_dcsx_dcsx<T,I>::M_dst;
     using submatrix_dcsx_dcsx<T,I>::wss_tmp_perform;
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     VectorDenseData_new<I> src_start_ptrs;
     VectorDenseData_new<I> src_end_ptrs;

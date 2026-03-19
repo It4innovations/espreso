@@ -34,7 +34,7 @@ char w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
+void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     if(A->order != 'R') eslog::error("A must be rowmajor (onemkl limitation)\n");
 
@@ -52,7 +52,7 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_
 
 
 template<typename T, typename I>
-void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     // my contract allows the user to change sparse matrix values in between calls
     //   this function should then "notice" changes in the values

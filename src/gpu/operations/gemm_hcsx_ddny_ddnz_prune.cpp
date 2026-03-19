@@ -26,11 +26,10 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::set_config(char spdn_A_, bool prune_rows_, 
 
 
 template<typename T, typename I>
-void gemm_hcsx_ddny_ddnz_prune<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
+void gemm_hcsx_ddny_ddnz_prune<T,I>::set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
     handle_dnblas = handle_dnblas_;
 
@@ -82,7 +81,7 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::set_coefficients(T alpha_, T beta_)
 
 
 template<typename T, typename I>
-void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("gemm_hcsx_ddny_ddnz_prune::preprocess_submit");
 
@@ -185,16 +184,15 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(Allocator_new * ator_pers
 
     if(spdn_A == 'D') {
         op_d_sp2dn_A = convert_dcsx_ddny<T,I>::make();
-        op_d_sp2dn_A->set_handles(q, handle_spblas);
+        op_d_sp2dn_A->set_handles(handle_spblas);
         op_d_sp2dn_A->set_matrix_src(&d_A_pruned_sp);
         op_d_sp2dn_A->set_matrix_dst(&d_A_pruned_dn);
-        op_d_sp2dn_A->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_d_sp2dn_A->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_sp2dn_A->get_wss_tmp_perform());
     }
 
     if(prune_cols) {
         op_d_sub_B = submatrix_ddnx_ddnx_noncontig<T,I>::make();
-        op_d_sub_B->set_handles(q);
         op_d_sub_B->set_matrix_src(d_B);
         op_d_sub_B->set_matrix_dst(&d_B_pruned);
         op_d_sub_B->set_row_map(&d_pruned_cols);
@@ -202,7 +200,6 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(Allocator_new * ator_pers
     }
     if(prune_rows) {
         op_d_sub_C = submatrix_ddnx_ddnx_noncontig<T,I>::make();
-        op_d_sub_C->set_handles(q);
         op_d_sub_C->set_matrix_src(d_C);
         op_d_sub_C->set_matrix_dst(&d_C_pruned);
         op_d_sub_C->set_row_map(&d_pruned_rows);
@@ -211,28 +208,27 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(Allocator_new * ator_pers
 
     if(spdn_A == 'S') {
         op_gemm_sp = gemm_dcsx_ddny_ddnz<T,I>::make();
-        op_gemm_sp->set_handles(q, handle_spblas);
+        op_gemm_sp->set_handles(handle_spblas);
         op_gemm_sp->set_matrix_A(&d_A_pruned_sp);
         op_gemm_sp->set_matrix_B(d_B_to_use);
         op_gemm_sp->set_matrix_C(d_C_to_use);
         op_gemm_sp->set_coefficients(alpha, beta);
-        op_gemm_sp->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_gemm_sp->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_gemm_sp->get_wss_tmp_perform());
     }
     if(spdn_A == 'D') {
         op_gemm_dn = gemm_ddnx_ddny_ddnz<T>::make();
-        op_gemm_dn->set_handles(q, handle_dnblas);
+        op_gemm_dn->set_handles(handle_dnblas);
         op_gemm_dn->set_matrix_A(&d_A_pruned_dn);
         op_gemm_dn->set_matrix_B(d_B_to_use);
         op_gemm_dn->set_matrix_C(d_C_to_use);
         op_gemm_dn->set_coefficients(alpha, beta);
-        op_gemm_dn->preprocess_submit();
+        op_gemm_dn->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_gemm_dn->get_wss_tmp_perform());
     }
 
     if(prune_rows) {
         op_d_super_C = supermatrix_ddnx_ddnx_noncontig<T,I>::make();
-        op_d_super_C->set_handles(q);
         op_d_super_C->set_matrix_src(&d_C_pruned);
         op_d_super_C->set_matrix_dst(d_C);
         op_d_super_C->set_row_map(&d_pruned_rows);
@@ -263,7 +259,7 @@ size_t gemm_hcsx_ddny_ddnz_prune<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gemm_hcsx_ddny_ddnz_prune::perform_submit");
 
@@ -290,25 +286,25 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(AllocatorSinglePointer_new *
     gpu::mgm::copy_submit(q, *h_A_to_use, d_A_pruned_sp, true, true);
 
     if(spdn_A == 'D') {
-        op_d_sp2dn_A->perform_submit(&ator_tmp_perform_overlap);
+        op_d_sp2dn_A->perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     if(prune_cols) {
-        op_d_sub_B->perform_submit();
+        op_d_sub_B->perform_submit(q);
     }
     if(prune_rows) {
-        op_d_sub_C->perform_submit();
+        op_d_sub_C->perform_submit(q);
     }
 
     if(spdn_A == 'S') {
-        op_gemm_sp->perform_submit(&ator_tmp_perform_overlap);
+        op_gemm_sp->perform_submit(q, &ator_tmp_perform_overlap);
     }
     if(spdn_A == 'D') {
-        op_gemm_dn->perform_submit(&ator_tmp_perform_overlap);
+        op_gemm_dn->perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     if(prune_rows) {
-        op_d_super_C->perform_submit();
+        op_d_super_C->perform_submit(q);
     }
 
     d_A_pruned_sp.free();

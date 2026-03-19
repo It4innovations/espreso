@@ -23,14 +23,13 @@ public:
     w_oneapi_copy_ddnx_ddnx() = default;
     virtual ~w_oneapi_copy_ddnx_ddnx() = default;
 protected:
-    using copy_ddnx_ddnx<T>::q;
     using copy_ddnx_ddnx<T>::M_src;
     using copy_ddnx_ddnx<T>::M_dst;
     using copy_ddnx_ddnx<T>::uplo;
     using copy_ddnx_ddnx<T>::wss_tmp_perform;
 protected:
-    void internal_preprocess_submit() override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 

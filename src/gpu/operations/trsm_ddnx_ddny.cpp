@@ -32,11 +32,10 @@ std::unique_ptr<trsm_ddnx_ddny<T>> trsm_ddnx_ddny<T>::make()
 
 
 template<typename T>
-void trsm_ddnx_ddny<T>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle handle_dnblas_)
+void trsm_ddnx_ddny<T>::set_handles(gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = handle_dnblas_;
 
     called_set_handles = true;
@@ -69,7 +68,7 @@ void trsm_ddnx_ddny<T>::set_matrix_X(MatrixDenseView_new<T> * X_)
 
 
 template<typename T>
-void trsm_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_ddnx_ddny::preprocess_submit");
 
@@ -83,7 +82,7 @@ void trsm_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Alloc
     if(A->nrows != X->nrows) eslog::error("incompatible matrices\n");
     if(A->prop.uplo != 'L' && A->prop.uplo != 'U') eslog::error("invalid matrix A uplo\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -103,14 +102,14 @@ size_t trsm_ddnx_ddny<T>::get_wss_tmp_perform()
 
 
 template<typename T>
-void trsm_ddnx_ddny<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_ddnx_ddny<T>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_ddnx_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

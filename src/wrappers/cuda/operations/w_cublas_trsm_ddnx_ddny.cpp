@@ -25,17 +25,15 @@ w_cublas_trsm_ddnx_ddny<T>::~w_cublas_trsm_ddnx_ddny() = default;
 
 
 template<typename T>
-void w_cublas_trsm_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cublas_trsm_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
-    // no manual workspace needed if I use just a single stream with this handle, which I do
-    wss_tmp_perform = 0;
+    wss_tmp_perform = size_t{32} << 20;
 }
 
 
 
 template<typename T>
-void w_cublas_trsm_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cublas_trsm_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     cublasSideMode_t side = ((X->order == 'C') ? CUBLAS_SIDE_LEFT : CUBLAS_SIDE_RIGHT);
     cublasOperation_t op_A = ((X->order == A->order) ? CUBLAS_OP_N : CUBLAS_OP_T);
@@ -53,10 +51,12 @@ void w_cublas_trsm_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_
 
     using U = cpp_to_cuda_type_t<T>;
     U one = U{1};
-    if constexpr(std::is_same_v<T,float>)                CHECK(cublasStrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
-    if constexpr(std::is_same_v<T,double>)               CHECK(cublasDtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
+    cublas_launch(handle_dnblas, q, ator_tmp_perform, [&](){
+        if constexpr(std::is_same_v<T,float>)                CHECK(cublasStrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
+        if constexpr(std::is_same_v<T,double>)               CHECK(cublasDtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
+        if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
+        if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZtrsm(handle_dnblas->h, side, uplo_A, op_A, diag_A, m, n, &one, (U*)A->vals, A->ld, (U*)X->vals, X->ld));
+    });
 }
 
 

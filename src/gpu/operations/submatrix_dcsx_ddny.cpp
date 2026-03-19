@@ -33,18 +33,6 @@ std::unique_ptr<submatrix_dcsx_ddny<T,I>> submatrix_dcsx_ddny<T,I>::make()
 
 
 template<typename T, typename I>
-void submatrix_dcsx_ddny<T,I>::set_handles(gpu::mgm::queue q_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    q = q_;
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T, typename I>
 void submatrix_dcsx_ddny<T,I>::set_bounds(size_t row_start_, size_t row_end_, size_t col_start_, size_t col_end_)
 {
     if(called_set_bounds) eslog::error("bounds are already set\n");
@@ -82,11 +70,10 @@ void submatrix_dcsx_ddny<T,I>::set_matrix_dst(MatrixDenseView_new<T> * M_dst_)
 
 
 template<typename T, typename I>
-void submatrix_dcsx_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void submatrix_dcsx_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("submatrix_dcsx_ddny::preprocess_submit");
 
-    if(!called_set_handles) eslog::error("handles are not set\n");
     if(!called_set_bounds) eslog::error("bounds are not set\n");
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
@@ -101,7 +88,7 @@ void submatrix_dcsx_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent
     secdary_start = ((M_src->order == 'R') ? col_start : row_start);
     secdary_end = ((M_src->order == 'R') ? col_end : row_end);
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -121,14 +108,14 @@ size_t submatrix_dcsx_ddny<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void submatrix_dcsx_ddny<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void submatrix_dcsx_ddny<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("submatrix_dcsx_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

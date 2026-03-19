@@ -227,6 +227,11 @@ espreso::FETIConfiguration::FETIConfiguration()
             .setdescription({ "If GPU is used, print information about memory utilization." })
             .setdatatype({ ECFDataType::BOOL }));
 
+    gpu_num_queues = 0;
+    REGISTER(gpu_num_queues, ECFMetaData()
+            .setdescription({ "Number of queues (streams) used in the GPU parts of the code (0 => number of threads)." })
+            .setdatatype({ ECFDataType::NONNEGATIVE_INTEGER }));
+
     REGISTER(dual_operator_gpu_config, ECFMetaData()
         .setdescription({ "Dual operator on GPU configuration." })
         .setcollapsed());

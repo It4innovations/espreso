@@ -25,7 +25,6 @@ public:
     w_rocblas_hemm_ddnx_ddny_ddnz();
     virtual ~w_rocblas_hemm_ddnx_ddny_ddnz();
 protected:
-    using hemm_ddnx_ddny_ddnz<T>::q;
     using hemm_ddnx_ddny_ddnz<T>::handle_dnblas;
     using hemm_ddnx_ddny_ddnz<T>::A;
     using hemm_ddnx_ddny_ddnz<T>::B;
@@ -34,10 +33,10 @@ protected:
     using hemm_ddnx_ddny_ddnz<T>::alpha;
     using hemm_ddnx_ddny_ddnz<T>::beta;
 protected:
-    void internal_preprocess_submit() override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
-    void do_call(char stage);
+    void do_call(gpu::mgm::queue & q, char stage);
 private:
     std::unique_ptr<w_rocblas_hemm_ddnx_ddny_ddnz_data> data;
 };

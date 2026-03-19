@@ -16,11 +16,10 @@ namespace operations {
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
+void trsm_hcsx_ddny_tri<T,I>::set_handles(gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = spblas_handle_;
     handle_dnblas = dnblas_handle_;
 
@@ -63,7 +62,7 @@ void trsm_hcsx_ddny_tri<T,I>::set_X_pattern(MatrixCsxView_new<T,I> * h_X_pattern
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_hcsx_ddny_tri::preprocess_submit");
 
@@ -91,11 +90,11 @@ void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
         op_config.spdn_param = cfg.splitrhs.spdn_param;
         trsm_splitrhs = std::make_unique<trsm_hcsx_ddny_tri_splitrhs<T,I>>();
         trsm_splitrhs->set_config(op_config);
-        trsm_splitrhs->set_handles(q, handle_spblas, handle_dnblas);
+        trsm_splitrhs->set_handles(handle_spblas, handle_dnblas);
         trsm_splitrhs->set_matrix_h_L(h_L);
         trsm_splitrhs->set_matrix_d_X(d_X);
         trsm_splitrhs->set_h_X_pattern(h_X_pattern);
-        trsm_splitrhs->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        trsm_splitrhs->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitrhs->get_wss_tmp_perform());
     }
     if(cfg.strategy == 'F') {
@@ -111,11 +110,11 @@ void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
         op_config.gemm_spdn_param = cfg.splitfactor.gemm_spdn_param;
         trsm_splitfactor = std::make_unique<trsm_hcsx_ddny_tri_splitfactor<T,I>>();
         trsm_splitfactor->set_config(op_config);
-        trsm_splitfactor->set_handles(q, handle_spblas, handle_dnblas);
+        trsm_splitfactor->set_handles(handle_spblas, handle_dnblas);
         trsm_splitfactor->set_matrix_h_L(h_L);
         trsm_splitfactor->set_matrix_d_X(d_X);
         trsm_splitfactor->set_h_X_pattern(h_X_pattern);
-        trsm_splitfactor->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        trsm_splitfactor->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitfactor->get_wss_tmp_perform());
     }
 
@@ -139,7 +138,7 @@ size_t trsm_hcsx_ddny_tri<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_hcsx_ddny_tri<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_hcsx_ddny_tri::perform_submit");
 
@@ -147,10 +146,10 @@ void trsm_hcsx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_t
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     if(cfg.strategy == 'R') {
-        trsm_splitrhs->perform_submit(ator_tmp_perform);
+        trsm_splitrhs->perform_submit(q, ator_tmp_perform);
     }
     if(cfg.strategy == 'F') {
-        trsm_splitfactor->perform_submit(ator_tmp_perform);
+        trsm_splitfactor->perform_submit(q, ator_tmp_perform);
     }
 
     stacktimer::pop();

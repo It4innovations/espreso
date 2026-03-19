@@ -25,11 +25,10 @@ void trsm_hcsx_ddny_tri_splitrhs<T,I>::set_config(config cfg_)
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitrhs<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
+void trsm_hcsx_ddny_tri_splitrhs<T,I>::set_handles(gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = spblas_handle_;
     handle_dnblas = dnblas_handle_;
 
@@ -72,7 +71,7 @@ void trsm_hcsx_ddny_tri_splitrhs<T,I>::set_h_X_pattern(MatrixCsxView_new<T,I> * 
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitrhs<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_hcsx_ddny_tri_splitrhs<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_hcsx_ddny_tri_splitrhs::preprocess_submit");
 
@@ -218,24 +217,23 @@ void trsm_hcsx_ddny_tri_splitrhs<T,I>::preprocess_submit(Allocator_new * ator_pe
             wss_tmp_perform_linear += d_L_dn.get_memory_impact();
 
             op_d_sub_L_sp2dn = submatrix_dcsx_ddny<T,I>::make();
-            op_d_sub_L_sp2dn->set_handles(q);
             op_d_sub_L_sp2dn->set_bounds(dense_k_start, d_L_sp.nrows, dense_k_start, d_L_sp.ncols);
             op_d_sub_L_sp2dn->set_matrix_src(&d_L_sp);
             op_d_sub_L_sp2dn->set_matrix_dst(&d_L_dn);
-            op_d_sub_L_sp2dn->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+            op_d_sub_L_sp2dn->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_d_sub_L_sp2dn->get_wss_tmp_perform());
         }
 
         gpu_trsm_trirhs_chunk_splitrhs<T,I> & op_chunk = ops_chunks[ch];
         op_chunk.set_config(spdn_factor);
         op_chunk.set_range(rhs_start, rhs_end);
-        op_chunk.set_handles(q, handle_spblas, handle_dnblas);
+        op_chunk.set_handles(handle_spblas, handle_dnblas);
         op_chunk.set_matrix_d_L_sp(&d_L_sp);
         op_chunk.set_matrix_d_L_dn(&d_L_dn);
         op_chunk.set_matrix_d_X(d_X);
         op_chunk.set_h_X_colpivots(&h_X_colpivots);
         op_chunk.set_h_L_nnzinsubs(&h_L_nnzinsubs_splitrhs);
-        op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_chunk.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_chunk.get_wss_tmp_perform());
     }
 
@@ -263,7 +261,7 @@ size_t trsm_hcsx_ddny_tri_splitrhs<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitrhs<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_hcsx_ddny_tri_splitrhs<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_hcsx_ddny_tri_splitrhs::perform_submit");
 
@@ -287,14 +285,14 @@ void trsm_hcsx_ddny_tri_splitrhs<T,I>::perform_submit(AllocatorSinglePointer_new
 
     if(first_dense_chunk < num_chunks) {
         d_L_dn.alloc();
-        op_d_sub_L_sp2dn->perform_submit(&ator_tmp_perform_overlap);
+        op_d_sub_L_sp2dn->perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     for(size_t ch = 0; ch < num_chunks; ch++) {
         stacktimer::info("trsm_hcsx_ddny_tri_splitrhs::perform_submit chunk %zu", ch);
 
         gpu_trsm_trirhs_chunk_splitrhs<T,I> & op_chunk = ops_chunks[ch];
-        op_chunk.perform_submit(&ator_tmp_perform_overlap);
+        op_chunk.perform_submit(q, &ator_tmp_perform_overlap);
     }
 
     d_L_dn.free();

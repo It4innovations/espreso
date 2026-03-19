@@ -25,11 +25,10 @@ void gpu_herk_tri_chunk_squares<T,I>::set_range(size_t k_start_, size_t k_end_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_squares<T,I>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle handle_dnblas_)
+void gpu_herk_tri_chunk_squares<T,I>::set_handles(gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = handle_dnblas_;
 
     called_set_handles = true;
@@ -90,7 +89,7 @@ void gpu_herk_tri_chunk_squares<T,I>::set_coefficients(Treal alpha_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_squares<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gpu_herk_tri_chunk_squares<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("gpu_herk_tri_chunk_squares::preprocess_submit");
 
@@ -126,12 +125,12 @@ void gpu_herk_tri_chunk_squares<T,I>::preprocess_submit(Allocator_new * ator_per
     op_sub_A_top.set_bounds(k_start, k_end, 0, n_end);
 
     op_herk = herk_ddnx_ddny<T>::make();
-    op_herk->set_handles(q, handle_dnblas);
+    op_herk->set_handles(handle_dnblas);
     op_herk->set_matrix_A(&d_sub_A_top);
     op_herk->set_matrix_C(&d_sub_C);
     op_herk->set_coefficients(alpha, Treal{1});
     op_herk->set_mode(math::blas::herk_mode::AhA);
-    op_herk->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    op_herk->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform = std::max(wss_tmp_perform, op_herk->get_wss_tmp_perform());
 
     called_preprocess = true;
@@ -152,7 +151,7 @@ size_t gpu_herk_tri_chunk_squares<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_squares<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void gpu_herk_tri_chunk_squares<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_herk_tri_chunk_squares::perform_submit");
 
@@ -162,7 +161,7 @@ void gpu_herk_tri_chunk_squares<T,I>::perform_submit(AllocatorSinglePointer_new 
     op_sub_C.perform();
     op_sub_A_top.perform();
 
-    op_herk->perform_submit(ator_tmp_perform);
+    op_herk->perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

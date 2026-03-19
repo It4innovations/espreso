@@ -26,7 +26,7 @@ w_oneblas_herk_ddnx_ddny<T>::~w_oneblas_herk_ddnx_ddny() = default;
 
 
 template<typename T>
-void w_oneblas_herk_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_oneblas_herk_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     if(utils::is_complex<T>()) eslog::error("complex matrices not supported yet\n");
 
@@ -36,7 +36,7 @@ void w_oneblas_herk_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*a
 
 
 template<typename T>
-void w_oneblas_herk_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_oneblas_herk_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     onemkl::uplo uplo = (((C->prop.uplo == 'L') == (C->order == A->order)) ? onemkl::uplo::lower : onemkl::uplo::upper);
     onemkl::transpose op = ((mode == math::blas::herk_mode::AAh) ? onemkl::transpose::nontrans : onemkl::transpose::trans);

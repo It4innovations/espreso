@@ -32,18 +32,6 @@ std::unique_ptr<copy_ddnx_ddnx<T>> copy_ddnx_ddnx<T>::make()
 
 
 template<typename T>
-void copy_ddnx_ddnx<T>::set_handles(gpu::mgm::queue q_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    q = q_;
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T>
 void copy_ddnx_ddnx<T>::set_matrix_src(MatrixDenseView_new<T> * M_src_)
 {
     if(M_src != nullptr) eslog::error("matrix M_src is already set\n");
@@ -74,11 +62,10 @@ void copy_ddnx_ddnx<T>::set_uplo(char uplo_)
 
 
 template<typename T>
-void copy_ddnx_ddnx<T>::preprocess_submit()
+void copy_ddnx_ddnx<T>::preprocess_submit(gpu::mgm::queue & q)
 {
     stacktimer::push("copy_ddnx_ddnx::preprocess_submit");
 
-    if(!called_set_handles) eslog::error("handles are not set\n");
     if(called_preprocess) eslog::error("preprocess was already called\n");
     if(M_src == nullptr) eslog::error("source matrix is not sen\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
@@ -87,7 +74,7 @@ void copy_ddnx_ddnx<T>::preprocess_submit()
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
     if(M_src->order != M_dst->order) eslog::error("matrix orders must match\n");
 
-    this->internal_preprocess_submit();
+    this->internal_preprocess_submit(q);
 
     called_preprocess = true;
 
@@ -107,14 +94,14 @@ size_t copy_ddnx_ddnx<T>::get_wss_tmp_perform()
 
 
 template<typename T>
-void copy_ddnx_ddnx<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void copy_ddnx_ddnx<T>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("copy_ddnx_ddnx::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

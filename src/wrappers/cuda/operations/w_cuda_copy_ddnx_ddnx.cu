@@ -45,7 +45,7 @@ static void copy_emptyfirst(T * src, size_t ld_src, T * dst, size_t ld_dst, size
 
 
 template<typename T>
-void w_cuda_copy_ddnx_ddnx<T>::internal_preprocess_submit()
+void w_cuda_copy_ddnx_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/)
 {
     wss_tmp_perform = 0;
 }
@@ -53,7 +53,7 @@ void w_cuda_copy_ddnx_ddnx<T>::internal_preprocess_submit()
 
 
 template<typename T>
-void w_cuda_copy_ddnx_ddnx<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cuda_copy_ddnx_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(uplo == 'L' || uplo == 'U') {
         if((uplo == 'L') == (M_src->order == 'R')) {

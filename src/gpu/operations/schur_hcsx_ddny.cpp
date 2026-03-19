@@ -35,11 +35,10 @@ std::unique_ptr<schur_hcsx_ddny<T,I>> schur_hcsx_ddny<T,I>::make(implementation_
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
+void schur_hcsx_ddny<T,I>::set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
     handle_dnblas = handle_dnblas_;
 
@@ -105,7 +104,7 @@ void schur_hcsx_ddny<T,I>::set_need_solve_A11(bool need_solve_A11_)
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void schur_hcsx_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("schur_hcsx_ddny::preprocess_submit");
 
@@ -163,7 +162,7 @@ void schur_hcsx_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Al
 
     if(d_sc->nrows != size_sc) eslog::error("mismatch between provided size_sc and SC matrix size\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -195,14 +194,14 @@ void schur_hcsx_ddny<T,I>::perform_1_submit()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void schur_hcsx_ddny<T,I>::perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("schur_hcsx_ddny::perform_2_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_2_submit(ator_tmp_perform);
+    this->internal_perform_2_submit(q, ator_tmp_perform);
 
     called_perform = true;
 

@@ -57,7 +57,7 @@ struct permute_functor
 
 
 template<typename T, typename I>
-void w_oneapi_permute_ddnx_ddnx<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_oneapi_permute_ddnx_ddnx<T,I>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -65,7 +65,7 @@ void w_oneapi_permute_ddnx_ddnx<T,I>::internal_preprocess_submit(Allocator_new *
 
 
 template<typename T, typename I>
-void w_oneapi_permute_ddnx_ddnx<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_oneapi_permute_ddnx_ddnx<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t size_primary = M_src->get_size_primary();
     size_t size_secdary = M_src->get_size_secdary();

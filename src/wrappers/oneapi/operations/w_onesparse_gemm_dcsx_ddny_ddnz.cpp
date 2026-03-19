@@ -24,7 +24,7 @@ w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::~w_onesparse_gemm_dcsx_ddny_ddnz() = defau
 
 
 template<typename T, typename I>
-void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     // onemkl::sparse currently supports only nontrans for matrix B
     if(B->order != C->order) eslog::error("B and C must have equal order\n");
@@ -35,7 +35,7 @@ void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_
 
 
 template<typename T, typename I>
-void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     // my contract allows the user to change sparse matrix values in between calls
     //   this function should then "notice" changes in the values

@@ -23,7 +23,6 @@ public:
     w_oneapi_lincomb_ddnx_dcsy() = default;
     virtual ~w_oneapi_lincomb_ddnx_dcsy() = default;
 protected:
-    using lincomb_ddnx_dcsy<T,I>::q;
     using lincomb_ddnx_dcsy<T,I>::X;
     using lincomb_ddnx_dcsy<T,I>::A;
     using lincomb_ddnx_dcsy<T,I>::B;
@@ -31,8 +30,8 @@ protected:
     using lincomb_ddnx_dcsy<T,I>::beta;
     using lincomb_ddnx_dcsy<T,I>::wss_tmp_perform;
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 

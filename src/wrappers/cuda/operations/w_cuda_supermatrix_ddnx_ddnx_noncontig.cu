@@ -161,7 +161,7 @@ static void do_supermatrix_launch_kernel_1(cudaStream_t stream, size_t size_src_
 
 
 template<typename T, typename I>
-void w_cuda_supermatrix_ddnx_ddnx_noncontig<T,I>::internal_perform_submit()
+void w_cuda_supermatrix_ddnx_ddnx_noncontig<T,I>::internal_perform_submit(gpu::mgm::queue & q)
 {
     if(d_M_src->nrows == 0 || d_M_src->ncols == 0) {
         return;

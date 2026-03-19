@@ -78,7 +78,7 @@ static void calc_dst_idxs_vals(I * src_start_ptrs, I * src_end_ptrs, I * src_idx
 
 
 template<typename T, typename I>
-void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
@@ -107,7 +107,7 @@ void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(Allocator_new *
 
 
 template<typename T, typename I>
-void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 

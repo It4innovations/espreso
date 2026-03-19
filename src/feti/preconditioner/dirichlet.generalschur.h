@@ -9,6 +9,8 @@
 #include "math/operations/permute_csx_csx_map.h"
 #include "math/operations/submatrix_dnx_dnx_view.h"
 #include "gpu/operations/schur_hcsx_ddny.h"
+#include "gpu/operations/gemv_ddnx.h"
+#include "gpu/operations/hemv_ddnx.h"
 
 namespace espreso {
 
@@ -52,6 +54,8 @@ private:
         math::operations::permute_csx_csx_map<T,I> op_perm_K;
         std::unique_ptr<math::operations::schur_csx_dny<T,I>> op_sc;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc_gpu;
+        std::unique_ptr<gpu::operations::gemv_ddnx<T>> d_op_gemv;
+        std::unique_ptr<gpu::operations::hemv_ddnx<T>> d_op_hemv;
         VectorDenseData_new<T> apply_w;
         VectorDenseData_new<T> apply_z;
         VectorDenseData_new<T> apply_w_gpu;

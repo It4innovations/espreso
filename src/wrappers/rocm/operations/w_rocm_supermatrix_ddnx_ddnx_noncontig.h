@@ -24,14 +24,13 @@ public:
     virtual ~w_rocm_supermatrix_ddnx_ddnx_noncontig() = default;
 protected:
     using mode = typename supermatrix_ddnx_ddnx_noncontig<T,I>::mode;
-    using supermatrix_ddnx_ddnx_noncontig<T,I>::q;
     using supermatrix_ddnx_ddnx_noncontig<T,I>::d_M_src;
     using supermatrix_ddnx_ddnx_noncontig<T,I>::d_M_dst;
     using supermatrix_ddnx_ddnx_noncontig<T,I>::d_row_map;
     using supermatrix_ddnx_ddnx_noncontig<T,I>::d_col_map;
     using supermatrix_ddnx_ddnx_noncontig<T,I>::mode_val;
 protected:
-    void internal_perform_submit() override;
+    void internal_perform_submit(gpu::mgm::queue & q) override;
 };
 
 

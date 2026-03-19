@@ -87,6 +87,8 @@ struct FETI {
         void * mem_tmp_ptr = nullptr;
         size_t mem_tmp_size = 0;
     } gpu;
+
+    size_t gpu_helper_reserve_tmp_memory(std::vector<AllocatorSinglePointer_new> & out_ators, std::function<size_t(size_t)> get_mem_domain);
 };
 
 }

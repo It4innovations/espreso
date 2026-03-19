@@ -65,7 +65,6 @@ private:
     };
     config cfg;
     size_t n_domains = 0;
-    size_t n_queues = 0;
     gpu::mgm::queue & main_q;
     std::vector<gpu::mgm::queue> & queues;
     std::vector<gpu::dnblas::handle> & handles_dnblas;

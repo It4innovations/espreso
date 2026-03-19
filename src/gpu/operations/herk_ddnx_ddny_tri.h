@@ -42,18 +42,17 @@ public:
 private:
     void setup_config();
 public:
-    void set_handles(gpu::mgm::queue q_, gpu::dnblas::handle dnblas_handle_);
+    void set_handles(gpu::dnblas::handle dnblas_handle_);
     void set_matrix_d_A(MatrixDenseView_new<T> * d_A_);
     void set_matrix_d_C(MatrixDenseView_new<T> * d_C_);
     void set_h_A_pattern(MatrixCsxView_new<T,I> * h_A_pattern_);
     void set_coefficients(Treal alpha_, Treal beta_);
     void set_mode(math::blas::herk_mode mode_);
-    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
+    void perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     config cfg;
-    gpu::mgm::queue q;
     gpu::dnblas::handle handle_dnblas;
     MatrixDenseView_new<T> * d_A = nullptr;
     MatrixDenseView_new<T> * d_C = nullptr;

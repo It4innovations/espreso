@@ -32,11 +32,10 @@ std::unique_ptr<herk_ddnx_ddny<T>> herk_ddnx_ddny<T>::make()
 
 
 template<typename T>
-void herk_ddnx_ddny<T>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle handle_dnblas_)
+void herk_ddnx_ddny<T>::set_handles(gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = handle_dnblas_;
 
     called_set_handles = true;
@@ -86,7 +85,7 @@ void herk_ddnx_ddny<T>::set_mode(math::blas::herk_mode mode_)
 
 
 template<typename T>
-void herk_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void herk_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("herk_ddnx_ddny::preprocess_submit");
 
@@ -102,7 +101,7 @@ void herk_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Alloc
     if(mode == math::blas::herk_mode::AAh && A->nrows != C->nrows) eslog::error("incompatible matrices\n");
     if(C->prop.uplo != 'L' && C->prop.uplo != 'U') eslog::error("invalid matrix C uplo\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -122,14 +121,14 @@ size_t herk_ddnx_ddny<T>::get_wss_tmp_perform()
 
 
 template<typename T>
-void herk_ddnx_ddny<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void herk_ddnx_ddny<T>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("herk_ddnx_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

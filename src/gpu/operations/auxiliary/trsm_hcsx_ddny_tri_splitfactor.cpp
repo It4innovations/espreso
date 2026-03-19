@@ -26,11 +26,10 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::set_config(config cfg_)
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitfactor<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
+void trsm_hcsx_ddny_tri_splitfactor<T,I>::set_handles(gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = spblas_handle_;
     handle_dnblas = dnblas_handle_;
 
@@ -73,7 +72,7 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::set_h_X_pattern(MatrixCsxView_new<T,I>
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_hcsx_ddny_tri_splitfactor::preprocess_submit");
 
@@ -186,11 +185,11 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(Allocator_new * ator
         gpu_trsm_trirhs_chunk_splitfactor<T,I> & op_chunk = ops_chunks[ch];
         op_chunk.set_config(op_config);
         op_chunk.set_range(k_start, k_end);
-        op_chunk.set_handles(q, handle_spblas, handle_dnblas);
+        op_chunk.set_handles(handle_spblas, handle_dnblas);
         op_chunk.set_matrix_h_L(h_L);
         op_chunk.set_matrix_d_X(d_X);
         op_chunk.set_h_X_rowtrails(&h_X_rowtrails);
-        op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_chunk.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_chunk.get_wss_tmp_perform());
     }
 
@@ -214,7 +213,7 @@ size_t trsm_hcsx_ddny_tri_splitfactor<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_hcsx_ddny_tri_splitfactor<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_hcsx_ddny_tri_splitfactor<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_hcsx_ddny_tri_splitfactor::perform_submit");
 
@@ -225,7 +224,7 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::perform_submit(AllocatorSinglePointer_
         stacktimer::info("trsm_hcsx_ddny_tri_splitfactor::perform_submit chunk %zu", ch);
 
         gpu_trsm_trirhs_chunk_splitfactor<T,I> & op_chunk = ops_chunks[ch];
-        op_chunk.perform_submit(ator_tmp_perform);
+        op_chunk.perform_submit(q, ator_tmp_perform);
     }
 
     stacktimer::pop();

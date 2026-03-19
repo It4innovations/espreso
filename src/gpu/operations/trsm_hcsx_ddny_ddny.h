@@ -34,15 +34,14 @@ public:
     ~trsm_hcsx_ddny_ddny() = default;
 public:
     void set_config(char spdn_A);
-    void set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_);
+    void set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_);
     void set_matrix_h_A(MatrixCsxView_new<T,I> * h_A_);
     void set_matrix_d_X(MatrixDenseView_new<T> * d_X_);
     void set_matrix_d_B(MatrixDenseView_new<T> * d_B_);
-    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
+    void perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
 private:
-    gpu::mgm::queue q;
     gpu::spblas::handle handle_spblas;
     gpu::dnblas::handle handle_dnblas;
     MatrixCsxView_new<T,I> * h_A = nullptr;

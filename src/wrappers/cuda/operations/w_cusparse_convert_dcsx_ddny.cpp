@@ -40,7 +40,7 @@ w_cusparse_convert_dcsx_ddny<T,I>::~w_cusparse_convert_dcsx_ddny()
 
 
 template<typename T, typename I>
-void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     data = std::make_unique<w_cusparse_convert_dcsx_ddny_data>();
 
@@ -53,7 +53,9 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new
 
     data->alg = CUSPARSE_SPARSETODENSE_ALG_DEFAULT;
 
-    CHECK(cusparseSparseToDense_bufferSize(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSparseToDense_bufferSize(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn));
+    });
 
     wss_tmp_perform = utils::round_up(data->wss_tmp_sp2dn, gpu::mgm::get_natural_pitch_align());
 }
@@ -61,7 +63,7 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new
 
 
 template<typename T, typename I>
-void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(M_src->nrows == 0 || M_src->ncols == 0) {
         return;
@@ -72,7 +74,9 @@ void w_cusparse_convert_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSingleP
     CHECK(cusparseDnMatSetValues(data->descr_M_dst, M_dst->vals));
 
     void * ws_tmp_sp2dn = ator_tmp_perform->alloc(data->wss_tmp_sp2dn);
-    CHECK(cusparseSparseToDense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, ws_tmp_sp2dn));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSparseToDense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, ws_tmp_sp2dn));
+    });
     ator_tmp_perform->free(ws_tmp_sp2dn);
 }
 

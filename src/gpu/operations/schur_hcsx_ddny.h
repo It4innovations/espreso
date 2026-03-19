@@ -38,20 +38,19 @@ public:
     static std::unique_ptr<schur_hcsx_ddny<T,I>> make(implementation_selector is = implementation_selector::autoselect);
     virtual const char * get_name() { return "UNDEFINED"; }
 public:
-    void set_handles(gpu::mgm::queue q_, gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_);
+    void set_handles(gpu::spblas::handle spblas_handle_, gpu::dnblas::handle dnblas_handle_);
     void set_coefficients(Treal alpha_);
     void set_matrix(MatrixCsxView_new<T,I> * h_A11_, MatrixCsxView_new<T,I> * h_A12_, MatrixCsxView_new<T,I> * h_A21_, MatrixCsxView_new<T,I> * h_A22_);
     void set_matrix(MatrixCsxView_new<T,I> * h_A_, size_t size_sc_);
     void set_sc(MatrixDenseView_new<T> * d_sc_);
     void set_need_solve_A11(bool need_solve_A11_);
-    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
     void perform_1_submit();
-    void perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform);
+    void perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
     void solve_A11(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol);
     void solve_A11(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol);
 protected:
-    gpu::mgm::queue q;
     gpu::spblas::handle handle_spblas;
     gpu::dnblas::handle handle_dnblas;
     MatrixCsxView_new<T,I> * h_A11 = nullptr;
@@ -73,9 +72,9 @@ protected:
     size_t size_A11 = 0;
     bool is_matrix_hermitian = false;
 protected:
-    virtual void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_perform_1_submit() { eslog::error("missing override method in derived type\n"); };
-    virtual void internal_perform_2_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_perform_2_submit(gpu::mgm::queue & /*q*/, AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_solve_A11(VectorDenseView_new<T> & /*rhs*/, VectorDenseView_new<T> & /*sol*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_solve_A11(MatrixDenseView_new<T> & /*rhs*/, MatrixDenseView_new<T> & /*sol*/) { eslog::error("missing override method in derived type\n"); };
 };

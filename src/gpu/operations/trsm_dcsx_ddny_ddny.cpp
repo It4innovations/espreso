@@ -41,11 +41,10 @@ char trsm_dcsx_ddny_ddny<T,I>::get_native_place()
 
 
 template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_)
+void trsm_dcsx_ddny_ddny<T,I>::set_handles(gpu::spblas::handle handle_spblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
 
     called_set_handles = true;
@@ -90,7 +89,7 @@ void trsm_dcsx_ddny_ddny<T,I>::set_matrix_B(MatrixDenseView_new<T> * B_)
 
 
 template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void trsm_dcsx_ddny_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("trsm_dcsx_ddny_ddny::preprocess_submit");
 
@@ -110,7 +109,7 @@ void trsm_dcsx_ddny_ddny<T,I>::preprocess_submit(Allocator_new * ator_persistent
 
     place = ((X == B) ? 'I' : 'O');
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -130,14 +129,14 @@ size_t trsm_dcsx_ddny_ddny<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void trsm_dcsx_ddny_ddny<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void trsm_dcsx_ddny_ddny<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("trsm_dcsx_ddny_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

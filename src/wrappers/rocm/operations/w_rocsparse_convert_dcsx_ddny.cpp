@@ -40,7 +40,7 @@ w_rocsparse_convert_dcsx_ddny<T,I>::~w_rocsparse_convert_dcsx_ddny()
 
 
 template<typename T, typename I>
-void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
+void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     data = std::make_unique<w_rocsparse_convert_dcsx_ddny_data>();
 
@@ -53,7 +53,9 @@ void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_ne
 
     data->alg = rocsparse_sparse_to_dense_alg_default;
 
-    CHECK(rocsparse_sparse_to_dense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn, nullptr));
+    rocsparse_launch(handle_spblas, q, [&](){
+        CHECK(rocsparse_sparse_to_dense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn, nullptr));
+    });
 
     wss_tmp_perform = utils::round_up(data->wss_tmp_sp2dn, ator_tmp_preprocess->get_align());
 }
@@ -61,14 +63,16 @@ void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_ne
 
 
 template<typename T, typename I>
-void w_rocsparse_convert_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void w_rocsparse_convert_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(M_src->order == 'R') CHECK(rocsparse_csr_set_pointers(data->descr_M_src, M_src->ptrs, M_src->idxs, M_src->vals));
     if(M_src->order == 'C') CHECK(rocsparse_csc_set_pointers(data->descr_M_src, M_src->ptrs, M_src->idxs, M_src->vals));
     CHECK(rocsparse_dnmat_set_values(data->descr_M_dst, M_dst->vals));
 
     void * ws_tmp_sp2dn = ator_tmp_perform->alloc(data->wss_tmp_sp2dn);
-    CHECK(rocsparse_sparse_to_dense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn, ws_tmp_sp2dn));
+    rocsparse_launch(handle_spblas, q, [&](){
+        CHECK(rocsparse_sparse_to_dense(handle_spblas->h, data->descr_M_src, data->descr_M_dst, data->alg, &data->wss_tmp_sp2dn, ws_tmp_sp2dn));
+    });
     ator_tmp_perform->free(ws_tmp_sp2dn);
 }
 

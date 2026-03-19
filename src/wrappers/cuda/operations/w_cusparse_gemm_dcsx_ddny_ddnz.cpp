@@ -16,7 +16,6 @@ namespace operations {
 template<typename T, typename I>
 struct w_cusparse_gemm_dcsx_ddny_ddnz_data
 {
-    cusparseHandle_t handle_cusparse;
     cusparseSpMatDescr_t descr_A;
     cusparseDnMatDescr_t descr_B;
     cusparseDnMatDescr_t descr_C;
@@ -51,7 +50,7 @@ w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::~w_cusparse_gemm_dcsx_ddny_ddnz()
 
 
 template<typename T, typename I>
-void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     data = std::make_unique<w_cusparse_gemm_dcsx_ddny_ddnz_data<T,I>>();
 
@@ -77,12 +76,12 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_n
         // fix: copy C into a ld=1 rowmajor matrix and use that in gemv, then copy result back
         data->C_bugfix.set_view(C->nrows, C->ncols, 1, C->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
         data->op_gemm_bugfix = gemm_dcsx_ddny_ddnz<T,I>::make();
-        data->op_gemm_bugfix->set_handles(q, handle_spblas);
+        data->op_gemm_bugfix->set_handles(handle_spblas);
         data->op_gemm_bugfix->set_matrix_A(A);
         data->op_gemm_bugfix->set_matrix_B(B);
         data->op_gemm_bugfix->set_matrix_C(&data->C_bugfix);
         data->op_gemm_bugfix->set_coefficients(alpha, beta);
-        data->op_gemm_bugfix->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        data->op_gemm_bugfix->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = 0;
         wss_tmp_perform += utils::round_up(C->nrows * sizeof(T), gpu::mgm::get_natural_pitch_align());
         wss_tmp_perform += data->op_gemm_bugfix->get_wss_tmp_perform();
@@ -93,25 +92,24 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_n
     data->op_B = CUSPARSE_OPERATION_NON_TRANSPOSE;
     data->spmm_alg = CUSPARSE_SPMM_ALG_DEFAULT;
 
-    data->handle_cusparse = handle_spblas->h;
-
     T * dummyptr_T = (T*)(sizeof(T));
     if(A->order == 'R') CHECK(cusparseCreateCsr(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
     if(A->order == 'C') CHECK(cusparseCreateCsc(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, cusparse_index_type<I>(), cusparse_index_type<I>(), CUSPARSE_INDEX_BASE_ZERO, cusparse_data_type<T>()));
     CHECK(cusparseCreateDnMat(&data->descr_B, B->nrows, B->ncols, B->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(B->order)));
     CHECK(cusparseCreateDnMat(&data->descr_C, C->nrows, C->ncols, C->ld, dummyptr_T, cusparse_data_type<T>(), cusparse_order(C->order)));
 
-    size_t wss_persistent_spmm;
-    if(handle_spblas->version < 12600 && A->order == 'C' && B->order == 'C' && C->order == 'C') {
-        // sometimes, for n=1 k=1 and maybe k=2, the buffersize is not set and is left at the original value, uninitialized
-        // so set it to some default hopefully reasonable value
-        wss_persistent_spmm = 1024;
-    }
-    CHECK(cusparseSpMM_bufferSize(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, &wss_persistent_spmm));
+    // sometimes, with cuda<12.6, for n=1 k=1 and maybe k=2, the buffersize is not set and is left at the original value, uninitialized
+    // so set it to some default hopefully reasonable value
+    size_t wss_persistent_spmm = 1024;
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpMM_bufferSize(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, &wss_persistent_spmm));
+    });
 
     data->ws_persistent_spmm = data->ator_persistent->alloc(wss_persistent_spmm);
 
-    CHECK(cusparseSpMM_preprocess(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpMM_preprocess(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
+    });
 
     wss_tmp_perform = 0;
 }
@@ -119,7 +117,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(Allocator_n
 
 
 template<typename T, typename I>
-void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(C->nrows == 0 || C->ncols == 0) {
         return;
@@ -140,7 +138,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSingl
 
         void * mem_tmp_perform_inner = ator_arena.alloc(data->op_gemm_bugfix->get_wss_tmp_perform());
         AllocatorSinglePointer_new ator2(&ator_arena, mem_tmp_perform_inner, data->op_gemm_bugfix->get_wss_tmp_perform());
-        data->op_gemm_bugfix->perform_submit(&ator2);
+        data->op_gemm_bugfix->perform_submit(q, &ator2);
         ator_arena.free(mem_tmp_perform_inner);
 
         gpu::mgm::copy_submit(q, data->C_bugfix, *C);
@@ -154,7 +152,9 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(AllocatorSingl
     CHECK(cusparseDnMatSetValues(data->descr_B, utils::replace_if_nullptr(B->vals)));
     CHECK(cusparseDnMatSetValues(data->descr_C, C->vals));
 
-    CHECK(cusparseSpMM(data->handle_cusparse, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpMM(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, cusparse_data_type<T>(), data->spmm_alg, data->ws_persistent_spmm));
+    });
 }
 
 

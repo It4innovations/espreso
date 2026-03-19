@@ -3,7 +3,9 @@
 #define SRC_WRAPPERS_CUDA_COMMON_CUSPARSE_H
 
 #include <cusparse.h>
+#include <mutex>
 
+#include "wrappers/cuda/common_cuda_mgm.h"
 #include "esinfo/eslog.hpp"
 
 
@@ -52,6 +54,7 @@ namespace spblas {
     struct _handle
     {
         cusparseHandle_t h;
+        std::mutex mtx;
         int version;
         cudaStream_t get_stream()
         {
@@ -60,6 +63,15 @@ namespace spblas {
             return stream;
         }
     };
+
+    template<typename F>
+    void cusparse_launch(gpu::spblas::handle & h, gpu::mgm::queue & q, F f)
+    {
+        std::unique_lock<std::mutex> lock(h->mtx);
+
+        CHECK(cusparseSetStream(h->h, q->stream));
+        f();
+    }
 
 }
 }

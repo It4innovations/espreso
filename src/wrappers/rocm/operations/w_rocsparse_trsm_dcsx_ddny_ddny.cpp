@@ -53,7 +53,7 @@ char w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
+void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     data = std::make_unique<w_rocsparse_trsm_dcsx_ddny_ddny_data>();
 
@@ -94,10 +94,14 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_
 
     T alpha = T{1};
 
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_buffer_size, &data->wss_tmp_spsm, nullptr));
+    rocsparse_launch(handle_spblas, q, [&](){
+        CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_buffer_size, &data->wss_tmp_spsm, nullptr));
+    });
 
     void * ws_tmp_spsm = ator_tmp_preprocess->alloc(data->wss_tmp_spsm);
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_preprocess, &data->wss_tmp_spsm, ws_tmp_spsm));
+    rocsparse_launch(handle_spblas, q, [&](){
+        CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_preprocess, &data->wss_tmp_spsm, ws_tmp_spsm));
+    });
     ator_tmp_preprocess->free(wss_tmp_spsm);
 
     wss_tmp_perform = utils::round_up(wss_tmp_spsm, ator_tmp_preprocess->get_align());
@@ -107,7 +111,7 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_
 
 
 template<typename T, typename I>
-void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
 #if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
     static_assert(false, "not sure how (not) buggy it is in newer versions, check and redo");
@@ -122,7 +126,9 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSing
     T alpha = T{1};
 
     void * ws_tmp_spsm = ator_tmp_perform->alloc(data->wss_tmp_spsm);
-    CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_compute, &data->wss_tmp_perform, ws_tmp_spsm));
+    rocsparse_launch(handle_spblas, q, [&](){
+        CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_compute, &data->wss_tmp_perform, ws_tmp_spsm));
+    });
     ator_tmp_perform->free(ws_tmp_spsm);
 #endif
 

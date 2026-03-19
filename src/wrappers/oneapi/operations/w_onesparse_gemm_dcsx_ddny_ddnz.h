@@ -23,7 +23,6 @@ public:
     w_onesparse_gemm_dcsx_ddny_ddnz();
     virtual ~w_onesparse_gemm_dcsx_ddny_ddnz();
 protected:
-    using gemm_dcsx_ddny_ddnz<T,I>::q;
     using gemm_dcsx_ddny_ddnz<T,I>::handle_spblas;
     using gemm_dcsx_ddny_ddnz<T,I>::A;
     using gemm_dcsx_ddny_ddnz<T,I>::B;
@@ -32,8 +31,8 @@ protected:
     using gemm_dcsx_ddny_ddnz<T,I>::alpha;
     using gemm_dcsx_ddny_ddnz<T,I>::beta;
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 

@@ -34,7 +34,7 @@ public:
     void set_Fs(std::vector<MatrixDenseView_new<T>*> Fs_);
     void set_apply_target(char target_);
     void preprocess();
-    void update_F(size_t di);
+    void update_F(size_t di, size_t qi = std::numeric_limits<size_t>::max());
     void apply(VectorDenseView_new<T> & cluster_x, VectorDenseView_new<T> & cluster_y, const std::function<void(void)> & func_while_waiting = [](){});
     void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, const std::function<void(void)> & func_while_waiting = [](){});
     void apply(MatrixDenseView_new<T> & cluster_X, MatrixDenseView_new<T> & cluster_Y, MultiVectorDenseView_new<I,I> * subdomain_rhs_filter, const std::function<void(void)> & func_while_waiting = [](){});

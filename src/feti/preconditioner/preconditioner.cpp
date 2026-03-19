@@ -45,6 +45,6 @@ Preconditioner<T>* Preconditioner<T>::create(FETI<T> &feti, const step::Step &st
 }
 
 template struct Preconditioner<double>;
-template struct Preconditioner<std::complex<double> >;
+// template struct Preconditioner<std::complex<double> >;
 
 }

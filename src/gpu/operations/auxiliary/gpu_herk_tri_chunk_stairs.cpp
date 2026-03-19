@@ -25,11 +25,10 @@ void gpu_herk_tri_chunk_stairs<T,I>::set_range(size_t n_start_, size_t n_end_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_stairs<T,I>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle handle_dnblas_)
+void gpu_herk_tri_chunk_stairs<T,I>::set_handles(gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = handle_dnblas_;
 
     called_set_handles = true;
@@ -91,7 +90,7 @@ void gpu_herk_tri_chunk_stairs<T,I>::set_coefficients(Treal alpha_, Treal beta_)
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_stairs<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gpu_herk_tri_chunk_stairs<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("gpu_herk_tri_chunk_stairs::preprocess_submit");
 
@@ -143,22 +142,22 @@ void gpu_herk_tri_chunk_stairs<T,I>::preprocess_submit(Allocator_new * ator_pers
     op_sub_A_top.set_bounds(k_start, d_A_top->nrows, 0, n_start);
 
     op_herk = herk_ddnx_ddny<T>::make();
-    op_herk->set_handles(q, handle_dnblas);
+    op_herk->set_handles(handle_dnblas);
     op_herk->set_matrix_A(&d_sub_A_left);
     op_herk->set_matrix_C(&d_sub_C_herk);
     op_herk->set_coefficients(alpha, beta);
     op_herk->set_mode(math::blas::herk_mode::AAh);
-    op_herk->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    op_herk->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform = std::max(wss_tmp_perform, op_herk->get_wss_tmp_perform());
 
     if(n_start > 0) {
         op_gemm = gemm_ddnx_ddny_ddnz<T>::make();
-        op_gemm->set_handles(q, handle_dnblas);
+        op_gemm->set_handles(handle_dnblas);
         op_gemm->set_matrix_A(&d_sub_A_left);
         op_gemm->set_matrix_B(&d_sub_A_top);
         op_gemm->set_matrix_C(&d_sub_C_gemm);
         op_gemm->set_coefficients(alpha, beta);
-        op_gemm->preprocess_submit();
+        op_gemm->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = std::max(wss_tmp_perform, op_gemm->get_wss_tmp_perform());
     }
 
@@ -180,7 +179,7 @@ size_t gpu_herk_tri_chunk_stairs<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gpu_herk_tri_chunk_stairs::perform_submit");
 
@@ -196,10 +195,10 @@ void gpu_herk_tri_chunk_stairs<T,I>::perform_submit(AllocatorSinglePointer_new *
     op_sub_A_left.perform();
     op_sub_A_top.perform();
 
-    op_herk->perform_submit(ator_tmp_perform);
+    op_herk->perform_submit(q, ator_tmp_perform);
 
     if(n_start > 0) {
-        op_gemm->perform_submit(ator_tmp_perform);
+        op_gemm->perform_submit(q, ator_tmp_perform);
     }
 
     stacktimer::pop();

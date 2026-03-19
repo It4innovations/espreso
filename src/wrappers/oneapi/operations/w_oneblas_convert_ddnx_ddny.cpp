@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T>
-void w_oneblas_convert_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_oneblas_convert_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -23,7 +23,7 @@ void w_oneblas_convert_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * 
 
 
 template<typename T>
-void w_oneblas_convert_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_oneblas_convert_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     onemkl::transpose op = ((M_src->order == M_dst->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);
 

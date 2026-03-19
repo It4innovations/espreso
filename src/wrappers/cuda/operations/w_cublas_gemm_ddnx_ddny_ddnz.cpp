@@ -25,17 +25,15 @@ w_cublas_gemm_ddnx_ddny_ddnz<T>::~w_cublas_gemm_ddnx_ddny_ddnz() = default;
 
 
 template<typename T>
-void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit()
+void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
-    // no manual workspace needed if I use just a single stream with this handle, which I do
-    wss_tmp_perform = 0;
+    wss_tmp_perform = size_t{32} << 20;
 }
 
 
 
 template<typename T>
-void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     bool swap_a_b = (C->order == 'R');
     cublasOperation_t op_A = (((A->order == 'C') == (C->order == 'C')) ? CUBLAS_OP_N : CUBLAS_OP_T);
@@ -72,10 +70,12 @@ void w_cublas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(AllocatorSinglePoi
         if(B_ld == 0) B_ld = 1;
     }
 
-    if constexpr(std::is_same_v<T,float>)                CHECK(cublasSgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
-    if constexpr(std::is_same_v<T,double>)               CHECK(cublasDgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
+    cublas_launch(handle_dnblas, q, ator_tmp_perform, [&](){
+        if constexpr(std::is_same_v<T,float>)                CHECK(cublasSgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
+        if constexpr(std::is_same_v<T,double>)               CHECK(cublasDgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
+        if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
+        if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZgemm(handle_dnblas->h, op_A, op_B, m, n, k, (U*)&alpha, A_vals, A_ld, B_vals, B_ld, (U*)&beta, C_vals, C_ld));
+    });
 }
 
 

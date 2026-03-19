@@ -23,7 +23,6 @@ public:
     w_cuda_submatrix_dcsx_ddny() = default;
     virtual ~w_cuda_submatrix_dcsx_ddny() = default;
 protected:
-    using submatrix_dcsx_ddny<T,I>::q;
     using submatrix_dcsx_ddny<T,I>::primary_start;
     using submatrix_dcsx_ddny<T,I>::primary_end;
     using submatrix_dcsx_ddny<T,I>::secdary_start;
@@ -32,8 +31,8 @@ protected:
     using submatrix_dcsx_ddny<T,I>::M_dst;
     using submatrix_dcsx_ddny<T,I>::wss_tmp_perform;
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 };
 
 

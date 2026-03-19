@@ -17,11 +17,10 @@ namespace operations {
 
 
 template<typename T, typename I>
-void herk_ddnx_ddny_tri<T,I>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle dnblas_handle_)
+void herk_ddnx_ddny_tri<T,I>::set_handles(gpu::dnblas::handle dnblas_handle_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = dnblas_handle_;
 
     called_set_handles = true;
@@ -84,7 +83,7 @@ void herk_ddnx_ddny_tri<T,I>::set_mode(math::blas::herk_mode mode_)
 
 
 template<typename T, typename I>
-void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void herk_ddnx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("herk_ddnx_ddny_tri::preprocess_submit");
 
@@ -160,13 +159,13 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
             I n_end = partition.vals[ch+1];
             gpu_herk_tri_chunk_stairs<T,I> & op_chunk = op_chunks_stairs[ch];
             op_chunk.set_range(n_start, n_end);
-            op_chunk.set_handles(q, handle_dnblas);
+            op_chunk.set_handles(handle_dnblas);
             op_chunk.set_matrix_d_A_left(d_A_left);
             op_chunk.set_matrix_d_A_top(d_A_top);
             op_chunk.set_matrix_d_C(d_C);
             op_chunk.set_h_A_pivots(&h_A_pivots);
             op_chunk.set_coefficients(alpha, beta);
-            op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+            op_chunk.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform = std::max(wss_tmp_perform, op_chunk.get_wss_tmp_perform());
         }
     }
@@ -174,12 +173,12 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
         d_A_top_dummy = d_A_top->get_submatrix_view(0, 0, 0, d_A_top->ncols);
 
         op_scale_C = herk_ddnx_ddny<T>::make();
-        op_scale_C->set_handles(q, handle_dnblas);
+        op_scale_C->set_handles(handle_dnblas);
         op_scale_C->set_matrix_A(&d_A_top_dummy);
         op_scale_C->set_matrix_C(d_C);
         op_scale_C->set_coefficients(Treal{0}, beta);
         op_scale_C->set_mode(math::blas::herk_mode::AhA);
-        op_scale_C->preprocess_submit(ator_persistent, ator_tmp_preprocess);
+        op_scale_C->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = std::max(wss_tmp_perform, op_scale_C->get_wss_tmp_perform());
 
         op_chunks_squares.resize(num_chunks);
@@ -190,13 +189,13 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(Allocator_new * ator_persistent,
             I k_end = partition.vals[ch+1];
             gpu_herk_tri_chunk_squares<T,I> & op_chunk = op_chunks_squares[ch];
             op_chunk.set_range(k_start, k_end);
-            op_chunk.set_handles(q, handle_dnblas);
+            op_chunk.set_handles(handle_dnblas);
             op_chunk.set_matrix_d_A_left(d_A_left);
             op_chunk.set_matrix_d_A_top(d_A_top);
             op_chunk.set_matrix_d_C(d_C);
             op_chunk.set_h_A_trails(&h_A_trails);
             op_chunk.set_coefficients(alpha);
-            op_chunk.preprocess_submit(ator_persistent, ator_tmp_preprocess);
+            op_chunk.preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform = std::max(wss_tmp_perform, op_chunk.get_wss_tmp_perform());
         }
     }
@@ -219,7 +218,7 @@ size_t herk_ddnx_ddny_tri<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void herk_ddnx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void herk_ddnx_ddny_tri<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("herk_ddnx_ddny_tri::perform_submit");
 
@@ -232,16 +231,16 @@ void herk_ddnx_ddny_tri<T,I>::perform_submit(AllocatorSinglePointer_new * ator_t
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::perform_submit chunk %zu", ch);
     
-            op_chunks_stairs[ch].perform_submit(ator_tmp_perform);
+            op_chunks_stairs[ch].perform_submit(q, ator_tmp_perform);
         }
     }
     if(cfg.strategy == 'Q') {
         d_A_top_dummy = d_A_top->get_submatrix_view(0, 0, 0, d_A_top->ncols);
-        op_scale_C->perform_submit(ator_tmp_perform);
+        op_scale_C->perform_submit(q, ator_tmp_perform);
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::perform_submit chunk %zu", ch);
 
-            op_chunks_squares[ch].perform_submit(ator_tmp_perform);
+            op_chunks_squares[ch].perform_submit(q, ator_tmp_perform);
         }
     }
 

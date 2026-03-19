@@ -33,11 +33,10 @@ std::unique_ptr<gemm_dcsx_ddny_ddnz<T,I>> gemm_dcsx_ddny_ddnz<T,I>::make()
 
 
 template<typename T, typename I>
-void gemm_dcsx_ddny_ddnz<T,I>::set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_)
+void gemm_dcsx_ddny_ddnz<T,I>::set_handles(gpu::spblas::handle handle_spblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_spblas = handle_spblas_;
 
     called_set_handles = true;
@@ -88,7 +87,7 @@ void gemm_dcsx_ddny_ddnz<T,I>::set_coefficients(T alpha_, T beta_)
 
 
 template<typename T, typename I>
-void gemm_dcsx_ddny_ddnz<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void gemm_dcsx_ddny_ddnz<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("gemm_dcsx_ddny_ddnz::preprocess_submit");
 
@@ -102,7 +101,7 @@ void gemm_dcsx_ddny_ddnz<T,I>::preprocess_submit(Allocator_new * ator_persistent
     if(!C->ator->is_data_accessible_gpu()) eslog::error("matrix C must be gpu-accessible\n");
     if(A->nrows != C->nrows || B->ncols != C->ncols || A->ncols != B->nrows) eslog::error("incompatible matrices\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -122,14 +121,14 @@ size_t gemm_dcsx_ddny_ddnz<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void gemm_dcsx_ddny_ddnz<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void gemm_dcsx_ddny_ddnz<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("gemm_dcsx_ddny_ddnz::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

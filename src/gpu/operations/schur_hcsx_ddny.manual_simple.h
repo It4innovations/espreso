@@ -28,15 +28,14 @@ public:
 public:
     const char * get_name() override { return "schur_hcsx_ddny_manual_simple"; }
 protected:
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
     void internal_perform_1_submit() override;
-    void internal_perform_2_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
     void internal_solve_A11(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol) override;
     void internal_solve_A11(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol) override;
 private:
     std::unique_ptr<schur_hcsx_ddny_manual_simple_data<T,I>> data;
 protected:
-    using schur_hcsx_ddny<T,I>::q;
     using schur_hcsx_ddny<T,I>::handle_spblas;
     using schur_hcsx_ddny<T,I>::handle_dnblas;
     using schur_hcsx_ddny<T,I>::h_A11;

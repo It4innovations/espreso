@@ -119,6 +119,7 @@ struct FETIConfiguration: public ECFDescription {
     AutoOptimizationConfiguration auto_optimization;
 
     bool print_gpu_mem_info;
+    size_t gpu_num_queues;
 
     DualOperatorGpuConfig dual_operator_gpu_config;
 

@@ -25,7 +25,6 @@ public:
     w_rocsparse_trsm_dcsx_ddny_ddny();
     virtual ~w_rocsparse_trsm_dcsx_ddny_ddny();
 protected:
-    using trsm_dcsx_ddny_ddny<T,I>::q;
     using trsm_dcsx_ddny_ddny<T,I>::handle_spblas;
     using trsm_dcsx_ddny_ddny<T,I>::A;
     using trsm_dcsx_ddny_ddny<T,I>::X;
@@ -34,8 +33,8 @@ protected:
     using trsm_dcsx_ddny_ddny<T,I>::place;
 protected:
     char internal_get_native_place() override;
-    void internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_submit(AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     std::unique_ptr<w_rocsparse_trsm_dcsx_ddny_ddny_data> data;
 };

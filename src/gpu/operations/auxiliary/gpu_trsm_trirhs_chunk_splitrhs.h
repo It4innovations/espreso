@@ -31,15 +31,15 @@ public:
 public:
     void set_config(char factor_spdn_);
     void set_range(size_t rhs_start_, size_t rhs_end_);
-    void set_handles(gpu::mgm::queue q_, gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_);
+    void set_handles(gpu::spblas::handle handle_spblas_, gpu::dnblas::handle handle_dnblas_);
     void set_matrix_d_L_sp(MatrixCsxView_new<T,I> * d_L_sp_);
     void set_matrix_d_L_dn(MatrixDenseView_new<T> * d_L_dn_);
     void set_matrix_d_X(MatrixDenseView_new<T> * d_X_);
     void set_h_X_colpivots(VectorDenseView_new<I> * h_X_colpivots_);
     void set_h_L_nnzinsubs(VectorDenseView_new<I> * h_L_nnzinsubs_);
-    void preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_submit(AllocatorSinglePointer_new * ator_tmp_perform);
+    void perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
 private:
     char factor_spdn = '_';
     size_t rhs_start = 0;
@@ -47,7 +47,6 @@ private:
     size_t rhs_size = 0;
     size_t k_start = 0;
     size_t k_size = 0;
-    gpu::mgm::queue q;
     gpu::spblas::handle handle_spblas;
     gpu::dnblas::handle handle_dnblas;
     MatrixCsxView_new<T,I> * d_L_sp = nullptr;

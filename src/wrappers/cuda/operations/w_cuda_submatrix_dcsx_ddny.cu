@@ -46,7 +46,7 @@ static void submatrix_csx_dny_vals(I * src_ptrs, I * src_idxs, T * src_vals, T *
 
 
 template<typename T, typename I>
-void w_cuda_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cuda_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = 0;
 }
@@ -54,7 +54,7 @@ void w_cuda_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(Allocator_new *
 
 
 template<typename T, typename I>
-void w_cuda_submatrix_dcsx_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cuda_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     CHECK(cudaMemset2D(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary()));
 

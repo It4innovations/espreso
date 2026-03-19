@@ -32,18 +32,6 @@ std::unique_ptr<supermatrix_ddnx_ddnx_noncontig<T,I>> supermatrix_ddnx_ddnx_nonc
 
 
 template<typename T, typename I>
-void supermatrix_ddnx_ddnx_noncontig<T,I>::set_handles(gpu::mgm::queue q_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    q = q_;
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T, typename I>
 void supermatrix_ddnx_ddnx_noncontig<T,I>::set_matrix_src(MatrixDenseView_new<T> * d_M_src_)
 {
     if(d_M_src != nullptr) eslog::error("source matrix is already set\n");
@@ -98,11 +86,10 @@ void supermatrix_ddnx_ddnx_noncontig<T,I>::set_mode(mode mode_val_)
 
 
 template<typename T, typename I>
-void supermatrix_ddnx_ddnx_noncontig<T,I>::perform_submit()
+void supermatrix_ddnx_ddnx_noncontig<T,I>::perform_submit(gpu::mgm::queue & q)
 {
     stacktimer::push("supermatrix_ddnx_ddnx_noncontig::perform_submit");
 
-    if(!called_set_handles) eslog::error("handles are not set\n");
     if(d_M_src == nullptr) eslog::error("source matrix is not set\n");
     if(d_M_dst == nullptr) eslog::error("destination matrix is not set\n");
     if(!d_M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
@@ -113,7 +100,7 @@ void supermatrix_ddnx_ddnx_noncontig<T,I>::perform_submit()
     if(d_row_map != nullptr && d_row_map->size != d_M_src->nrows) eslog::error("incompatible row sizes\n");
     if(d_col_map != nullptr && d_col_map->size != d_M_src->ncols) eslog::error("incompatible col sizes\n");
 
-    this->internal_perform_submit();
+    this->internal_perform_submit(q);
 
     stacktimer::pop();
 }
@@ -124,13 +111,12 @@ template<typename T, typename I>
 void supermatrix_ddnx_ddnx_noncontig<T,I>::submit_all(gpu::mgm::queue q, MatrixDenseView_new<T> * d_M_src, MatrixDenseView_new<T> * d_M_dst, VectorDenseView_new<I> * d_row_map, VectorDenseView_new<I> * d_col_map, mode mode_val)
 {
     auto instance = supermatrix_ddnx_ddnx_noncontig<T,I>::make();
-    instance->set_handles(q);
     instance->set_matrix_src(d_M_src);
     instance->set_matrix_dst(d_M_dst);
     instance->set_row_map(d_row_map);
     instance->set_col_map(d_col_map);
     instance->set_mode(mode_val);
-    instance->perform_submit();
+    instance->perform_submit(q);
 }
 
 

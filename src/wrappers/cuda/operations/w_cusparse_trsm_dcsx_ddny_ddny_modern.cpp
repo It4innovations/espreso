@@ -70,7 +70,7 @@ char w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 
 
 template<typename T, typename I>
-void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
     data = std::make_unique<w_cusparse_trsm_dcsx_ddny_ddny_data>();
 
@@ -98,11 +98,15 @@ void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_n
     T alpha = T{1};
 
     size_t wss_persistent_spsm = 0;
-    CHECK(cusparseSpSM_bufferSize(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, &wss_persistent_spsm));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpSM_bufferSize(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, &wss_persistent_spsm));
+    });
 
     data->ws_persistent_spsm = data->ator_persistent->alloc(wss_persistent_spsm);
 
-    CHECK(cusparseSpSM_analysis(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, data->ws_persistent_spsm));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpSM_analysis(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, data->ws_persistent_spsm));
+    });
 
     wss_tmp_perform = 0;
 }
@@ -110,7 +114,7 @@ void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(Allocator_n
 
 
 template<typename T, typename I>
-void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     if(B->nrows == 0 || B->ncols == 0 || X->nrows == 0 || X->ncols == 0) {
         return;
@@ -124,12 +128,18 @@ void w_cusparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(AllocatorSingl
 
     // my protocol forces me to "notice" that matrix values have changed
     #if CUDART_VERSION >= 12040
-        CHECK(cusparseSpSM_updateMatrix(handle_spblas->h, data->descr_spsm, A->vals, CUSPARSE_SPSM_UPDATE_GENERAL));
+        cusparse_launch(handle_spblas, q, [&](){
+            CHECK(cusparseSpSM_updateMatrix(handle_spblas->h, data->descr_spsm, A->vals, CUSPARSE_SPSM_UPDATE_GENERAL));
+        });
     #else
-        CHECK(cusparseSpSM_analysis(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, data->ws_persistent_spsm));
+        cusparse_launch(handle_spblas, q, [&](){
+            CHECK(cusparseSpSM_analysis(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm, data->ws_persistent_spsm));
+        });
     #endif
 
-    CHECK(cusparseSpSM_solve(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm));
+    cusparse_launch(handle_spblas, q, [&](){
+        CHECK(cusparseSpSM_solve(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, cusparse_data_type<T>(), data->spsm_alg, data->descr_spsm));
+    });
 }
 
 

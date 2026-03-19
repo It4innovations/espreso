@@ -25,11 +25,9 @@ w_cublas_herk_ddnx_ddny<T>::~w_cublas_herk_ddnx_ddny() = default;
 
 
 template<typename T>
-void w_cublas_herk_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cublas_herk_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
-    // https://docs.nvidia.com/cuda/cublas/index.html#cublassetworkspace
-    // no manual workspace needed if I use just a single stream with this handle, which I do
-    wss_tmp_perform = 0;
+    wss_tmp_perform = size_t{32} << 20;
 
     if(utils::is_complex<T>()) eslog::error("complex types not yet supported in herk\n");
 }
@@ -37,7 +35,7 @@ void w_cublas_herk_ddnx_ddny<T>::internal_preprocess_submit(Allocator_new * /*at
 
 
 template<typename T>
-void w_cublas_herk_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cublas_herk_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     cublasFillMode_t uplo_C = (((C->prop.uplo == 'L') == (C->order == 'C')) ? CUBLAS_FILL_MODE_LOWER : CUBLAS_FILL_MODE_UPPER);
     cublasOperation_t trans_mode = (((mode == math::blas::herk_mode::AAh) == (A->order == 'C')) ? CUBLAS_OP_N : CUBLAS_OP_T);
@@ -59,10 +57,13 @@ void w_cublas_herk_ddnx_ddny<T>::internal_perform_submit(AllocatorSinglePointer_
     }
 
     if(utils::is_complex<T>()) eslog::error("complex types not yet supported in herk\n");
-    if constexpr(std::is_same_v<T,float>)                CHECK(cublasSsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,double>)               CHECK(cublasDsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+
+    cublas_launch(handle_dnblas, q, ator_tmp_perform, [&](){
+        if constexpr(std::is_same_v<T,float>)                CHECK(cublasSsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+        if constexpr(std::is_same_v<T,double>)               CHECK(cublasDsyrk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+        if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(cublasCherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+        if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(cublasZherk(handle_dnblas->h, uplo_C, trans_mode, n, k, &alpha, A_vals, A->ld, &beta, (U*)C->vals, C->ld));
+    });
 }
 
 

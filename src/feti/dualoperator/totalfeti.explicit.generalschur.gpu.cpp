@@ -72,7 +72,6 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
     stacktimer::push("TotalFETIExplicitGeneralSchurGpu::set");
 
     n_domains = feti.K.size();
-    n_queues = queues.size();
 
     domain_data.resize(n_domains);
     
@@ -91,7 +90,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
         std::sort(domain_idxs_sorted_by_f_size_desc.rbegin(), domain_idxs_sorted_by_f_size_desc.rend(), [&](size_t dl, size_t dr){ return domain_data[dl].n_dofs_interface < domain_data[dr].n_dofs_interface; });
         for(size_t i = 0; i < n_domains; i++) {
             size_t di = domain_idxs_sorted_by_f_size_desc[i];
-            size_t qi = i % n_queues;
+            size_t qi = i % feti.gpu.n_queues;
             size_t di_bigger = domain_idxs_sorted_by_f_size_desc[(i / 2) * 2];
             size_t allocated_F_index = i / 2;
             MatrixDenseData_new<T> & d_F_allocd = d_Fs_allocated[allocated_F_index];
@@ -132,7 +131,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
     feti.gpu.glag_resource->begin_usage();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % n_queues;
+        size_t qi = di % feti.gpu.n_queues;
         per_domain_stuff & data = domain_data[di];
 
         stacktimer::info("preprocess subdomain %zu", di);
@@ -148,12 +147,12 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
         AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
     
         data.op_sc = gpu::operations::schur_hcsx_ddny<T,I>::make(cfg.schur_impl);
-        data.op_sc->set_handles(queues[qi], handles_spblas[qi], handles_dnblas[qi]);
+        data.op_sc->set_handles(handles_spblas[qi], handles_dnblas[qi]);
         data.op_sc->set_coefficients(-1);
         data.op_sc->set_matrix(&data.Kreg, &data.Bt, nullptr, nullptr);
         data.op_sc->set_sc(&data.d_F);
         data.op_sc->set_need_solve_A11(true);
-        data.op_sc->preprocess_submit(feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
+        data.op_sc->preprocess_submit(queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
     }
     feti.gpu.glag_resource->end_usage();
     gpu::mgm::device_wait();
@@ -175,7 +174,11 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     if(cfg.outer_timers) stacktimer::enable();
     stacktimer::push("TotalFETIExplicitGeneralSchurGpu::update");
 
-    AllocatorCBMB_new ator_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu.mem_tmp_ptr, feti.gpu.mem_tmp_size);
+    std::vector<AllocatorSinglePointer_new> ators_tmp;
+    size_t n_queues_update = feti.gpu_helper_reserve_tmp_memory(ators_tmp, [&](size_t di){
+        return domain_data[di].op_sc->get_wss_tmp_perform();
+    });
+    std::vector<std::mutex> queue_mutexes(n_queues_update);
 
     stacktimer::push("update_mainloop");
     if(cfg.mainloop_update_split == 'C') {
@@ -184,26 +187,17 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
             per_domain_stuff & data = domain_data[di];
-            gpu::mgm::queue & q = queues[di % n_queues];
+            size_t qi = di % n_queues_update;
 
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
             data.op_sc->perform_1_submit();
+            {
+                std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
+                data.op_sc->perform_2_submit(queues[qi], &ators_tmp[qi]);
+            }
 
-            stacktimer::push("update_cbmba_allocation");
-            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
-            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
-            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
-            stacktimer::pop();
-
-            data.op_sc->perform_2_submit(&ator_tmp);
-
-            gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-                void * ws_tmp_ = ws_tmp;
-                ator_tmp_cbmba.free(ws_tmp_);
-            });
-
-            applicator.update_F(di);
+            applicator.update_F(di, qi);
         };
         if(!cfg.inner_timers) stacktimer::enable();
         stacktimer::pop();
@@ -240,22 +234,14 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
             per_domain_stuff & data = domain_data[di];
-            gpu::mgm::queue & q = queues[di % n_queues];
+            size_t qi = di % n_queues_update;
 
-            stacktimer::push("update_cbmba_allocation");
-            size_t wss_tmp = data.op_sc->get_wss_tmp_perform();
-            void * ws_tmp = ator_tmp_cbmba.alloc(wss_tmp);
-            AllocatorSinglePointer_new ator_tmp(&ator_tmp_cbmba, ws_tmp, wss_tmp);
-            stacktimer::pop();
+            {
+                std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
+                data.op_sc->perform_2_submit(queues[qi], &ators_tmp[qi]);
+            }
 
-            domain_data[di].op_sc->perform_2_submit(&ator_tmp);
-
-            gpu::mgm::submit_host_function(q, [&,ws_tmp](){
-                void * ws_tmp_ = ws_tmp;
-                ator_tmp_cbmba.free(ws_tmp_);
-            });
-
-            applicator.update_F(di);
+            applicator.update_F(di, qi);
         }
         if(!cfg.inner_timers) stacktimer::enable();
         stacktimer::pop();
@@ -544,7 +530,7 @@ template class TotalFETIExplicitGeneralSchurGpu<T,I>;
         /* INSTANTIATE_T(float) */ \
         INSTANTIATE_T(double) \
         /* INSTANTIATE_T(std::complex<float>) */ \
-        INSTANTIATE_T(std::complex<double>)
+        /* INSTANTIATE_T(std::complex<double>) */
 
     #undef INSTANTIATE_T
 #undef INSTANTIATE_T_I

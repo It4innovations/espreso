@@ -32,18 +32,6 @@ std::unique_ptr<permute_ddnx_ddnx<T,I>> permute_ddnx_ddnx<T,I>::make()
 
 
 template<typename T, typename I>
-void permute_ddnx_ddnx<T,I>::set_handles(gpu::mgm::queue q_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    q = q_;
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T, typename I>
 void permute_ddnx_ddnx<T,I>::set_matrix_src(MatrixDenseView_new<T> * M_src_)
 {
     if(M_src != nullptr) eslog::error("matrix M_src is already set\n");
@@ -88,11 +76,10 @@ void permute_ddnx_ddnx<T,I>::set_perm_cols(PermutationView_new<I> * perm_cols_)
 
 
 template<typename T, typename I>
-void permute_ddnx_ddnx<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void permute_ddnx_ddnx<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("permute_ddnx_ddnx::preprocess_submit");
 
-    if(!called_set_handles) eslog::error("handles are not set\n");
     if(called_preprocess) eslog::error("preprocess was already called\n");
     if(M_src == nullptr) eslog::error("source matrix is not sen\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
@@ -111,7 +98,7 @@ void permute_ddnx_ddnx<T,I>::preprocess_submit(Allocator_new * ator_persistent, 
         std::swap(perm_primary, perm_secdary);
     }
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -131,14 +118,14 @@ size_t permute_ddnx_ddnx<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void permute_ddnx_ddnx<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void permute_ddnx_ddnx<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("permute_ddnx_ddnx::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

@@ -15,7 +15,7 @@ namespace operations {
 
 
 template<typename T>
-void w_oneapi_copy_ddnx_ddnx<T>::internal_preprocess_submit()
+void w_oneapi_copy_ddnx_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/)
 {
     wss_tmp_perform = 0;
 }
@@ -23,7 +23,7 @@ void w_oneapi_copy_ddnx_ddnx<T>::internal_preprocess_submit()
 
 
 template<typename T>
-void w_oneapi_copy_ddnx_ddnx<T>::internal_perform_submit(AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_oneapi_copy_ddnx_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     if(uplo == 'L' || uplo == 'U') {
         size_t size_primary = M_src->get_size_primary();

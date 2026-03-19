@@ -3,7 +3,9 @@
 #define SRC_WRAPPERS_ROCM_COMMON_ROCSPARSE_H
 
 #include <rocsparse/rocsparse.h>
+#include <mutex>
 
+#include "wrappers/rocm/common_rocm_mgm.h"
 #include "esinfo/eslog.hpp"
 
 
@@ -58,6 +60,7 @@ namespace spblas {
     struct _handle
     {
         rocsparse_handle h;
+        std::mutex mtx;
         hipStream_t get_stream()
         {
             hipStream_t stream;
@@ -65,6 +68,15 @@ namespace spblas {
             return stream;
         }
     };
+
+    template<typename F>
+    void rocsparse_launch(gpu::spblas::handle & h, gpu::mgm::queue & q, F f)
+    {
+        std::unique_lock<std::mutex> lock(h->mtx);
+
+        CHECK(rocsparse_set_stream(h->h, q->stream));
+        f();
+    }
 
 }
 }

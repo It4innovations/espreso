@@ -23,13 +23,12 @@ public:
     w_cuda_submatrix_ddnx_ddnx_noncontig() = default;
     virtual ~w_cuda_submatrix_ddnx_ddnx_noncontig() = default;
 protected:
-    using submatrix_ddnx_ddnx_noncontig<T,I>::q;
     using submatrix_ddnx_ddnx_noncontig<T,I>::d_M_src;
     using submatrix_ddnx_ddnx_noncontig<T,I>::d_M_dst;
     using submatrix_ddnx_ddnx_noncontig<T,I>::d_row_map;
     using submatrix_ddnx_ddnx_noncontig<T,I>::d_col_map;
 protected:
-    void internal_perform_submit() override;
+    void internal_perform_submit(gpu::mgm::queue & q) override;
 };
 
 

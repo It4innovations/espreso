@@ -197,16 +197,33 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             my.op_sc->preprocess();
         }
         if(assemble_apply_where == 'G') {
+            AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
+
             my.op_sc_gpu = gpu::operations::schur_hcsx_ddny<T,I>::make(cfg.schur_impl_gpu);
-            my.op_sc_gpu->set_handles(feti.gpu.queues[qi], feti.gpu.handles_spblas[qi], feti.gpu.handles_dnblas[qi]);
+            my.op_sc_gpu->set_handles(feti.gpu.handles_spblas[qi], feti.gpu.handles_dnblas[qi]);
             my.op_sc_gpu->set_coefficients(utils::remove_complex_t<T>{1});
             my.op_sc_gpu->set_matrix(&my.Kperm, my.n_dofs_surface);
             my.op_sc_gpu->set_sc(&my.sc);
             my.op_sc_gpu->set_need_solve_A11(false);
+            my.op_sc_gpu->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
 
-            AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
-
-            my.op_sc_gpu->preprocess_submit(feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
+            if(is_hermitian<T>(my.sc.prop.symm)) {
+                my.d_op_hemv = gpu::operations::hemv_ddnx<T>::make();
+                my.d_op_hemv->set_handles(feti.gpu.handles_dnblas[qi]);
+                my.d_op_hemv->set_matrix_A(&my.sc);
+                my.d_op_hemv->set_vector_x(&my.apply_w_gpu);
+                my.d_op_hemv->set_vector_y(&my.apply_z_gpu);
+                my.d_op_hemv->set_coefficients(T{1}, T{0});
+                my.d_op_hemv->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
+            } else {
+                my.d_op_gemv = gpu::operations::gemv_ddnx<T>::make();
+                my.d_op_gemv->set_handles(feti.gpu.handles_dnblas[qi]);
+                my.d_op_gemv->set_matrix_A(&my.sc);
+                my.d_op_gemv->set_vector_x(&my.apply_w_gpu);
+                my.d_op_gemv->set_vector_y(&my.apply_z_gpu);
+                my.d_op_gemv->set_coefficients(T{1}, T{0});
+                my.d_op_gemv->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
+            }
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
@@ -228,15 +245,22 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
 template<typename T, typename I>
 void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
 {
+
     if(cfg.outer_timers) stacktimer::enable();
     stacktimer::push("DirichletGeneralSchur::update");
 
-    AllocatorCBMB_new ator_gpu_tmp_cbmba(AllocatorGPU_new::get_singleton(), feti.gpu.mem_tmp_ptr, feti.gpu.mem_tmp_size);
+    std::vector<AllocatorSinglePointer_new> ators_gpu_tmp;
+    size_t gpu_n_queues_update = 0;
+    if(assemble_apply_where == 'G') {
+        gpu_n_queues_update = feti.gpu_helper_reserve_tmp_memory(ators_gpu_tmp, [&](size_t di){
+            return domain_data[di].op_sc_gpu->get_wss_tmp_perform();
+        });
+    }
+    std::vector<std::mutex> queue_mutexes(gpu_n_queues_update);
 
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
 
         stacktimer::info("subdomain %zu", di);
@@ -247,17 +271,13 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
             my.op_sc->perform();
         }
         if(assemble_apply_where == 'G') {
-            size_t wss_tmp = my.op_sc_gpu->get_wss_tmp_perform();
-            void * ws_tmp = ator_gpu_tmp_cbmba.alloc(wss_tmp);
-            AllocatorSinglePointer_new ator_tmp(&ator_gpu_tmp_cbmba, ws_tmp, wss_tmp);
+            size_t qi = di % gpu_n_queues_update;
 
             my.op_sc_gpu->perform_1_submit();
-            my.op_sc_gpu->perform_2_submit(&ator_tmp);
-
-            gpu::mgm::submit_host_function(feti.gpu.queues[qi], [&,ws_tmp](){
-                void * ws_tmp_ = ws_tmp;
-                ator_gpu_tmp_cbmba.free(ws_tmp_);
-            });
+            {
+                std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
+                my.op_sc_gpu->perform_2_submit(feti.gpu.queues[qi], &ators_gpu_tmp[qi]);
+            }
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
@@ -280,13 +300,27 @@ void DirichletGeneralSchur<T,I>::apply(const Vector_Dual<T> &x, Vector_Dual<T> &
 
     // TODO improve on gpu
 
+    std::vector<AllocatorSinglePointer_new> ators_tmp_gpu;
+    size_t n_queues_apply = 0;
+    if(assemble_apply_where == 'G') {
+        n_queues_apply = feti.gpu_helper_reserve_tmp_memory(ators_tmp_gpu, [&](size_t di){
+            auto & my = domain_data[di];
+            if(is_hermitian<T>(my.sc.prop.symm)) {
+                return my.d_op_hemv->get_wss_tmp_perform();
+            } else {
+                return my.d_op_gemv->get_wss_tmp_perform();
+            }
+        });
+    }
+    std::vector<std::mutex> gpu_mutexes(n_queues_apply);
+
     std::fill_n(y.vals, y.size, T{0});
     
     stacktimer::push("apply_all_subdomains");
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % feti.gpu.queues.size();
+        size_t qi = di % n_queues_apply;
         per_domain_data & my = domain_data[di];
         std::vector<int> & myD2C = feti.D2C[di];
 
@@ -316,14 +350,14 @@ void DirichletGeneralSchur<T,I>::apply(const Vector_Dual<T> &x, Vector_Dual<T> &
             math::operations::mv_dnx<T>::do_all(&my.sc, &my.apply_w, &my.apply_z, T{1}, T{0});
         }
         if(assemble_apply_where == 'G') {
+            std::unique_lock<std::mutex> lock(gpu_mutexes[qi]);
+
             gpu::mgm::queue & q = feti.gpu.queues[qi];
-            gpu::dnblas::handle & hd = feti.gpu.handles_dnblas[qi];
             gpu::mgm::copy_submit(q, my.apply_w, my.apply_w_gpu);
             if(is_hermitian<T>(my.sc.prop.symm)) {
-                gpu::dnblas::hemv<T,I>(hd, my.n_dofs_surface, my.sc.vals, my.sc.ld, my.sc.order, 'N', my.sc.prop.uplo, my.apply_w_gpu.vals, my.apply_z_gpu.vals);
-            }
-            else {
-                gpu::dnblas::gemv<T,I>(hd, my.sc.nrows, my.sc.ncols, my.sc.vals, my.sc.ld, my.sc.order, 'N', my.apply_w_gpu.vals, my.apply_z_gpu.vals);
+                my.d_op_hemv->perform_submit(q, &ators_tmp_gpu[qi]);
+            } else {
+                my.d_op_gemv->perform_submit(q, &ators_tmp_gpu[qi]);
             }
             gpu::mgm::copy_submit(q, my.apply_z_gpu, my.apply_z);
             gpu::mgm::queue_wait(q);
@@ -418,7 +452,7 @@ template struct DirichletGeneralSchur<T,I>;
         /* INSTANTIATE_T(float) */ \
         INSTANTIATE_T(double) \
         /* INSTANTIATE_T(std::complex<float>) */ \
-        INSTANTIATE_T(std::complex<double>)
+        /* INSTANTIATE_T(std::complex<double>) */
 
     #undef INSTANTIATE_T
 #undef INSTANTIATE_T_I

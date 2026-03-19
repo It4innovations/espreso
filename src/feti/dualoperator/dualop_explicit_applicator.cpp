@@ -167,10 +167,13 @@ void dualop_explicit_applicator<T,I>::preprocess()
 
 
 template<typename T, typename I>
-void dualop_explicit_applicator<T,I>::update_F(size_t di)
+void dualop_explicit_applicator<T,I>::update_F(size_t di, size_t qi)
 {
     if(need_copy_Fs) {
-        gpu::mgm::copy_submit(fetigpu->queues[di % fetigpu->n_queues], *Fs[di], Fs_2[di]);
+        if(qi == std::numeric_limits<size_t>::max()) {
+            qi = di % fetigpu->n_queues;
+        }
+        gpu::mgm::copy_submit(fetigpu->queues[qi], *Fs[di], Fs_2[di]);
     }
 }
 
@@ -484,22 +487,22 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             size_t wss_tmp_ghemm;
             if(is_hermitian<T>(F_to_use->prop.symm)) {
                 op_hemm = gpu::operations::hemm_ddnx_ddny_ddnz<T>::make();
-                op_hemm->set_handles(q, hd);
+                op_hemm->set_handles(hd);
                 op_hemm->set_matrix_A(F_to_use);
                 op_hemm->set_matrix_B(&X);
                 op_hemm->set_matrix_C(&Y);
                 op_hemm->set_coefficients(T{1}, T{0});
-                op_hemm->preprocess_submit();
+                op_hemm->preprocess_submit(q, nullptr, nullptr);
                 wss_tmp_ghemm = op_hemm->get_wss_tmp_perform();
             }
             else {
                 op_gemm = gpu::operations::gemm_ddnx_ddny_ddnz<T>::make();
-                op_gemm->set_handles(q, hd);
+                op_gemm->set_handles(hd);
                 op_gemm->set_matrix_A(F_to_use);
                 op_gemm->set_matrix_B(&X);
                 op_gemm->set_matrix_C(&Y);
                 op_gemm->set_coefficients(T{1}, T{0});
-                op_gemm->preprocess_submit();
+                op_gemm->preprocess_submit(q, nullptr, nullptr);
                 wss_tmp_ghemm = op_gemm->get_wss_tmp_perform();
             }
 
@@ -517,10 +520,10 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             gpu::operations::submatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, X_cluster_to_use, &X, &d_my_D2C, my_rhs_filter_ptr);
 
             if(is_hermitian<T>(F_to_use->prop.symm)) {
-                op_hemm->perform_submit(&ator_tmp_ghemm);
+                op_hemm->perform_submit(q, &ator_tmp_ghemm);
             }
             else {
-                op_gemm->perform_submit(&ator_tmp_ghemm);
+                op_gemm->perform_submit(q, &ator_tmp_ghemm);
             }
 
             gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, &Y, Y_cluster_to_use, &d_my_D2C, my_rhs_filter_ptr, gpu::operations::supermatrix_ddnx_ddnx_noncontig<T,I>::mode::accumulate_atomic);

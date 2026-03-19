@@ -33,18 +33,6 @@ std::unique_ptr<lincomb_ddnx_dcsy<T,I>> lincomb_ddnx_dcsy<T,I>::make()
 
 
 template<typename T, typename I>
-void lincomb_ddnx_dcsy<T,I>::set_handles(gpu::mgm::queue q_)
-{
-    if(called_set_handles) eslog::error("handles are already set\n");
-
-    q = q_;
-
-    called_set_handles = true;
-}
-
-
-
-template<typename T, typename I>
 void lincomb_ddnx_dcsy<T,I>::set_matrix_X(MatrixDenseView_new<T> * X_)
 {
     if(X != nullptr) eslog::error("matrix X is already set\n");
@@ -84,11 +72,10 @@ void lincomb_ddnx_dcsy<T,I>::set_coefficients(Treal alpha_, Treal beta_)
 
 
 template<typename T, typename I>
-void lincomb_ddnx_dcsy<T,I>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void lincomb_ddnx_dcsy<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("lincomb_ddnx_dcsy::preprocess_submit");
 
-    if(!called_set_handles) eslog::error("handles are not set\n");
     if(called_preprocess) eslog::error("preprocess was already called\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
@@ -100,7 +87,7 @@ void lincomb_ddnx_dcsy<T,I>::preprocess_submit(Allocator_new * ator_persistent, 
     if(B->nrows != X->nrows || B->ncols != X->ncols) eslog::error("non-matching size X vs B\n");
     if(A->prop.uplo != X->prop.uplo || B->prop.uplo != X->prop.uplo) eslog::error("non-matching uplo\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -120,14 +107,14 @@ size_t lincomb_ddnx_dcsy<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void lincomb_ddnx_dcsy<T,I>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void lincomb_ddnx_dcsy<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("lincomb_ddnx_dcsy::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }

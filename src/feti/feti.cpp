@@ -9,6 +9,7 @@
 #include "esinfo/systeminfo.h"
 #include "wrappers/mpi/communication.h"
 #include "basis/utilities/minmaxavg.h"
+#include "basis/utilities/utils.h"
 
 namespace espreso {
 
@@ -29,7 +30,7 @@ FETI<T>::FETI(FETIConfiguration &configuration)
         gpu::mgm::init_gpu(gpu.device);
         gpu::mgm::set_device(gpu.device);
 
-        gpu.n_queues = omp_get_max_threads();
+        gpu.n_queues = utils::replace_if_zero(configuration.gpu_num_queues, (size_t)omp_get_max_threads());
 
         gpu.queues.resize(gpu.n_queues);
         gpu.handles_dnblas.resize(gpu.n_queues);
@@ -363,6 +364,42 @@ void FETI<T>::check()
     if (invalid) {
         eslog::globalerror("invalid input matrices for FETI solver.\n");
     }
+}
+
+template<typename T>
+size_t FETI<T>::gpu_helper_reserve_tmp_memory(std::vector<AllocatorSinglePointer_new> & out_ators, std::function<size_t(size_t)> get_mem_domain)
+{
+    size_t n_domains = K.size();
+    size_t use_n_queues = gpu.n_queues;
+    size_t sum_of_max = 0;
+    std::vector<size_t> queue_mem_sizes;
+    while(true) {
+        queue_mem_sizes.resize(use_n_queues, 0);
+        for(size_t di = 0; di < n_domains; di++) {
+            size_t qi = di % use_n_queues;
+            size_t wss = get_mem_domain(di);
+            queue_mem_sizes[qi] = std::max(queue_mem_sizes[qi], wss);
+        }
+        sum_of_max = std::accumulate(queue_mem_sizes.begin(), queue_mem_sizes.end(), size_t{0});
+        if(sum_of_max <= gpu.mem_tmp_size) {
+            break;
+        }
+        use_n_queues--;
+        if(use_n_queues == 0) {
+            eslog::error("not enough gpu tmp memory\n");
+        }
+    }
+    void * curr_ptr = gpu.mem_tmp_ptr;
+    out_ators.reserve(use_n_queues);
+    for(size_t qi = 0; qi < use_n_queues; qi++) {
+        out_ators.emplace_back(AllocatorGPU_new::get_singleton(), curr_ptr, queue_mem_sizes[qi]);
+        curr_ptr = utils::pointer_advance(curr_ptr, queue_mem_sizes[qi]);
+    }
+    // printf("feti.gpu.mem_tmp_size = %zu %zu\n", gpu.mem_tmp_size, gpu.mem_tmp_size >> 20);
+    // printf("sum_of_max = %zu %zu\n", sum_of_max, sum_of_max >> 20);
+    // printf("use_n_queues = %zu\n", use_n_queues);
+    // for(auto a : out_ators) printf("  %12zu %6zu   %p\n", a.get_capacity(), a.get_capacity() >> 20, a.get_pointer());
+	return use_n_queues;
 }
 
 template struct FETI<double>;

@@ -32,11 +32,10 @@ std::unique_ptr<convert_ddnx_ddny<T>> convert_ddnx_ddny<T>::make()
 
 
 template<typename T>
-void convert_ddnx_ddny<T>::set_handles(gpu::mgm::queue q_, gpu::dnblas::handle handle_dnblas_)
+void convert_ddnx_ddny<T>::set_handles(gpu::dnblas::handle handle_dnblas_)
 {
     if(called_set_handles) eslog::error("handles are already set\n");
 
-    q = q_;
     handle_dnblas = handle_dnblas_;
 
     called_set_handles = true;
@@ -67,7 +66,7 @@ void convert_ddnx_ddny<T>::set_matrix_dst(MatrixDenseView_new<T> * M_dst_)
 
 
 template<typename T>
-void convert_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
+void convert_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
     stacktimer::push("convert_ddnx_ddny::preprocess_submit");
 
@@ -79,7 +78,7 @@ void convert_ddnx_ddny<T>::preprocess_submit(Allocator_new * ator_persistent, Al
     if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
 
-    this->internal_preprocess_submit(ator_persistent, ator_tmp_preprocess);
+    this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
     called_preprocess = true;
 
@@ -99,14 +98,14 @@ size_t convert_ddnx_ddny<T>::get_wss_tmp_perform()
 
 
 template<typename T>
-void convert_ddnx_ddny<T>::perform_submit(AllocatorSinglePointer_new * ator_tmp_perform)
+void convert_ddnx_ddny<T>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     stacktimer::push("convert_ddnx_ddny::perform_submit");
 
     if(!called_preprocess) eslog::error("preprocess was not called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_submit(ator_tmp_perform);
+    this->internal_perform_submit(q, ator_tmp_perform);
 
     stacktimer::pop();
 }
