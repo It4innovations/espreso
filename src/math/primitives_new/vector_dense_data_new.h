@@ -25,6 +25,7 @@ public:
     VectorDenseData_new(VectorDenseData_new && other)
     {
         std::swap(*static_cast<VectorDenseView_new<T>*>(this), *static_cast<VectorDenseView_new<T>*>(&other));
+        std::swap(this->allocated, other.allocated);
     }
     VectorDenseData_new & operator=(const VectorDenseData_new &) = delete;
     VectorDenseData_new & operator=(VectorDenseData_new && other)

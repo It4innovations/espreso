@@ -77,10 +77,16 @@ void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::que
 template<typename T, typename I>
 void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
+    if(primary_start == primary_end || secdary_start == secdary_end) {
+        return;
+    }
+
     oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
 
+    size_t sub_size_primary = primary_end - primary_start;
+
     int group_size = 256;
-    sycl::nd_range<1> range(M_dst->get_size_primary() * group_size, group_size);
+    sycl::nd_range<1> range(sub_size_primary * group_size, group_size);
 
     if(M_src->order == M_dst->order) {
         q->q.parallel_for(range, functor_submatrix_csx_dny_vals<T,I,true>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end));

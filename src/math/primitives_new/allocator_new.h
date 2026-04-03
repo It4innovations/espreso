@@ -549,6 +549,46 @@ public:
 
 
 
+template<typename F>
+void allocators_tmp_perform_scope(AllocatorSinglePointer_new * ator_tmp_perform, size_t wss_tmp_perform_linear, size_t wss_tmp_perform_overlap, F f)
+{
+    AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ator_tmp_perform->get_pointer(), ator_tmp_perform->get_capacity());
+
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
+
+    AllocatorArena_new ator_tmp_perform_linear(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
+    AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
+
+    f(ator_tmp_perform_linear, ator_tmp_perform_overlap);
+
+    ator_tmp_perform_arena.free(ws_tmp_perform_linear);
+    ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
+
+    // usage:
+    // allocators_tmp_perform_scope(ator_tmp_perform, wss_tmp_perform_linear, wss_tmp_perform_overlap,
+    //   [&](AllocatorArena_new & ator_tmp_perform_linear, AllocatorSinglePointer_new & ator_tmp_perform_overlap){
+    //     code
+    // });
+}
+
+
+
+inline std::vector<AllocatorSinglePointer_new> allocator_split_uniform(Allocator_new * origin_ator, void * ptr, size_t size, size_t ator_count)
+{
+    std::vector<AllocatorSinglePointer_new> ret;
+    ret.reserve(ator_count);
+    size_t size_each = utils::round_down(size / ator_count, origin_ator->get_align());
+    for(size_t i = 0; i < ator_count; i++) {
+        void * curr_ptr = ptr;
+        ptr = utils::pointer_advance(ptr, size_each);
+        ret.emplace_back(origin_ator, curr_ptr, size_each);
+    }
+    return ret;
+}
+
+
+
 }
 
 

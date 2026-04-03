@@ -128,7 +128,7 @@ struct functor_calc_dst_idxs_vals
 template<typename T, typename I>
 void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess)
 {
-    size_t dst_size_primary = M_dst->get_size_primary();
+    size_t dst_size_primary = primary_end - primary_start;
 
     src_start_ptrs.set(dst_size_primary, ator_persistent);
     src_end_ptrs.set(dst_size_primary, ator_persistent);
@@ -138,11 +138,19 @@ void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::que
     src_end_ptrs.alloc();
     dst_ptrs.alloc();
 
-    int group_size = 256;
-    sycl::nd_range<1> range(dst_size_primary * group_size, group_size);
-    q->q.parallel_for(range, functor_calc_start_end_ptrs_and_nnzperprim<T,I>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end));
+    if(dst_size_primary > 0) {
+        size_t group_size = 256;
+        size_t group_count = dst_size_primary;
+        sycl::nd_range<1> range(group_count * group_size, group_size);
+        q->q.parallel_for(range, functor_calc_start_end_ptrs_and_nnzperprim<T,I>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end));
+    }
 
     onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + dst_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+
+    I dst_nnz_tmp;
+    q->q.template copy<I>(&dst_ptrs.vals[dst_size_primary], &dst_nnz_tmp, 1);
+    q->q.wait();
+    dst_nnz = dst_nnz_tmp;
 
     wss_tmp_perform = 0;
 }
@@ -156,9 +164,12 @@ void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(gpu::mgm::queue 
 
     q->q.template copy<I>(dst_ptrs, M_dst->ptrs, dst_size_primary + 1);
 
-    int group_size = 256;
-    sycl::nd_range<1> range(dst_size_primary * group_size, group_size);
-    q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(src_start_ptrs, src_end_ptrs, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+    if(dst_size_primary > 0) {
+        size_t group_size = 256;
+        size_t group_count = dst_size_primary;
+        sycl::nd_range<1> range(group_count * group_size, group_size);
+        q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(src_start_ptrs, src_end_ptrs, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+    }
 }
 
 

@@ -11,6 +11,7 @@
 #include "gpu/gpu_dnblas.h"
 #include "gpu/operations/auxiliary/trsm_hcsx_ddny_tri_splitrhs.h"
 #include "gpu/operations/auxiliary/trsm_hcsx_ddny_tri_splitfactor.h"
+#include "gpu/operations/auxiliary/trsm_hcsx_ddny_tri_splitfactor2.h"
 
 
 
@@ -39,6 +40,7 @@ public:
             double spdn_param = 0;
         } splitrhs;
         struct {
+            char gpu_factor_order = '_';
             char trsm_factor_spdn = '_'; // Sparse, Dense
             char trsm_factor_order = '_'; // Rowmajor, Colmajor
             char gemm_factor_prune = '_'; // No, Rows only, Cols only, All
@@ -80,6 +82,7 @@ private:
     size_t wss_tmp_perform_overlap = 0;
     std::unique_ptr<trsm_hcsx_ddny_tri_splitrhs<T,I>> trsm_splitrhs;
     std::unique_ptr<trsm_hcsx_ddny_tri_splitfactor<T,I>> trsm_splitfactor;
+    std::unique_ptr<trsm_hcsx_ddny_tri_splitfactor2<T,I>> trsm_splitfactor2;
 };
 
 

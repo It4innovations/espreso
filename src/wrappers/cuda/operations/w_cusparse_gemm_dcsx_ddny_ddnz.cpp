@@ -25,7 +25,7 @@ struct w_cusparse_gemm_dcsx_ddny_ddnz_data
     Allocator_new * ator_persistent;
     void * ws_persistent_spmm = nullptr;
     std::unique_ptr<gemm_dcsx_ddny_ddnz<T,I>> op_gemm_bugfix;
-    MatrixDenseView_new<T> C_bugfix;
+    MatrixDenseView_new<T> tmp_mat_bugfix;
 };
 
 
@@ -69,17 +69,32 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::q
         }
         eslog::error("w_cusparse_gemm_dcsx_ddny_ddnz: buggy cuSPARSE, TODO fix\n");
     }
+    if(handle_spblas->version < 12600 && B->order == 'R' && B->ncols == 1 && B->ld != 1) {
+        data->tmp_mat_bugfix.set_view(B->nrows, B->ncols, 1, B->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
+        data->op_gemm_bugfix = gemm_dcsx_ddny_ddnz<T,I>::make();
+        data->op_gemm_bugfix->set_handles(handle_spblas);
+        data->op_gemm_bugfix->set_matrix_A(A);
+        data->op_gemm_bugfix->set_matrix_B(&data->tmp_mat_bugfix);
+        data->op_gemm_bugfix->set_matrix_C(C);
+        data->op_gemm_bugfix->set_coefficients(alpha, beta);
+        data->op_gemm_bugfix->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
+        wss_tmp_perform = 0;
+        wss_tmp_perform += utils::round_up(B->nrows * sizeof(T), gpu::mgm::get_natural_pitch_align());
+        wss_tmp_perform += data->op_gemm_bugfix->get_wss_tmp_perform();
+        return;
+    }
     if(handle_spblas->version < 12600 && C->order == 'R' && C->ncols == 1 && C->ld != 1) {
         // if n==1 and rowmajor C and C has only a single column
         //   SpMV is probably called internally, and it ignores LD of matrix C (assumes ld=ncols=1), so wrong result
         // not documented, but tested that it was fixed between 12.4 and 12.6
         // fix: copy C into a ld=1 rowmajor matrix and use that in gemv, then copy result back
-        data->C_bugfix.set_view(C->nrows, C->ncols, 1, C->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
+        // same with matrix B
+        data->tmp_mat_bugfix.set_view(C->nrows, C->ncols, 1, C->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
         data->op_gemm_bugfix = gemm_dcsx_ddny_ddnz<T,I>::make();
         data->op_gemm_bugfix->set_handles(handle_spblas);
         data->op_gemm_bugfix->set_matrix_A(A);
         data->op_gemm_bugfix->set_matrix_B(B);
-        data->op_gemm_bugfix->set_matrix_C(&data->C_bugfix);
+        data->op_gemm_bugfix->set_matrix_C(&data->tmp_mat_bugfix);
         data->op_gemm_bugfix->set_coefficients(alpha, beta);
         data->op_gemm_bugfix->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform = 0;
@@ -130,19 +145,32 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queu
         eslog::error("w_cusparse_gemm_dcsx_ddny_ddnz: buggy cuSPARSE, TODO fix\n");
         // TODO: just scale the matrix C by beta if beta != 1
     }
+    if(handle_spblas->version < 12600 && B->order == 'R' && B->ncols == 1 && B->ld != 1) {
+        AllocatorArena_new ator_arena(ator_tmp_perform, ator_tmp_perform->get_pointer(), ator_tmp_perform->get_capacity());
+
+        data->tmp_mat_bugfix.vals = ((Allocator_new*)&ator_arena)->alloc<T>(B->nrows);
+        gpu::mgm::copy_submit(q, *B, data->tmp_mat_bugfix);
+
+        AllocatorSinglePointer_new::alloc_from_with_scope(&ator_arena, data->op_gemm_bugfix->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator_tmp_2){
+            data->op_gemm_bugfix->perform_submit(q, &ator_tmp_2);
+        });
+
+        ((Allocator_new*)&ator_arena)->free(data->tmp_mat_bugfix.vals);
+
+        return;
+    }
     if(handle_spblas->version < 12600 && C->order == 'R' && C->ncols == 1 && C->ld != 1) {
         AllocatorArena_new ator_arena(ator_tmp_perform, ator_tmp_perform->get_pointer(), ator_tmp_perform->get_capacity());
 
-        data->C_bugfix.vals = ((Allocator_new*)&ator_arena)->alloc<T>(C->nrows);
-        gpu::mgm::copy_submit(q, *C, data->C_bugfix);
+        data->tmp_mat_bugfix.vals = ((Allocator_new*)&ator_arena)->alloc<T>(C->nrows);
+        gpu::mgm::copy_submit(q, *C, data->tmp_mat_bugfix);
 
-        void * mem_tmp_perform_inner = ator_arena.alloc(data->op_gemm_bugfix->get_wss_tmp_perform());
-        AllocatorSinglePointer_new ator2(&ator_arena, mem_tmp_perform_inner, data->op_gemm_bugfix->get_wss_tmp_perform());
-        data->op_gemm_bugfix->perform_submit(q, &ator2);
-        ator_arena.free(mem_tmp_perform_inner);
+        AllocatorSinglePointer_new::alloc_from_with_scope(&ator_arena, data->op_gemm_bugfix->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator_tmp_2){
+            data->op_gemm_bugfix->perform_submit(q, &ator_tmp_2);
+        });
 
-        gpu::mgm::copy_submit(q, data->C_bugfix, *C);
-        ((Allocator_new*)&ator_arena)->free(data->C_bugfix.vals);
+        gpu::mgm::copy_submit(q, data->tmp_mat_bugfix, *C);
+        ((Allocator_new*)&ator_arena)->free(data->tmp_mat_bugfix.vals);
 
         return;
     }

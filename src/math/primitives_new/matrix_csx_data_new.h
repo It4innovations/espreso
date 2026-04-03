@@ -31,6 +31,7 @@ public:
     MatrixCsxData_new(MatrixCsxData_new && other)
     {
         std::swap(*static_cast<MatrixCsxView_new<T,I>*>(this), *static_cast<MatrixCsxView_new<T,I>*>(&other));
+        std::swap(this->allocated, other.allocated);
     }
     MatrixCsxData_new & operator=(const MatrixCsxData_new &) = delete;
     MatrixCsxData_new & operator=(MatrixCsxData_new && other)

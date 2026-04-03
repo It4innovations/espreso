@@ -1,6 +1,6 @@
 
-#ifndef SRC_GPU_OPERATIONS_CONVERT_CSX_DNY_H
-#define SRC_GPU_OPERATIONS_CONVERT_CSX_DNY_H
+#ifndef SRC_GPU_OPERATIONS_CONVERT_DCSX_DDNY_H
+#define SRC_GPU_OPERATIONS_CONVERT_DCSX_DDNY_H
 
 #include "math/primitives_new.h"
 #include "math/primitives_new/allocator_new.h"
@@ -57,4 +57,4 @@ protected:
 
 
 
-#endif /* SRC_GPU_OPERATIONS_CONVERT_CSX_DNY_H */
+#endif /* SRC_GPU_OPERATIONS_CONVERT_DCSX_DDNY_H */

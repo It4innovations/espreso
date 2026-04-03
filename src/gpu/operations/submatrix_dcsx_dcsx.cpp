@@ -77,12 +77,8 @@ void submatrix_dcsx_dcsx<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_
     if(!called_set_bounds) eslog::error("bounds are not set\n");
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
     if(!M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
-    if(M_src->order != M_dst->order) eslog::error("matrix order does not match\n");
     if(row_start > row_end || row_end > M_src->nrows || col_start > col_end || col_end > M_src->ncols) eslog::error("wrong bounds\n");
-    if((row_end - row_start) != M_dst->nrows || (col_end - col_start) != M_dst->ncols) eslog::error("wrong output matrix size\n");
 
     primary_start = ((M_src->order == 'R') ? row_start : col_start);
     primary_end = ((M_src->order == 'R') ? row_end : col_end);
@@ -94,6 +90,16 @@ void submatrix_dcsx_dcsx<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_
     called_preprocess = true;
 
     stacktimer::pop();
+}
+
+
+
+template<typename T, typename I>
+size_t submatrix_dcsx_dcsx<T,I>::get_dst_nnz()
+{
+    if(!called_preprocess) eslog::error("preprocess was not called\n");
+
+    return dst_nnz;
 }
 
 
@@ -115,6 +121,11 @@ void submatrix_dcsx_dcsx<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSing
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
+    if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
+    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
+    if(M_src->order != M_dst->order) eslog::error("matrix order does not match\n");
+    if((row_end - row_start) != M_dst->nrows || (col_end - col_start) != M_dst->ncols) eslog::error("wrong output matrix size\n");
+    if(M_dst->nnz != dst_nnz) eslog::error("wrong output matrix nnz\n");
 
     this->internal_perform_submit(q, ator_tmp_perform);
 

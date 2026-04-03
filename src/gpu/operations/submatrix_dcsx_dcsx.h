@@ -32,6 +32,7 @@ public:
     void set_matrix_src(MatrixCsxView_new<T,I> * M_src_);
     void set_matrix_dst(MatrixCsxView_new<T,I> * M_dst_);
     void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
+    size_t get_dst_nnz();
     size_t get_wss_tmp_perform();
     void perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
 protected:
@@ -45,8 +46,8 @@ protected:
     size_t secdary_end = 0;
     MatrixCsxView_new<T,I> * M_src = nullptr;
     MatrixCsxView_new<T,I> * M_dst = nullptr;
+    size_t dst_nnz = 0;
     size_t wss_tmp_perform = 0;
-    bool called_set_handles = false;
     bool called_set_bounds = false;
     bool called_preprocess = false;
 protected:

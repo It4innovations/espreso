@@ -29,6 +29,7 @@ public:
     MatrixDenseData_new(MatrixDenseData_new && other)
     {
         std::swap(*static_cast<MatrixDenseView_new<T>*>(this), *static_cast<MatrixDenseView_new<T>*>(&other));
+        std::swap(this->allocated, other.allocated);
     }
     MatrixDenseData_new & operator=(const MatrixDenseData_new &) = delete;
     MatrixDenseData_new & operator=(MatrixDenseData_new && other)

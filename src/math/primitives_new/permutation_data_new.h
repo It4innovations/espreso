@@ -26,6 +26,7 @@ public:
     PermutationData_new(PermutationData_new && other)
     {
         std::swap(*static_cast<PermutationView_new<T>*>(this), *static_cast<PermutationView_new<T>*>(&other));
+        std::swap(this->allocated, other.allocated);
     }
     PermutationData_new & operator=(const PermutationData_new &) = delete;
     PermutationData_new & operator=(PermutationData_new && other)

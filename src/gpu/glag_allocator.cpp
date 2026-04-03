@@ -271,6 +271,10 @@ void * gradually_limited_async_gpu_allocator_resource::alloc_persistent_internal
 
 void gradually_limited_async_gpu_allocator_resource::free_temporary_internal(size_t qid, void * ptr, size_t size, bool fake)
 {
+    if(ptr == nullptr && size == 0) {
+        return;
+    }
+
     size_t old_mem_in_queue;
     size_t new_mem_in_queue;
     {
@@ -355,6 +359,10 @@ void gradually_limited_async_gpu_allocator_resource::free_temporary_internal(siz
 
 void gradually_limited_async_gpu_allocator_resource::free_persistent_internal(void * ptr, size_t size, bool fake)
 {
+    if(ptr == nullptr && size == 0) {
+        return;
+    }
+
     if(!fake) {
         gpu::mgm::memfree_device(ptr);
     }

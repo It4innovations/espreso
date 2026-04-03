@@ -30,6 +30,7 @@ protected:
     using submatrix_dcsx_dcsx<T,I>::M_src;
     using submatrix_dcsx_dcsx<T,I>::M_dst;
     using submatrix_dcsx_dcsx<T,I>::wss_tmp_perform;
+    using submatrix_dcsx_dcsx<T,I>::dst_nnz;
 protected:
     void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
     void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;

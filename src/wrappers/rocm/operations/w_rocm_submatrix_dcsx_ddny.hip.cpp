@@ -56,14 +56,20 @@ void w_rocm_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue
 template<typename T, typename I>
 void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
+    if(primary_start == primary_end || secdary_start == secdary_end) {
+        return;
+    }
+
     CHECK(hipMemset2D(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary()));
 
+    size_t sub_size_primary = primary_end - primary_start;
+
     if(M_src->order == M_dst->order) {
-        submatrix_csx_dny_vals<T,I,true><<<M_dst->get_size_primary(),256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
+        submatrix_csx_dny_vals<T,I,true><<<sub_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
         CHECK(hipPeekAtLastError());
     }
     else {
-        submatrix_csx_dny_vals<T,I,false><<<M_dst->get_size_primary(),256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
+        submatrix_csx_dny_vals<T,I,false><<<sub_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
         CHECK(hipPeekAtLastError());
     }
 }

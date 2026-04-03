@@ -29,6 +29,7 @@ public:
     MultiVectorDenseData_new(MultiVectorDenseData_new && other)
     {
         std::swap(*static_cast<MultiVectorDenseView_new<T,I>*>(this), *static_cast<MultiVectorDenseView_new<T,I>*>(&other));
+        std::swap(this->allocated, other.allocated);
     }
     MultiVectorDenseData_new & operator=(const MultiVectorDenseData_new &) = delete;
     MultiVectorDenseData_new & operator=(MultiVectorDenseData_new && other)

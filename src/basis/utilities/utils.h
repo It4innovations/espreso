@@ -188,6 +188,18 @@ namespace utils {
         if(ptr == nullptr) return replacement;
         return ptr;
     }
+
+    inline int msb(uint64_t n)
+    {
+        // most significant bit
+        int msb = 0;
+        while(n != 0)
+        {
+            n >>= 1;
+            msb++;
+        }
+        return msb;
+    }
 }
 
 }

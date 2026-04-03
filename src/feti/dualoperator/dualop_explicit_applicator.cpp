@@ -10,6 +10,8 @@
 #include "gpu/operations/supermatrix_ddnx_ddnx_noncontig.h"
 #include "gpu/operations/hemm_ddnx_ddny_ddnz.h"
 #include "gpu/operations/gemm_ddnx_ddny_ddnz.h"
+#include "gpu/operations/hemv_ddnx.h"
+#include "gpu/operations/gemv_ddnx.h"
 #include "basis/utilities/stacktimer.h"
 
 #include <numeric>
@@ -98,7 +100,6 @@ void dualop_explicit_applicator<T,I>::preprocess()
     if(D2C_old == nullptr) eslog::error("D2C is not set\n");
     if(D2C_old->size() != n_domains) eslog::error("wrong D2C\n");
     if(n_domains == 0) eslog::error("no subdomains\n");
-    if(omp_get_max_threads() > 1 && fetigpu->n_queues > 0 && omp_get_max_threads() != (int)fetigpu->n_queues) eslog::error("mismatch between num threads and num queues\n");
     if(Fs_mem == 'C' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_cpu();})) eslog::error("non-matching Fs memory\n");
     if(Fs_mem == 'G' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_gpu();})) eslog::error("non-matching Fs memory\n");
     if(!use_gpu && (Fs_mem == 'G' || vector_mem == 'G')) eslog::error("wrong memory, gpu is not used\n");
@@ -224,7 +225,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         std::fill_n(y_cluster_to_use->vals, y_cluster_to_use->size, T{0});
 
         if(need_copy_Fs || need_copy_vectors) {
-            gpu::mgm::device_wait(); // it would be better to wait for an event for each individual F, but whatever
+            gpu::mgm::device_wait();
         }
 
         #pragma omp parallel for schedule(static,1)
@@ -272,25 +273,44 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
 
         gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
 
+        size_t wss_mv = ator_ws_gpu_tmp.get_remaining_capacity();
+        void * ws_mv = ator_ws_gpu_tmp.alloc(wss_mv);
+        std::vector<AllocatorSinglePointer_new> ators_wss_tmp = allocator_split_uniform(&ator_ws_gpu_tmp, ws_mv, wss_mv, fetigpu->n_queues);
+
         // apply
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
             size_t qi = di % fetigpu->n_queues;
+            gpu::mgm::queue & q = fetigpu->queues[qi];
             gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
             MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
             size_t n_dofs_interface = n_dofs_interfaces[di];
 
-            {
-                T * x = xs_vec.vals + offsets[di];
-                T * y = ys_vec.vals + offsets[di];
+            VectorDenseView_new<T> x_vec;
+            x_vec.set_view(n_dofs_interface, xs_vec.vals + offsets[di], xs_vec.ator);
 
-                if(is_hermitian<T>(F_to_use->prop.symm)) {
-                    gpu::dnblas::hemv<T,I>(hd, n_dofs_interface, F_to_use->vals, F_to_use->ld, F_to_use->order, 'N', F_to_use->prop.uplo, x, y);
-                }
-                else {
-                    gpu::dnblas::gemv<T,I>(hd, F_to_use->nrows, F_to_use->ncols, F_to_use->vals, F_to_use->ld, F_to_use->order, 'N', x, y);
-                }
+            VectorDenseView_new<T> y_vec;
+            y_vec.set_view(n_dofs_interface, ys_vec.vals + offsets[di], ys_vec.ator);
+
+            if(is_hermitian<T>(F_to_use->prop.symm)) {
+                std::unique_ptr<gpu::operations::hemv_ddnx<T>> op_hemv = gpu::operations::hemv_ddnx<T>::make();
+                op_hemv->set_handles(hd);
+                op_hemv->set_matrix_A(F_to_use);
+                op_hemv->set_vector_x(&x_vec);
+                op_hemv->set_vector_y(&y_vec);
+                op_hemv->set_coefficients(T{1}, T{0});
+                op_hemv->preprocess_submit(q, nullptr, nullptr);
+                op_hemv->perform_submit(q, &ators_wss_tmp[qi]);
+            } else {
+                std::unique_ptr<gpu::operations::gemv_ddnx<T>> op_gemv = gpu::operations::gemv_ddnx<T>::make();
+                op_gemv->set_handles(hd);
+                op_gemv->set_matrix_A(F_to_use);
+                op_gemv->set_vector_x(&x_vec);
+                op_gemv->set_vector_y(&y_vec);
+                op_gemv->set_coefficients(T{1}, T{0});
+                op_gemv->preprocess_submit(q, nullptr, nullptr);
+                op_gemv->perform_submit(q, &ators_wss_tmp[qi]);
             }
         }
 

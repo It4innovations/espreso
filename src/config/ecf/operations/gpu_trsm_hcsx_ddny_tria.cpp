@@ -14,6 +14,7 @@ GpuTrsmHcsxDdnyTriaConfig::GpuTrsmHcsxDdnyTriaConfig()
         .addoption(ECFOption().setname("AUTO").setdescription("Automatic selection"))
         .addoption(ECFOption().setname("SPLIT_RHS").setdescription("Split RHS/SOL matrix into block columns"))
         .addoption(ECFOption().setname("SPLIT_FACTOR").setdescription("Split factor into blocks"))
+        .addoption(ECFOption().setname("SPLIT_FACTOR_NEW").setdescription("Split factor into blocks, new implementation"))
     );
 
     REGISTER(partition, ECFMetaData()
@@ -107,6 +108,15 @@ GpuTrsmHcsxDdnyTriaConfig::GpuTrsmHcsxDdnyTriaSplitrhsConfig::GpuTrsmHcsxDdnyTri
 
 GpuTrsmHcsxDdnyTriaConfig::GpuTrsmHcsxDdnyTriaSplitfactorConfig::GpuTrsmHcsxDdnyTriaSplitfactorConfig()
 {
+    gpu_factor_order = MATRIX_ORDER::AUTO;
+    REGISTER(gpu_factor_order, ECFMetaData()
+        .setdescription({ "Memory order of factor matrix used on the GPU" })
+        .setdatatype({ ECFDataType::OPTION })
+        .addoption(ECFOption().setname("AUTO").setdescription("Automatic selection"))
+        .addoption(ECFOption().setname("ROW_MAJOR").setdescription("Row-major"))
+        .addoption(ECFOption().setname("COL_MAJOR").setdescription("Column-major"))
+    );
+
     trsm_factor_spdn = SPDN::AUTO;
     REGISTER(trsm_factor_spdn, ECFMetaData()
         .setdescription({ "TRSM kernel will use sparse or dense factor submatrix" })

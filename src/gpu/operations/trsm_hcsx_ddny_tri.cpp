@@ -117,6 +117,27 @@ void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
         trsm_splitfactor->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitfactor->get_wss_tmp_perform());
     }
+    if(cfg.strategy == 'G') {
+        typename trsm_hcsx_ddny_tri_splitfactor2<T,I>::config op_config;
+        op_config.partition.algorithm = cfg.partition.algorithm;
+        op_config.partition.parameter = cfg.partition.parameter;
+        op_config.gpu_factor_order = cfg.splitfactor.gpu_factor_order;
+        op_config.trsm_factor_spdn = cfg.splitfactor.trsm_factor_spdn;
+        op_config.trsm_factor_order = cfg.splitfactor.trsm_factor_order;
+        op_config.gemm_factor_prune = cfg.splitfactor.gemm_factor_prune;
+        op_config.gemm_factor_order_sp = cfg.splitfactor.gemm_factor_order_sp;
+        op_config.gemm_factor_order_dn = cfg.splitfactor.gemm_factor_order_dn;
+        op_config.gemm_spdn_criteria = cfg.splitfactor.gemm_spdn_criteria;
+        op_config.gemm_spdn_param = cfg.splitfactor.gemm_spdn_param;
+        trsm_splitfactor2 = std::make_unique<trsm_hcsx_ddny_tri_splitfactor2<T,I>>();
+        trsm_splitfactor2->set_config(op_config);
+        trsm_splitfactor2->set_handles(handle_spblas, handle_dnblas);
+        trsm_splitfactor2->set_matrix_h_L(h_L);
+        trsm_splitfactor2->set_matrix_d_X(d_X);
+        trsm_splitfactor2->set_h_X_pattern(h_X_pattern);
+        trsm_splitfactor2->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
+        wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, trsm_splitfactor2->get_wss_tmp_perform());
+    }
 
     wss_tmp_perform = wss_tmp_perform_overlap;
 
@@ -151,6 +172,9 @@ void trsm_hcsx_ddny_tri<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSingl
     if(cfg.strategy == 'F') {
         trsm_splitfactor->perform_submit(q, ator_tmp_perform);
     }
+    if(cfg.strategy == 'G') {
+        trsm_splitfactor2->perform_submit(q, ator_tmp_perform);
+    }
 
     stacktimer::pop();
 }
@@ -164,9 +188,10 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
     const ecf_config & ecf = info::ecf->operations.gpu_trsm_hcsx_ddny_tria;
 
     switch(ecf.strategy) {
-        case ecf_config::TRSM_TRIA_STRATEGY::AUTO:         cfg.strategy = 'F'; break;
-        case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_RHS:    cfg.strategy = 'R'; break;
-        case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_FACTOR: cfg.strategy = 'F'; break;
+        case ecf_config::TRSM_TRIA_STRATEGY::AUTO:             cfg.strategy = 'F'; break;
+        case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_RHS:        cfg.strategy = 'R'; break;
+        case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_FACTOR:     cfg.strategy = 'F'; break;
+        case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_FACTOR_NEW: cfg.strategy = 'G'; break;
     }
 
     {
@@ -179,8 +204,10 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
         char partition_strategy = '_';
         switch(ecf.partition.strategy) {
             case ecf_config::PARTITION_STRATEGY::AUTO: {
+                if(info::mesh->dimension == 2 && cfg.strategy == 'G') partition_strategy = 'S';
                 if(info::mesh->dimension == 2 && cfg.strategy == 'F') partition_strategy = 'S';
                 if(info::mesh->dimension == 2 && cfg.strategy == 'R') partition_strategy = 'C';
+                if(info::mesh->dimension == 3 && cfg.strategy == 'G') partition_strategy = 'S';
                 if(info::mesh->dimension == 3 && cfg.strategy == 'F') partition_strategy = 'S';
                 if(info::mesh->dimension == 3 && cfg.strategy == 'R') partition_strategy = 'S';
                 break;
@@ -191,8 +218,10 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
 
         int chunk_size = ecf.partition.chunk_size;
         if(chunk_size == 0) {
+            if(info::mesh->dimension == 2 && cfg.strategy == 'G') chunk_size = 1000; // not tested
             if(info::mesh->dimension == 2 && cfg.strategy == 'F') chunk_size = 1000;
             if(info::mesh->dimension == 2 && cfg.strategy == 'R') chunk_size = 1000; // not tested
+            if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 500; // not tested
             if(info::mesh->dimension == 3 && cfg.strategy == 'F') chunk_size = 500;
             if(info::mesh->dimension == 3 && cfg.strategy == 'R') chunk_size = 1000;
         }
@@ -236,6 +265,12 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
     }
 
     {
+        switch(ecf.split_factor_config.gpu_factor_order) {
+            case ecf_config::MATRIX_ORDER::AUTO:      cfg.splitfactor.gpu_factor_order = 'R'; break;
+            case ecf_config::MATRIX_ORDER::ROW_MAJOR: cfg.splitfactor.gpu_factor_order = 'R'; break;
+            case ecf_config::MATRIX_ORDER::COL_MAJOR: cfg.splitfactor.gpu_factor_order = 'C'; break;
+        }
+
         switch(ecf.split_factor_config.trsm_factor_spdn) {
             case ecf_config::SPDN::AUTO:
                 cfg.splitfactor.trsm_factor_spdn = ((info::mesh->dimension == 2) ? 'S' : 'D');

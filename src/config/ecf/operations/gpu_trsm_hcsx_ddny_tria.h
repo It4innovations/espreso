@@ -11,7 +11,8 @@ struct GpuTrsmHcsxDdnyTriaConfig: public ECFDescription {
     enum struct TRSM_TRIA_STRATEGY {
         AUTO,
         SPLIT_RHS,
-        SPLIT_FACTOR
+        SPLIT_FACTOR,
+        SPLIT_FACTOR_NEW
     };
 
     enum struct MATRIX_ORDER {
@@ -77,6 +78,7 @@ struct GpuTrsmHcsxDdnyTriaConfig: public ECFDescription {
     };
 
     struct GpuTrsmHcsxDdnyTriaSplitfactorConfig: public ECFDescription {
+        MATRIX_ORDER gpu_factor_order;
         SPDN trsm_factor_spdn;
         MATRIX_ORDER trsm_factor_order;
         PRUNING_STRATEGY gemm_factor_pruning;
