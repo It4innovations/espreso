@@ -55,7 +55,7 @@ template<typename T, typename I>
 class w_oneapi_submatrix_dcsx_ddny_prune : public submatrix_dcsx_ddny_prune<T,I>
 {
 public:
-    w_oneapi_submatrix_dcsx_ddny_prune() { eslog::error("cuda wrapper is not available\n"); }
+    w_oneapi_submatrix_dcsx_ddny_prune() { eslog::error("oneapi wrapper is not available\n"); }
     virtual ~w_oneapi_submatrix_dcsx_ddny_prune() = default;
 };
 

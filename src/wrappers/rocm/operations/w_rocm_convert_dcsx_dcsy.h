@@ -46,7 +46,7 @@ template<typename T, typename I>
 class w_rocm_convert_dcsx_dcsy : public convert_dcsx_dcsy<T,I>
 {
 public:
-    w_rocm_convert_dcsx_dcsy() { eslog::error("cuda wrapper is not available\n"); }
+    w_rocm_convert_dcsx_dcsy() { eslog::error("rocm wrapper is not available\n"); }
     virtual ~w_rocm_convert_dcsx_dcsy() = default;
 };
 
