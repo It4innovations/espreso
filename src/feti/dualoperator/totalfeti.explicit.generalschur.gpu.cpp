@@ -33,6 +33,11 @@ TotalFETIExplicitGeneralSchurGpu<T,I>::TotalFETIExplicitGeneralSchurGpu(FETI<T> 
 template<typename T, typename I>
 TotalFETIExplicitGeneralSchurGpu<T,I>::~TotalFETIExplicitGeneralSchurGpu()
 {
+    if(feti.configuration.gpu_use_graph && called_update) {
+        for(auto & data : domain_data) {
+            gpu::mgm::graph_destroy(data.op_sc_graph);
+        }
+    }
 }
 
 
@@ -174,11 +179,12 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     if(cfg.outer_timers) stacktimer::enable();
     stacktimer::push("TotalFETIExplicitGeneralSchurGpu::update");
 
-    std::vector<AllocatorSinglePointer_new> ators_tmp;
-    size_t n_queues_update = feti.gpu_helper_reserve_tmp_memory(ators_tmp, [&](size_t di){
-        return domain_data[di].op_sc->get_wss_tmp_perform();
-    });
-    std::vector<std::mutex> queue_mutexes(n_queues_update);
+    if(!called_update) {
+        n_queues_update = feti.gpu_helper_reserve_tmp_memory(ators_tmp, [&](size_t di){
+            return domain_data[di].op_sc->get_wss_tmp_perform();
+        });
+        queue_mutexes = std::vector<std::mutex>(n_queues_update);
+    }
 
     stacktimer::push("update_mainloop");
     if(cfg.mainloop_update_split == 'C') {
@@ -191,10 +197,20 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
 
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
-            data.op_sc->perform_1_submit();
+            data.op_sc->perform_1();
+            data.op_sc->perform_2();
             {
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
-                data.op_sc->perform_2_submit(queues[qi], &ators_tmp[qi]);
+                if(feti.configuration.gpu_use_graph) {
+                    if(!called_update) {
+                        data.op_sc_graph = graph_create_capture(queues[qi], [&](){
+                            data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                        });
+                    }
+                    gpu::mgm::graph_submit(queues[qi], data.op_sc_graph);
+                } else {
+                    data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                }
             }
 
             applicator.update_F(di, qi);
@@ -220,7 +236,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
 
             math::sumCombined(data.Kreg_old, T{1.0}, feti.K[di], feti.RegMat[di]);
 
-            data.op_sc->perform_1_submit();
+            data.op_sc->perform_1();
         }
         if(!cfg.inner_timers) stacktimer::enable();
         stacktimer::pop();
@@ -229,7 +245,18 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         utils::run_dummy_parallel_region();
 
         stacktimer::push("update_mainloop_separate_2");
-        stacktimer::push("update_mainloop_separate_2_submit");
+        if(!cfg.inner_timers) stacktimer::disable();
+        #pragma omp parallel for schedule(static,1)
+        for(size_t di = 0; di < n_domains; di++) {
+            per_domain_stuff & data = domain_data[di];
+
+            data.op_sc->perform_2();
+        }
+        if(!cfg.inner_timers) stacktimer::enable();
+        stacktimer::pop();
+
+        stacktimer::push("update_mainloop_separate_3");
+        stacktimer::push("update_mainloop_separate_3_submit");
         if(!cfg.inner_timers) stacktimer::disable();
         #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
@@ -238,7 +265,16 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
 
             {
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
-                data.op_sc->perform_2_submit(queues[qi], &ators_tmp[qi]);
+                if(feti.configuration.gpu_use_graph) {
+                    if(!called_update) {
+                        data.op_sc_graph = graph_create_capture(queues[qi], [&](){
+                            data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                        });
+                    }
+                    gpu::mgm::graph_submit(queues[qi], data.op_sc_graph);
+                } else {
+                    data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                }
             }
 
             applicator.update_F(di, qi);
@@ -247,7 +283,7 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
         stacktimer::pop();
 
         if(cfg.gpu_wait_after_mainloop_update) {
-            stacktimer::push("update_mainloop_separate_2_wait");
+            stacktimer::push("update_mainloop_separate_3_wait");
             gpu::mgm::device_wait();
             stacktimer::pop();
         }
@@ -286,6 +322,8 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
     stacktimer::push("update_final_wait");
     gpu::mgm::device_wait();
     stacktimer::pop();
+
+    called_update = true;
 
     stacktimer::pop();
     if(cfg.outer_timers) stacktimer::disable();

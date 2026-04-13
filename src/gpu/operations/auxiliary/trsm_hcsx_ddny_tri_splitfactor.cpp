@@ -217,6 +217,10 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::perform_submit(gpu::mgm::queue & q, Al
 {
     stacktimer::push("trsm_hcsx_ddny_tri_splitfactor::perform_submit");
 
+    if(gpu::mgm::queue_is_graph_capturing(q)) {
+        eslog::error("graph capture not supported\n");
+    }
+
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 

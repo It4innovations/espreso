@@ -26,6 +26,11 @@ DirichletGeneralSchur<T,I>::DirichletGeneralSchur(FETI<T> &feti, char assemble_a
 template<typename T, typename I>
 DirichletGeneralSchur<T,I>::~DirichletGeneralSchur()
 {
+    if(assemble_apply_where == 'G' && feti.configuration.gpu_use_graph && called_update) {
+        for(auto & data : domain_data) {
+            gpu::mgm::graph_destroy(data.op_sc_gpu_graph);
+        }
+    }
 }
 
 
@@ -273,10 +278,20 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
         if(assemble_apply_where == 'G') {
             size_t qi = di % gpu_n_queues_update;
 
-            my.op_sc_gpu->perform_1_submit();
+            my.op_sc_gpu->perform_1();
+            my.op_sc_gpu->perform_2();
             {
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
-                my.op_sc_gpu->perform_2_submit(feti.gpu.queues[qi], &ators_gpu_tmp[qi]);
+                if(feti.configuration.gpu_use_graph) {
+                    if(!called_update) {
+                        my.op_sc_gpu_graph = graph_create_capture(feti.gpu.queues[qi], [&](){
+                            my.op_sc_gpu->perform_3_submit(feti.gpu.queues[qi], &ators_gpu_tmp[qi]);
+                        });
+                    }
+                    gpu::mgm::graph_submit(feti.gpu.queues[qi], my.op_sc_gpu_graph);
+                } else {
+                    my.op_sc_gpu->perform_3_submit(feti.gpu.queues[qi], &ators_gpu_tmp[qi]);
+                }
             }
         }
     }
@@ -285,6 +300,8 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
     if(assemble_apply_where == 'G') {
         gpu::mgm::device_wait();
     }
+
+    called_update = true;
 
     stacktimer::pop();
     if(cfg.outer_timers) stacktimer::disable();

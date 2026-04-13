@@ -42,11 +42,18 @@ namespace mgm {
     struct _queue
     {
         cudaStream_t stream;
+        bool is_capturing = false;
     };
 
     struct _mempool
     {
         cudaMemPool_t mp;
+    };
+
+    struct _graph
+    {
+        cudaGraph_t graph;
+        cudaGraphExec_t graph_exec;
     };
 
 }

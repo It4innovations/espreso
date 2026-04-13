@@ -368,7 +368,7 @@ void schur_hcsx_ddny_tria<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, 
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny_tria<T,I>::internal_perform_1_submit()
+void schur_hcsx_ddny_tria<T,I>::internal_perform_1()
 {
     if(called_set_matrix == '1') {
         data->op_split.perform();
@@ -382,16 +382,8 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_1_submit()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
+void schur_hcsx_ddny_tria<T,I>::internal_perform_2()
 {
-    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
-    AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
-    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
-    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
-    AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
-    AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
-    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
-
     stacktimer::push("extract_factors");
     if(data->solver_factor_uplo == 'U') {
         data->op_h_A11_solver->get_factor_U(data->h_U_data, false, true);
@@ -401,12 +393,32 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit(gpu::mgm::queue & q, A
     }
     stacktimer::pop();
 
+    stacktimer::push("transpose_factors");
     if(data->need_reorder_factor_L2U) {
         data->op_L2U.perform_values();
     }
     if(data->need_reorder_factor_U2L) {
         data->op_U2L.perform_values();
     }
+    stacktimer::pop();
+
+    stacktimer::push("other");
+    data->op_perm_A12_X.perform_values();
+    stacktimer::pop();
+}
+
+
+
+template<typename T, typename I>
+void schur_hcsx_ddny_tria<T,I>::internal_perform_3_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
+{
+    void * ws_tmp_perform = ator_tmp_perform->alloc(wss_tmp_perform);
+    AllocatorArena_new ator_tmp_perform_arena(ator_tmp_perform, ws_tmp_perform, wss_tmp_perform);
+    void * ws_tmp_perform_linear = ator_tmp_perform_arena.alloc(wss_tmp_perform_linear);
+    void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
+    AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
+    AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
+    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
     data->d_X_sp.alloc();
     data->d_X_dn.alloc();
@@ -414,8 +426,6 @@ void schur_hcsx_ddny_tria<T,I>::internal_perform_2_submit(gpu::mgm::queue & q, A
     data->d_sc_tmp2_x.alloc();
     data->d_sc_tmp1_y = data->d_sc_tmp1_x.get_transposed_reordered_view();
     data->d_sc_tmp2_y = data->d_sc_tmp2_x.get_transposed_reordered_view();
-
-    data->op_perm_A12_X.perform_values();
 
     gpu::mgm::copy_submit(q, data->h_X_sp, data->d_X_sp);
 

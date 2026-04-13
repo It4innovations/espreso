@@ -247,6 +247,54 @@ namespace mgm {
         // hipLaunchHostFunc is still marked as beta in rocm-6.0.0
     }
 
+    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    {
+        graph g = std::make_shared<_graph>();
+
+        CHECK(hipStreamBeginCapture(q->stream, hipStreamCaptureModeGlobal));
+        q->is_capturing = true;
+        f();
+        q->is_capturing = false;
+        CHECK(hipStreamEndCapture(q->stream, &g->graph));
+        CHECK(hipGraphInstantiateWithFlags(&g->graph_exec, g->graph, 0));
+
+        return g;
+    }
+
+    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    {
+        hipGraph_t graph_new;
+        CHECK(hipStreamBeginCapture(q->stream, hipStreamCaptureModeThreadLocal));
+        q->is_capturing = true;
+        f();
+        q->is_capturing = false;
+        CHECK(hipStreamEndCapture(q->stream, &graph_new));
+        hipGraphExecUpdateResultInfo info;
+        CHECK(hipGraphExecUpdate(&g->graph_exec, graph_new, &info));
+        if(info != hipGraphExecUpdateSuccess) {
+            eslog::error("graph update failed: %d\n", info);
+        }
+        CHECK(hipGraphDestroy(g->graph));
+        std::swap(g->graph, graph_new);
+    }
+
+    void graph_destroy(graph & g)
+    {
+        CHECK(hipGraphExecDestroy(g->graph_exec));
+        CHECK(hipGraphDestroy(g->graph));
+        g.reset();
+    }
+
+    void graph_submit(queue & q, graph & g)
+    {
+        CHECK(hipGraphLaunch(g->graph_exec, q->stream));
+    }
+
+    bool queue_is_graph_capturing(queue & q)
+    {
+        return q->is_capturing;
+    }
+
     template<typename T>
     void copy_submit(queue & q, T * dst, T const * src, size_t num_elements)
     {

@@ -54,6 +54,7 @@ private:
         math::operations::permute_csx_csx_map<T,I> op_perm_K;
         std::unique_ptr<math::operations::schur_csx_dny<T,I>> op_sc;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc_gpu;
+        gpu::mgm::graph op_sc_gpu_graph;
         std::unique_ptr<gpu::operations::gemv_ddnx<T>> d_op_gemv;
         std::unique_ptr<gpu::operations::hemv_ddnx<T>> d_op_hemv;
         VectorDenseData_new<T> apply_w;
@@ -68,6 +69,7 @@ private:
     std::vector<per_domain_data> domain_data;
     std::vector<MatrixDenseData_new<T>> sc_allocated;
     bool are_all_hermitian = false;
+    bool called_update = false;
 };
 
 }

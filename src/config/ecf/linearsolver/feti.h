@@ -120,6 +120,7 @@ struct FETIConfiguration: public ECFDescription {
 
     bool print_gpu_mem_info;
     size_t gpu_num_queues;
+    bool gpu_use_graph;
 
     DualOperatorGpuConfig dual_operator_gpu_config;
 

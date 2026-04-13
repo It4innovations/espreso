@@ -44,6 +44,9 @@ namespace mgm {
     struct _mempool;
     using mempool = std::shared_ptr<_mempool>;
 
+    struct _graph;
+    using graph = std::shared_ptr<_graph>;
+
     device get_device_by_mpi(int mpi_rank, int mpi_size);
 
     int _internal_get_local_gpu_idx(int device_count);
@@ -93,6 +96,16 @@ namespace mgm {
     void mempool_destroy(mempool & mp);
 
     void submit_host_function(queue & q, const std::function<void(void)> & f);
+
+    graph graph_create_capture(queue & q, const std::function<void(void)> & f);
+
+    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f);
+
+    void graph_destroy(graph & gi);
+
+    void graph_submit(queue & q, graph & g);
+
+    bool queue_is_graph_capturing(queue & q);
 
     template<typename T>
     void copy_submit(queue & q, T * dst, T const * src, size_t num_elements);

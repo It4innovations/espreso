@@ -46,8 +46,9 @@ public:
     void set_need_solve_A11(bool need_solve_A11_);
     void preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess);
     size_t get_wss_tmp_perform();
-    void perform_1_submit();
-    void perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
+    void perform_1();
+    void perform_2();
+    void perform_3_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform);
     void solve_A11(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol);
     void solve_A11(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol);
 protected:
@@ -64,7 +65,7 @@ protected:
     bool called_set_handles = false;
     char called_set_matrix = '_';
     bool called_preprocess = false;
-    bool called_perform = false;
+    char called_perform = '0';
     size_t wss_tmp_perform = 0;
 protected:
     size_t size_matrix = 0;
@@ -73,8 +74,9 @@ protected:
     bool is_matrix_hermitian = false;
 protected:
     virtual void internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/) { eslog::error("missing override method in derived type\n"); };
-    virtual void internal_perform_1_submit() { eslog::error("missing override method in derived type\n"); };
-    virtual void internal_perform_2_submit(gpu::mgm::queue & /*q*/, AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_perform_1() { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_perform_2() { eslog::error("missing override method in derived type\n"); };
+    virtual void internal_perform_3_submit(gpu::mgm::queue & /*q*/, AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_solve_A11(VectorDenseView_new<T> & /*rhs*/, VectorDenseView_new<T> & /*sol*/) { eslog::error("missing override method in derived type\n"); };
     virtual void internal_solve_A11(MatrixDenseView_new<T> & /*rhs*/, MatrixDenseView_new<T> & /*sol*/) { eslog::error("missing override method in derived type\n"); };
 };

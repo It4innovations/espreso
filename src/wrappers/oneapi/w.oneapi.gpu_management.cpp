@@ -236,6 +236,46 @@ namespace mgm {
         });
     }
 
+    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    {
+        graph g = std::make_shared<_graph>();
+
+        eslog::error("not supported yet, TODO implement\n");
+        // CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeGlobal));
+        // f();
+        // CHECK(cudaStreamEndCapture(q->stream, &g->graph));
+        // CHECK(cudaGraphInstantiate(&g->graph_exec, g->graph, 0));
+
+        return g;
+    }
+
+    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+
+        // f();
+    }
+
+    void graph_destroy(graph & g)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+        // CHECK(cudaGraphExecDestroy(graph_exec));
+        // CHECK(cudaGraphDestroy(gigraph));
+        g.reset();
+    }
+
+    void graph_submit(queue & q, graph & g)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+        // CHECK(cudaGraphLaunch(g->graph_exec, q->stream));
+    }
+
+    bool queue_is_graph_capturing(queue & q)
+    {
+        eslog::error("not supported yet, TODO implement\n");
+        // return q->is_capturing;
+    }
+
     template<typename T>
     void copy_submit(queue & q, T * dst, T const * src, size_t num_elements)
     {

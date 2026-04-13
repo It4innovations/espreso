@@ -246,6 +246,63 @@ namespace mgm {
         }, func_ptr));
     }
 
+    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    {
+        graph g = std::make_shared<_graph>();
+
+        CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeThreadLocal));
+        q->is_capturing = true;
+        f();
+        q->is_capturing = false;
+        CHECK(cudaStreamEndCapture(q->stream, &g->graph));
+        CHECK(cudaGraphInstantiateWithFlags(&g->graph_exec, g->graph, 0));
+
+        return g;
+    }
+
+    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    {
+        cudaGraph_t graph_new;
+        CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeThreadLocal));
+        q->is_capturing = true;
+        f();
+        q->is_capturing = false;
+        CHECK(cudaStreamEndCapture(q->stream, &graph_new));
+#if CUDART_VERSION < 12000
+        cudaGraphNode_t error_node;
+        cudaGraphExecUpdateResult result;
+        CHECK(cudaGraphExecUpdate(g->graph_exec, graph_new, &error_node, &result));
+        if(result != cudaGraphExecUpdateSuccess) {
+            eslog::error("graph update failed: %d\n", result);
+        }
+#else
+        cudaGraphExecUpdateResultInfo info;
+        CHECK(cudaGraphExecUpdate(g->graph_exec, graph_new, &info));
+        if(info != cudaGraphExecUpdateSuccess) {
+            eslog::error("graph update failed: %d\n", info);
+        }
+#endif
+        CHECK(cudaGraphDestroy(g->graph));
+        std::swap(g->graph, graph_new);
+    }
+
+    void graph_destroy(graph & g)
+    {
+        CHECK(cudaGraphExecDestroy(g->graph_exec));
+        CHECK(cudaGraphDestroy(g->graph));
+        g.reset();
+    }
+
+    void graph_submit(queue & q, graph & g)
+    {
+        CHECK(cudaGraphLaunch(g->graph_exec, q->stream));
+    }
+
+    bool queue_is_graph_capturing(queue & q)
+    {
+        return q->is_capturing;
+    }
+
     template<typename T>
     void copy_submit(queue & q, T * dst, T const * src, size_t num_elements)
     {

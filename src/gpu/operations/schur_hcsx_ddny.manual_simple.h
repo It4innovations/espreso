@@ -29,8 +29,9 @@ public:
     const char * get_name() override { return "schur_hcsx_ddny_manual_simple"; }
 protected:
     void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_1_submit() override;
-    void internal_perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_perform_1() override;
+    void internal_perform_2() override;
+    void internal_perform_3_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
     void internal_solve_A11(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol) override;
     void internal_solve_A11(MatrixDenseView_new<T> & rhs, MatrixDenseView_new<T> & sol) override;
 private:

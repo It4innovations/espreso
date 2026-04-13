@@ -61,6 +61,7 @@ private:
         MatrixCsxView_new<T,I> B1t;
         MatrixDenseView_new<T> d_F1;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc;
+        gpu::mgm::graph op_sc_graph;
     };
     config cfg;
     size_t n_domains = 0;
@@ -75,6 +76,10 @@ private:
     dualop_explicit_applicator<T,I> F1_applicator;
     VectorDenseData_new<T> apply_x_cluster_2;
     VectorDenseData_new<T> apply_y_cluster_2;
+    size_t n_queues_update = 0;
+    std::vector<AllocatorSinglePointer_new> ators_tmp;
+    std::vector<std::mutex> queue_mutexes;
+    bool called_update = false;
 private:
     void _apply_hfeti_stuff(const Vector_Dual<T> &x, Vector_Dual<T> &y);
     void _apply_hfeti_stuff(const Matrix_Dual<T> &x, Matrix_Dual<T> &y);

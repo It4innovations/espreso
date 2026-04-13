@@ -60,7 +60,7 @@ void w_cuda_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & 
         return;
     }
 
-    CHECK(cudaMemset2D(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary()));
+    CHECK(cudaMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
 
     size_t sub_size_primary = primary_end - primary_start;
 

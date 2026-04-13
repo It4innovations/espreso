@@ -35,6 +35,16 @@ namespace mgm {
         _queue(sycl::queue && que) : q(que) {}
     };
 
+    struct _mempool
+    {
+        // todo
+    };
+
+    struct _graph
+    {
+        // todo
+    };
+
 }
 }
 }

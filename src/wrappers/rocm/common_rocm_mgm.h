@@ -33,11 +33,18 @@ namespace mgm {
     struct _queue
     {
         hipStream_t stream;
+        bool is_capturing = false;
     };
 
     struct _mempool
     {
         hipMemPool_t mp;
+    };
+
+    struct _graph
+    {
+        hipGraph_t graph;
+        hipGraphExec_t graph_exec;
     };
 
 }

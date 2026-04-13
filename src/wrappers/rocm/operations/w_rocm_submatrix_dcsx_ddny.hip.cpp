@@ -60,7 +60,7 @@ void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & 
         return;
     }
 
-    CHECK(hipMemset2D(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary()));
+    CHECK(hipMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
 
     size_t sub_size_primary = primary_end - primary_start;
 

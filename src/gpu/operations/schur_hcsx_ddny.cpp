@@ -180,13 +180,15 @@ size_t schur_hcsx_ddny<T,I>::get_wss_tmp_perform()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::perform_1_submit()
+void schur_hcsx_ddny<T,I>::perform_1()
 {
-    stacktimer::push("schur_hcsx_ddny::perform_1_submit");
+    stacktimer::push("schur_hcsx_ddny::perform_1");
 
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
 
-    this->internal_perform_1_submit();
+    this->internal_perform_1();
+
+    called_perform = '1';
 
     stacktimer::pop();
 }
@@ -194,16 +196,32 @@ void schur_hcsx_ddny<T,I>::perform_1_submit()
 
 
 template<typename T, typename I>
-void schur_hcsx_ddny<T,I>::perform_2_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
+void schur_hcsx_ddny<T,I>::perform_2()
 {
-    stacktimer::push("schur_hcsx_ddny::perform_2_submit");
+    stacktimer::push("schur_hcsx_ddny::perform_2");
 
-    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+    if(called_perform != '1') eslog::error("wrong perform call sequence\n");
+
+    this->internal_perform_2();
+
+    called_perform = '2';
+
+    stacktimer::pop();
+}
+
+
+
+template<typename T, typename I>
+void schur_hcsx_ddny<T,I>::perform_3_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
+{
+    stacktimer::push("schur_hcsx_ddny::perform_3_submit");
+
+    if(called_perform != '2') eslog::error("wrong perform call sequence\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
-    this->internal_perform_2_submit(q, ator_tmp_perform);
+    this->internal_perform_3_submit(q, ator_tmp_perform);
 
-    called_perform = true;
+    called_perform = '3';
 
     stacktimer::pop();
 }

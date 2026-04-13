@@ -62,6 +62,7 @@ private:
         MatrixCsxView_new<T,I> Bt;
         MatrixDenseView_new<T> d_F;
         std::unique_ptr<gpu::operations::schur_hcsx_ddny<T,I>> op_sc;
+        gpu::mgm::graph op_sc_graph;
     };
     config cfg;
     size_t n_domains = 0;
@@ -72,6 +73,10 @@ private:
     std::vector<per_domain_stuff> domain_data;
     std::vector<MatrixDenseData_new<T>> d_Fs_allocated;
     dualop_explicit_applicator<T,I> applicator;
+    size_t n_queues_update = 0;
+    std::vector<AllocatorSinglePointer_new> ators_tmp;
+    std::vector<std::mutex> queue_mutexes;
+    bool called_update = false;
 };
 
 }
