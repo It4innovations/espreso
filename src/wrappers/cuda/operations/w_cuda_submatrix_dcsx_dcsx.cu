@@ -82,13 +82,9 @@ void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue
 {
     size_t dst_size_primary = primary_end - primary_start;
 
-    src_start_ptrs.set(dst_size_primary, ator_persistent);
-    src_end_ptrs.set(dst_size_primary, ator_persistent);
-    dst_ptrs.set(dst_size_primary + 1, ator_persistent);
-
-    src_start_ptrs.alloc();
-    src_end_ptrs.alloc();
-    dst_ptrs.alloc();
+    src_start_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    src_end_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    dst_ptrs.set_and_alloc(dst_size_primary + 1, ator_persistent);
 
     if(dst_size_primary > 0) {
         calc_start_end_ptrs_and_nnzperprim<T,I><<<dst_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end);

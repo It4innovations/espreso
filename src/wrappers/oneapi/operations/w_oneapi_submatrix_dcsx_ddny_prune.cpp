@@ -265,12 +265,10 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
     size_t size_secdary_sub = secdary_end - secdary_start;
 
     VectorDenseData_new<I> map_ipi_start;
-    map_ipi_start.set(size_primary_sub, ator_tmp_preprocess);
-    map_ipi_start.alloc();
+    map_ipi_start.set_and_alloc(size_primary_sub, ator_tmp_preprocess);
 
     VectorDenseData_new<I> map_ipi_end;
-    map_ipi_end.set(size_primary_sub, ator_tmp_preprocess);
-    map_ipi_end.alloc();
+    map_ipi_end.set_and_alloc(size_primary_sub, ator_tmp_preprocess);
 
     if(size_primary_sub > 0) {
         size_t group_size = 256;
@@ -282,8 +280,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
     prn_size_primary = size_primary_sub;
     if(prune_primary) {
         VectorDenseData_new<I> nonempty_interm_primary;
-        nonempty_interm_primary.set(size_primary_sub + 1, ator_tmp_preprocess);
-        nonempty_interm_primary.alloc();
+        nonempty_interm_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
         {
             size_t group_size = 256;
@@ -293,8 +290,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         }
 
         VectorDenseData_new<I> preceeding_nonempty_primary;
-        preceeding_nonempty_primary.set(size_primary_sub + 1, ator_tmp_preprocess);
-        preceeding_nonempty_primary.alloc();
+        preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
         onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_primary.vals, nonempty_interm_primary.vals + size_primary_sub + 1, preceeding_nonempty_primary.vals, I{0}, std::plus<I>());
 
@@ -303,8 +299,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         gpu::mgm::queue_wait(q);
         prn_size_primary = prn_size_primary_tmp;
 
-        map_ipp_ipi.set(prn_size_primary, ator_persistent);
-        map_ipp_ipi.alloc();
+        map_ipp_ipi.set_and_alloc(prn_size_primary, ator_persistent);
 
         {
             size_t group_size = 256;
@@ -316,11 +311,9 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         nonempty_interm_primary.free();
         preceeding_nonempty_primary.free();
 
-        map_ipp_start.set(prn_size_primary, ator_persistent);
-        map_ipp_start.alloc();
+        map_ipp_start.set_and_alloc(prn_size_primary, ator_persistent);
 
-        map_ipp_end.set(prn_size_primary, ator_persistent);
-        map_ipp_end.alloc();
+        map_ipp_end.set_and_alloc(prn_size_primary, ator_persistent);
 
         {
             size_t group_size = 256;
@@ -339,11 +332,9 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         map_ipi_start.free();
         map_ipi_end.free();
     } else {
-        map_ipp_start.set(size_primary_sub, ator_persistent);
-        map_ipp_start.alloc();
+        map_ipp_start.set_and_alloc(size_primary_sub, ator_persistent);
 
-        map_ipp_end.set(size_primary_sub, ator_persistent);
-        map_ipp_end.alloc();
+        map_ipp_end.set_and_alloc(size_primary_sub, ator_persistent);
 
         gpu::mgm::copy_submit(q, map_ipi_start, map_ipp_start);
         gpu::mgm::copy_submit(q, map_ipi_end, map_ipp_end);
@@ -355,8 +346,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
     prn_size_secdary = size_secdary_sub;
     if(prune_secdary) {
         VectorDenseData_new<I> nonempty_interm_secdary;
-        nonempty_interm_secdary.set(size_secdary_sub + 1, ator_tmp_preprocess);
-        nonempty_interm_secdary.alloc();
+        nonempty_interm_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
         gpu::mgm::memset_submit(q, nonempty_interm_secdary.vals, nonempty_interm_secdary.size * sizeof(I), 0);
 
@@ -368,8 +358,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         }
 
         VectorDenseData_new<I> preceeding_nonempty_secdary;
-        preceeding_nonempty_secdary.set(size_secdary_sub + 1, ator_tmp_preprocess);
-        preceeding_nonempty_secdary.alloc();
+        preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
         onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_secdary.vals, nonempty_interm_secdary.vals + size_secdary_sub + 1, preceeding_nonempty_secdary.vals, I{0}, std::plus<I>());
 
@@ -378,8 +367,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         gpu::mgm::queue_wait(q);
         prn_size_secdary = prn_size_secdary_tmp;
 
-        map_isp_isi.set(prn_size_secdary, ator_persistent);
-        map_isp_isi.alloc();
+        map_isp_isi.set_and_alloc(prn_size_secdary, ator_persistent);
 
         {
             size_t group_size = 256;
@@ -391,8 +379,7 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         nonempty_interm_secdary.free();
         preceeding_nonempty_secdary.free();
 
-        map_isi_isp.set(size_secdary_sub, ator_persistent);
-        map_isi_isp.alloc();
+        map_isi_isp.set_and_alloc(size_secdary_sub, ator_persistent);
 
         {
             size_t group_size = 256;

@@ -57,7 +57,6 @@ protected:
     using schur_hcsx_ddny<T,I>::size_A11;
     using schur_hcsx_ddny<T,I>::is_matrix_hermitian;
 private:
-    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
 };

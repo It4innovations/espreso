@@ -91,17 +91,7 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
     if(h_A == nullptr) eslog::error("matrix A is not set\n");
     if(d_B == nullptr) eslog::error("matrix B is not set\n");
     if(d_C == nullptr) eslog::error("matrix C is not set\n");
-    if(!h_A->ator->is_data_accessible_cpu()) eslog::error("matrix h_A must be cpu-accessible\n");
-    if(!d_B->ator->is_data_accessible_gpu()) eslog::error("matrix d_B must be gpu-accessible\n");
-    if(!d_C->ator->is_data_accessible_gpu()) eslog::error("matrix d_C must be gpu-accessible\n");
     if(h_A->nrows != d_C->nrows || d_B->ncols != d_C->ncols || h_A->ncols != d_B->nrows) eslog::error("incompatible matrices\n");
-
-    // need to allocate d_A_pruned_sp in both preprocess and perform
-    // but need different allocators in each (ator_tmp_preprocess, ator_tmp_perform_linear)
-    // so I use a wrapper allocator and replace the inner allocator in perform
-    // replacing the allocator directly inside the matrix seems weird, I should check for equality of align etc and dont want to that in the matrix
-    // but this pattern is rare, where I need to allocate the same matrix in both preprocessing and perform
-    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
 
     wss_tmp_perform_linear = 0;
     wss_tmp_perform_overlap = 0;
@@ -116,17 +106,14 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
         n = d_C->ncols;
         k = op_h_prune_A.get_dst_matrix_ncols();
 
-        h_A_pruned.set(m, k, h_A->nnz, h_A->order, AllocatorHostPinned_new::get_singleton());
-        h_A_pruned.alloc();
+        h_A_pruned.set_and_alloc(m, k, h_A->nnz, h_A->order, AllocatorHostPinned_new::get_singleton());
 
         if(prune_rows) {
-            h_pruned_rows.set(m, AllocatorHostPinned_new::get_singleton());
-            h_pruned_rows.alloc();
+            h_pruned_rows.set_and_alloc(m, AllocatorHostPinned_new::get_singleton());
             op_h_prune_A.set_vector_pruned_rows(&h_pruned_rows);
         }
         if(prune_cols) {
-            h_pruned_cols.set(k, AllocatorHostPinned_new::get_singleton());
-            h_pruned_cols.alloc();
+            h_pruned_cols.set_and_alloc(k, AllocatorHostPinned_new::get_singleton());
             op_h_prune_A.set_vector_pruned_cols(&h_pruned_cols);
         }
         op_h_prune_A.preprocess();
@@ -143,29 +130,27 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
     }
 
     if(prune_rows) {
-        d_pruned_rows.set(h_pruned_rows.size, ator_persistent);
-        d_pruned_rows.alloc();
+        d_pruned_rows.set_and_alloc(h_pruned_rows.size, ator_persistent);
         gpu::mgm::copy_submit(q, h_pruned_rows, d_pruned_rows);
     }
     if(prune_cols) {
-        d_pruned_cols.set(h_pruned_cols.size, ator_persistent);
-        d_pruned_cols.alloc();
+        d_pruned_cols.set_and_alloc(h_pruned_cols.size, ator_persistent);
         gpu::mgm::copy_submit(q, h_pruned_cols, d_pruned_cols);
     }
 
-    d_A_pruned_sp.set(m, k, h_A_to_use->nnz, h_A_to_use->order, &ator_tmp_linear);
-    d_A_pruned_sp.alloc();
+    d_A_pruned_sp.set(m, k, h_A_to_use->nnz, h_A_to_use->order, gpu::mgm::get_natural_pitch_align());
+    d_A_pruned_sp.alloc(ator_tmp_preprocess);
     wss_tmp_perform_linear += d_A_pruned_sp.get_memory_impact();
 
     gpu::mgm::copy_submit(q, *h_A_to_use, d_A_pruned_sp, true, false);
 
     if(spdn_A == 'D') {
-        d_A_pruned_dn.set(m, k, h_A_to_use->order, &ator_tmp_linear);
+        d_A_pruned_dn.set(m, k, h_A_to_use->order, gpu::mgm::get_natural_pitch_align());
         wss_tmp_perform_linear += d_A_pruned_dn.get_memory_impact();
     }
 
     if(prune_cols) {
-        d_B_pruned.set(k, n, d_B->order, &ator_tmp_linear);
+        d_B_pruned.set(k, n, d_B->order, gpu::mgm::get_natural_pitch_align());
         wss_tmp_perform_linear += d_B_pruned.get_memory_impact();
         d_B_to_use = &d_B_pruned;
     }
@@ -174,7 +159,7 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
     }
 
     if(prune_rows) {
-        d_C_pruned.set(m, n, d_C->order, &ator_tmp_linear);
+        d_C_pruned.set(m, n, d_C->order, gpu::mgm::get_natural_pitch_align());
         wss_tmp_perform_linear += d_C_pruned.get_memory_impact();
         d_C_to_use = &d_C_pruned;
     }
@@ -237,8 +222,6 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
 
     d_A_pruned_sp.free();
 
-    ator_tmp_linear.unset_wrapper();
-
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
 
     called_preprocess = true;
@@ -272,12 +255,11 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(gpu::mgm::queue & q, Allocat
     void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
-    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
-    d_A_pruned_sp.alloc();
-    if(spdn_A == 'D') d_A_pruned_dn.alloc();
-    if(d_B_to_use == &d_B_pruned) d_B_pruned.alloc();
-    if(d_C_to_use == &d_C_pruned) d_C_pruned.alloc();
+    d_A_pruned_sp.alloc(&ator_tmp_perform_linear_arena);
+    if(spdn_A == 'D') d_A_pruned_dn.alloc(&ator_tmp_perform_linear_arena);
+    if(d_B_to_use == &d_B_pruned) d_B_pruned.alloc(&ator_tmp_perform_linear_arena);
+    if(d_C_to_use == &d_C_pruned) d_C_pruned.alloc(&ator_tmp_perform_linear_arena);
 
     if(prune_rows || prune_cols) {
         op_h_prune_A.perform();
@@ -312,7 +294,6 @@ void gemm_hcsx_ddny_ddnz_prune<T,I>::perform_submit(gpu::mgm::queue & q, Allocat
     if(d_B_to_use == &d_B_pruned) d_B_pruned.free();
     if(d_C_to_use == &d_C_pruned) d_C_pruned.free();
 
-    ator_tmp_linear.unset_wrapper();
     ator_tmp_perform_arena.free(ws_tmp_perform_linear);
     ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
     ator_tmp_perform->free(ws_tmp_perform);

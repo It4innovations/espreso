@@ -3,6 +3,7 @@
 #define SRC_MATH_PRIMITIVES_NEW_MATRIX_CSX_DATA_NEW_H_
 
 #include "math/primitives_new/matrix_csx_view_new.h"
+#include "math/primitives_new/allocator_new_base.h"
 
 
 
@@ -14,7 +15,6 @@ template<typename T, typename I>
 struct MatrixCsxData_new : public MatrixCsxView_new<T,I>
 {
 public:
-    using MatrixCsxView_new<T,I>::ator;
     using MatrixCsxView_new<T,I>::ptrs;
     using MatrixCsxView_new<T,I>::idxs;
     using MatrixCsxView_new<T,I>::vals;
@@ -24,21 +24,24 @@ public:
     using MatrixBase_new::nrows;
     using MatrixBase_new::ncols;
     using MatrixBase_new::prop;
-    bool allocated = false;
+    size_t align = 0;
+    Allocator_new * ator = nullptr;
 public:
     MatrixCsxData_new() = default;
     MatrixCsxData_new(const MatrixCsxData_new &) = delete;
     MatrixCsxData_new(MatrixCsxData_new && other)
     {
         std::swap(*static_cast<MatrixCsxView_new<T,I>*>(this), *static_cast<MatrixCsxView_new<T,I>*>(&other));
-        std::swap(this->allocated, other.allocated);
+        std::swap(this->align, other.align);
+        std::swap(this->ator, other.ator);
     }
     MatrixCsxData_new & operator=(const MatrixCsxData_new &) = delete;
     MatrixCsxData_new & operator=(MatrixCsxData_new && other)
     {
         if(this != &other) {
             std::swap(*static_cast<MatrixCsxView_new<T,I>*>(this), *static_cast<MatrixCsxView_new<T,I>*>(&other));
-            std::swap(this->allocated, other.allocated);
+            std::swap(this->align, other.align);
+            std::swap(this->ator, other.ator);
             other.free();
         }
         return *this;
@@ -48,35 +51,41 @@ public:
         free();
     }
 public:
-    void set(size_t nrows_, size_t ncols_, size_t nnz_, char order_, Allocator_new * ator_)
+    void set(size_t nrows_, size_t ncols_, size_t nnz_, char order_, size_t align_)
     {
         if(was_set) eslog::error("can only set yet-uninitialized matrix view\n");
         nrows = nrows_;
         ncols = ncols_;
         nnz = nnz_;
         order = order_;
-        ator = ator_;
+        align = align_;
         was_set = true;
     }
-    void alloc()
+    void alloc(Allocator_new * ator_)
     {
+        if(ator != nullptr) eslog::error("matrix is already allocated\n");
+        if(ator_ == nullptr) eslog::error("allocator cannot be nullptr\n");
+        if(ator_->get_align() != align) eslog::error("align mismatch\n");
         if(!was_set) eslog::error("matrix has not been set\n");
-        if(ator == nullptr) eslog::error("matrix data has not been set\n");
-        if(allocated) eslog::error("matrix is already allocated\n");
+        ator = ator_;
         ptrs = ator->template alloc<I>(this->get_size_primary() + 1);
         if(nnz > 0) {
             idxs = ator->template alloc<I>(nnz);
             vals = ator->template alloc<T>(nnz);
         }
-        allocated = true;
+    }
+    void set_and_alloc(size_t nrows_, size_t ncols_, size_t nnz_, char order_, Allocator_new * ator_)
+    {
+        set(nrows_, ncols_, nnz_, order_, ator_->get_align());
+        alloc(ator_);
     }
     void free()
     {
-        if(allocated) {
+        if(ator != nullptr) {
             ator->free(ptrs);
             ator->free(idxs);
             ator->free(vals);
-            allocated = false;
+            ator = nullptr;
         }
     }
     void clear()
@@ -84,7 +93,6 @@ public:
         free();
         nrows = 0;
         ncols = 0;
-        ator = nullptr;
         was_set = false;
     }
 public:
@@ -93,9 +101,9 @@ public:
         size_t mem_ptrs = (this->get_size_primary() + 1) * sizeof(I);
         size_t mem_idxs = nnz * sizeof(I);
         size_t mem_vals = nnz * sizeof(T);
-        mem_ptrs = utils::round_up(mem_ptrs, ator->get_align());
-        mem_idxs = utils::round_up(mem_idxs, ator->get_align());
-        mem_vals = utils::round_up(mem_vals, ator->get_align());
+        mem_ptrs = utils::round_up(mem_ptrs, align);
+        mem_idxs = utils::round_up(mem_idxs, align);
+        mem_vals = utils::round_up(mem_vals, align);
         size_t mem_total = mem_ptrs + mem_idxs + mem_vals;
         return mem_total;
     }

@@ -84,13 +84,10 @@ void submatrix_csx_csy<T,I>::preprocess()
     I size_primary_dst = (same_order ? size_primary_sub : size_secdary_sub);
     // I size_secdary_dst = (same_order ? size_secdary_sub : size_primary_sub);
 
-    map_ipi_start.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_end.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_start.alloc();
-    map_ipi_end.alloc();
+    map_ipi_start.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
+    map_ipi_end.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
 
-    dst_ptrs.set(size_primary_dst + 1, AllocatorCPU_new::get_singleton());
-    dst_ptrs.alloc();
+    dst_ptrs.set_and_alloc(size_primary_dst + 1, AllocatorCPU_new::get_singleton());
 
     if(same_order) {
         dst_ptrs.vals[0] = I{0};

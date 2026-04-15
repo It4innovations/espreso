@@ -83,8 +83,7 @@ void schur_csx_dny_mumps<T,I>::internal_preprocess()
     data->handle.icntl[10-1] = 0; // no iterative refinement
     data->handle.icntl[16-1] = 1; // use only a single OpenMP thread (mumps calls omp_set_num_thread inside with this number)
 
-    data->schur_indices.set(size_sc, AllocatorCPU_new::get_singleton());
-    data->schur_indices.alloc();
+    data->schur_indices.set_and_alloc(size_sc, AllocatorCPU_new::get_singleton());
     for(size_t i = 0; i < size_sc; i++) {
         data->schur_indices.vals[i] = size_A11 + i + 1;
     }
@@ -119,8 +118,7 @@ void schur_csx_dny_mumps<T,I>::internal_perform_1()
     }
 
     MatrixDenseData_new<T> sc_tmp; // schur will be in colmajor, if symmetric then in lower
-    sc_tmp.set(size_sc, size_sc, 'C', AllocatorCPU_new::get_singleton());
-    sc_tmp.alloc();
+    sc_tmp.set_and_alloc(size_sc, size_sc, 'C', AllocatorCPU_new::get_singleton());
     sc_tmp.prop.symm = sc->prop.symm;
     if(data->is_symmetric) sc_tmp.prop.uplo = 'L';
 
@@ -152,8 +150,7 @@ void schur_csx_dny_mumps<T,I>::internal_solve_A11(VectorDenseView_new<T> & rhs, 
     // mumps needs vector of size of the whole matrix
     // and only considers the elements outside of the schur
     VectorDenseData_new<T> x;
-    x.set(size_matrix, AllocatorCPU_new::get_singleton());
-    x.alloc();
+    x.set_and_alloc(size_matrix, AllocatorCPU_new::get_singleton());
 
     std::copy_n(rhs.vals, size_A11, x.vals);
 
@@ -182,8 +179,7 @@ void schur_csx_dny_mumps<T,I>::internal_solve_A11(MatrixDenseView_new<T> & rhs, 
     // mumps needs a rhs/sol matrix as tall as the whole system matrix
     // and only considers the rows outside of the schur
     MatrixDenseData_new<T> tmp;
-    tmp.set(size_matrix, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-    tmp.alloc();
+    tmp.set_and_alloc(size_matrix, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
 
     MatrixDenseView_new<T> tmp_my_sub = tmp.get_submatrix_view(0, size_A11, 0, tmp.ncols);
 

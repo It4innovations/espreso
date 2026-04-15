@@ -59,9 +59,6 @@ void lincomb_vector<T>::perform()
     if(x == nullptr) eslog::error("result vector x is not set\n");
     if(alpha != T{0} && a == nullptr) eslog::error("vector a is not set\n");
     if(beta != T{0} && b == nullptr) eslog::error("vector b is not set\n");
-    if(!x->ator->is_data_accessible_cpu()) eslog::error("vector x must be cpu-accessible\n");
-    if(a != nullptr && !a->ator->is_data_accessible_cpu()) eslog::error("vector a must be cpu-accessible\n");
-    if(b != nullptr && !b->ator->is_data_accessible_cpu()) eslog::error("vector b must be cpu-accessible\n");
 
     if(alpha == T{0} && beta == T{0}) {
         lincomb_vector<T>::perform_zero(*x);

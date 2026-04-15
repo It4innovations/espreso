@@ -92,9 +92,6 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
     if(d_A == nullptr) eslog::error("matrix A is not set\n");
     if(d_C == nullptr) eslog::error("matrix C is not set\n");
     if(h_A_pattern == nullptr) eslog::error("A pattern is not set\n");
-    if(!d_A->ator->is_data_accessible_gpu()) eslog::error("matrix d_A must be gpu-accessible\n");
-    if(!d_C->ator->is_data_accessible_gpu()) eslog::error("matrix d_C must be gpu-accessible\n");
-    if(!h_A_pattern->ator->is_data_accessible_cpu()) eslog::error("h_A_pattern must be cpu-accessible\n");
     if(d_C->nrows != d_C->ncols) eslog::error("matrix C is not square\n");
     if(mode == math::blas::herk_mode::AhA && d_A->ncols != d_C->ncols) eslog::error("incompatible matrices\n");
     if(mode == math::blas::herk_mode::AAh && d_A->nrows != d_C->nrows) eslog::error("incompatible matrices\n");
@@ -116,13 +113,11 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
     n = d_A_left->nrows;
     k = d_A_left->ncols;
     
-    h_A_pivots.set(h_A_pattern->ncols, AllocatorCPU_new::get_singleton());
-    h_A_pivots.alloc();
+    h_A_pivots.set_and_alloc(h_A_pattern->ncols, AllocatorCPU_new::get_singleton());
     if(mode == math::blas::herk_mode::AhA) math::operations::pivots_trails_csx<T,I>::do_all(h_A_pattern, &h_A_pivots, 'C', 'P', 'B');
     if(mode == math::blas::herk_mode::AAh) math::operations::pivots_trails_csx<T,I>::do_all(h_A_pattern, &h_A_pivots, 'R', 'P', 'B');
 
-    h_A_trails.set(h_A_pattern->nrows, AllocatorCPU_new::get_singleton());
-    h_A_trails.alloc();
+    h_A_trails.set_and_alloc(h_A_pattern->nrows, AllocatorCPU_new::get_singleton());
     if(mode == math::blas::herk_mode::AhA) math::operations::pivots_trails_csx<T,I>::do_all(h_A_pattern, &h_A_trails, 'R', 'T', 'F');
     if(mode == math::blas::herk_mode::AAh) math::operations::pivots_trails_csx<T,I>::do_all(h_A_pattern, &h_A_trails, 'C', 'T', 'F');
 
@@ -146,8 +141,7 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
     partitioner.set_output_partition(&partition);
     partitioner.setup();
     num_chunks = partitioner.get_num_chunks();
-    partition.set(num_chunks + 1, AllocatorCPU_new::get_singleton());
-    partition.alloc();
+    partition.set_and_alloc(num_chunks + 1, AllocatorCPU_new::get_singleton());
     partitioner.perform();
 
     if(cfg.strategy == 'T') {

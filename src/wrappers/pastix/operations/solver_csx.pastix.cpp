@@ -167,10 +167,10 @@ template<typename T, typename I>
 void solver_csx_pastix<T,I>::internal_solve(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol)
 {
     MatrixDenseView_new<T> rhs_mat;
-    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals, rhs.ator);
+    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals);
 
     MatrixDenseView_new<T> sol_mat;
-    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals, sol.ator);
+    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals);
 
     if(&rhs == &sol) {
         this->internal_solve(sol_mat, sol_mat);
@@ -187,8 +187,7 @@ void solver_csx_pastix<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Matrix
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.set(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_dnx_dny<T>::do_all(&rhs, &tmp, false);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);
@@ -209,8 +208,7 @@ void solver_csx_pastix<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, Matrix
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.set(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_csx_dny<T,I>::do_all(&rhs, &tmp);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);

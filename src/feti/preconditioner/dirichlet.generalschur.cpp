@@ -91,13 +91,11 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
 
         my.n_dofs_domain = my.K_new.nrows;
 
-        my.perm_surface_to_botright.set(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
-        my.perm_surface_to_botright.alloc();
+        my.perm_surface_to_botright.set_and_alloc(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
 
         {
             VectorDenseData_new<I> surface_indices;
-            surface_indices.set(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
-            surface_indices.alloc();
+            surface_indices.set_and_alloc(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
             std::fill_n(surface_indices.vals, surface_indices.size, I{0});
             for(size_t i = 0; i < my.B_new.nnz; i++) {
                 I col = my.B_new.idxs[i];
@@ -110,16 +108,14 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             math::operations::sorting_permutation<I,I>::do_all(&surface_indices, &my.perm_surface_to_botright);
         }
 
-        my.map_domain_to_surface.set(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
-        my.map_domain_to_surface.alloc();
+        my.map_domain_to_surface.set_and_alloc(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
         std::fill_n(my.map_domain_to_surface.vals, my.map_domain_to_surface.size, std::numeric_limits<I>::max());
         for(size_t i = 0; i < my.n_dofs_domain; i++) {
             my.map_domain_to_surface.vals[i] = my.perm_surface_to_botright.src_to_dst[i] - my.n_dofs_internal;
         }
 
-        my.Kperm.set(my.n_dofs_domain, my.n_dofs_domain, my.K_new.nnz, my.K_new.order, AllocatorCPU_new::get_singleton());
+        my.Kperm.set_and_alloc(my.n_dofs_domain, my.n_dofs_domain, my.K_new.nnz, my.K_new.order, AllocatorCPU_new::get_singleton());
         my.Kperm.prop = my.K_new.prop;
-        my.Kperm.alloc();
 
         my.op_perm_K.set_matrix_src(&my.K_new);
         my.op_perm_K.set_matrix_dst(&my.Kperm);
@@ -128,15 +124,11 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         my.op_perm_K.perform_pattern();
 
         Allocator_new * ator_wz = (assemble_apply_where == 'G') ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton();
-        my.apply_w.set(my.n_dofs_surface, ator_wz);
-        my.apply_z.set(my.n_dofs_surface, ator_wz);
-        my.apply_w.alloc();
-        my.apply_z.alloc();
+        my.apply_w.set_and_alloc(my.n_dofs_surface, ator_wz);
+        my.apply_z.set_and_alloc(my.n_dofs_surface, ator_wz);
         if(assemble_apply_where == 'G') {
-            my.apply_w_gpu.set(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
-            my.apply_z_gpu.set(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
-            my.apply_w_gpu.alloc();
-            my.apply_z_gpu.alloc();
+            my.apply_w_gpu.set_and_alloc(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
+            my.apply_z_gpu.set_and_alloc(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
@@ -159,8 +151,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             per_domain_data & data_bigger = domain_data[di_bigger];
             per_domain_data & data_di = domain_data[di];
             if(di == di_bigger) {
-                sc_allocd.set(data_bigger.n_dofs_surface + (cfg.order_sc == 'R'), data_bigger.n_dofs_surface + (cfg.order_sc == 'C'), cfg.order_sc, ator_sc);
-                sc_allocd.alloc();
+                sc_allocd.set_and_alloc(data_bigger.n_dofs_surface + (cfg.order_sc == 'R'), data_bigger.n_dofs_surface + (cfg.order_sc == 'C'), cfg.order_sc, ator_sc);
             }
             if(di == di_bigger) {
                 data_di.sc = sc_allocd.get_submatrix_view(0, data_di.n_dofs_surface, 0, data_di.n_dofs_surface);
@@ -179,8 +170,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             size_t qi = di % feti.gpu.queues.size();
             Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[qi].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
             per_domain_data & my = domain_data[di];
-            sc_allocated[di].set(my.n_dofs_surface, my.n_dofs_surface, cfg.order_sc, ator_sc);
-            sc_allocated[di].alloc();
+            sc_allocated[di].set_and_alloc(my.n_dofs_surface, my.n_dofs_surface, cfg.order_sc, ator_sc);
             my.sc = sc_allocated[di].get_submatrix_view(0, my.sc.nrows, 0, my.sc.ncols);
         }
     }

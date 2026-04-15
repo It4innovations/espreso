@@ -38,7 +38,6 @@ protected:
     void internal_perform_setup(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     MatrixDenseData_new<T> B_tmp;
-    AllocatorWrapper_new ator_tmp_perform;
 };
 
 

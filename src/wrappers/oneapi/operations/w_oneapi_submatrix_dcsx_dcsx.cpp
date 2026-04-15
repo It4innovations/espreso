@@ -130,13 +130,9 @@ void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::que
 {
     size_t dst_size_primary = primary_end - primary_start;
 
-    src_start_ptrs.set(dst_size_primary, ator_persistent);
-    src_end_ptrs.set(dst_size_primary, ator_persistent);
-    dst_ptrs.set(dst_size_primary + 1, ator_persistent);
-
-    src_start_ptrs.alloc();
-    src_end_ptrs.alloc();
-    dst_ptrs.alloc();
+    src_start_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    src_end_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    dst_ptrs.set_and_alloc(dst_size_primary + 1, ator_persistent);
 
     if(dst_size_primary > 0) {
         size_t group_size = 256;

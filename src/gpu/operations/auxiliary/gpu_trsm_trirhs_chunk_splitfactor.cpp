@@ -108,10 +108,9 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue &
     op_h_submatrix_L_top.set_bounds(k_start, k_end, k_start, k_end);
     op_h_submatrix_L_top.preprocess();
     size_t nnz_L_top = op_h_submatrix_L_top.get_dst_nnz();
-    h_sub_L_top_sp.set(k_size, k_size, nnz_L_top, cfg.trsm_factor_order, AllocatorHostPinned_new::get_singleton());
+    h_sub_L_top_sp.set_and_alloc(k_size, k_size, nnz_L_top, cfg.trsm_factor_order, AllocatorHostPinned_new::get_singleton());
     h_sub_L_top_sp.prop.uplo = h_L->prop.uplo;
     h_sub_L_top_sp.prop.diag = h_L->prop.diag;
-    h_sub_L_top_sp.alloc();
     op_h_submatrix_L_top.perform();
 
     op_h_submatrix_L_bot.set_matrix_src(h_L);
@@ -120,16 +119,15 @@ void gpu_trsm_trirhs_chunk_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue &
     op_h_submatrix_L_bot.set_bounds(k_end, h_L->nrows, k_start, k_end);
     op_h_submatrix_L_bot.preprocess();
     size_t nnz_L_bot = op_h_submatrix_L_bot.get_dst_nnz();
-    h_sub_L_bot_sp.set(h_L->nrows - k_end, k_size, nnz_L_bot, cfg.gemm_factor_order, AllocatorHostPinned_new::get_singleton());
-    h_sub_L_bot_sp.alloc();
+    h_sub_L_bot_sp.set_and_alloc(h_L->nrows - k_end, k_size, nnz_L_bot, cfg.gemm_factor_order, AllocatorHostPinned_new::get_singleton());
     op_h_submatrix_L_bot.perform();
 
-    d_sub_X_top.set_view(k_size, rhs_end, d_X->ld, d_X->order, nullptr, AllocatorGPU_new::get_singleton());
+    d_sub_X_top.set_view(k_size, rhs_end, d_X->ld, d_X->order, nullptr);
     op_submatrix_d_X_top.set_matrix_src(d_X);
     op_submatrix_d_X_top.set_matrix_dst(&d_sub_X_top);
     op_submatrix_d_X_top.set_bounds(k_start, k_end, 0, rhs_end);
 
-    d_sub_X_bot.set_view(d_X->nrows - k_end, rhs_end, d_X->ld, d_X->order, nullptr, AllocatorGPU_new::get_singleton());
+    d_sub_X_bot.set_view(d_X->nrows - k_end, rhs_end, d_X->ld, d_X->order, nullptr);
     op_submatrix_d_X_bot.set_matrix_src(d_X);
     op_submatrix_d_X_bot.set_matrix_dst(&d_sub_X_bot);
     op_submatrix_d_X_bot.set_bounds(k_end, d_X->nrows, 0, rhs_end);

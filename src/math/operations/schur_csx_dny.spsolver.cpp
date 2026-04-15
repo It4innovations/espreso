@@ -87,18 +87,13 @@ void schur_csx_dny_spsolver<T,I>::internal_preprocess()
         data->op_split.set_bounds(size_A11, size_A11);
         data->op_split.preprocess();
 
-        data->sub_A11.set(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A12.set(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A21.set(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A22.set(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A11.set_and_alloc(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A12.set_and_alloc(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A21.set_and_alloc(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A22.set_and_alloc(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), A->order, AllocatorCPU_new::get_singleton());
 
         data->sub_A11.prop = A->prop;
         data->sub_A22.prop = A->prop;
-
-        data->sub_A11.alloc();
-        data->sub_A12.alloc();
-        data->sub_A21.alloc();
-        data->sub_A22.alloc();
 
         data->op_split.perform();
 
@@ -146,8 +141,7 @@ void schur_csx_dny_spsolver<T,I>::internal_perform_2()
     }
 
     MatrixDenseData_new<T> X;
-    X.set(size_A11, size_sc, data->cfg.X_order, AllocatorCPU_new::get_singleton());
-    X.alloc();
+    X.set_and_alloc(size_A11, size_sc, data->cfg.X_order, AllocatorCPU_new::get_singleton());
 
     data->op_A11_solver->solve(*A12_to_use, X);
 
@@ -155,8 +149,7 @@ void schur_csx_dny_spsolver<T,I>::internal_perform_2()
         // carefull not to touch the other triangle of sc
 
         MatrixDenseData_new<T> sc_tmp;
-        sc_tmp.set(size_sc, size_sc, sc->order, AllocatorCPU_new::get_singleton());
-        sc_tmp.alloc();
+        sc_tmp.set_and_alloc(size_sc, size_sc, sc->order, AllocatorCPU_new::get_singleton());
         sc_tmp.prop.uplo = sc->prop.uplo;
 
         if(A22 == nullptr) {

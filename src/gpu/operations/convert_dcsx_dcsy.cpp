@@ -61,7 +61,6 @@ void convert_dcsx_dcsy<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_ne
 
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
 
     this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
 
@@ -90,7 +89,6 @@ void convert_dcsx_dcsy<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSingle
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
     if(M_src->order == M_dst->order) eslog::error("source and destination orders must differ\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols || M_src->nnz != M_dst->nnz) eslog::error("matrix sizes dont match\n");
 

@@ -58,8 +58,6 @@ void permute_csx_csx_map<T,I>::perform_pattern()
 
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_cpu()) eslog::error("destination matrix must be cpu-accessible\n");
     if(M_src->order != M_dst->order) eslog::error("matrix orders dont match\n");
     if(!is_uplo_equal(M_src->prop.uplo, M_dst->prop.uplo)) eslog::error("matrix uplo does not match\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols || M_src->nnz != M_dst->nnz) eslog::error("matrix sizes dont match\n");
@@ -91,8 +89,7 @@ void permute_csx_csx_map<T,I>::perform_pattern()
         std::sort(out_data[ipd].begin(), out_data[ipd].end(), [](const isd_idx & l, const isd_idx & r){return l.isd < r.isd;});
     }
 
-    map_dst_to_src.set(M_src->nnz, AllocatorCPU_new::get_singleton());
-    map_dst_to_src.alloc();
+    map_dst_to_src.set_and_alloc(M_src->nnz, AllocatorCPU_new::get_singleton());
 
     I curr_idx = 0;
     for(size_t ipd = 0; ipd < M_dst->get_size_primary(); ipd++) {

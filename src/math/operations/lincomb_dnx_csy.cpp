@@ -59,9 +59,6 @@ void lincomb_dnx_csy<T,I>::perform()
     if(X == nullptr) eslog::error("result matrix X is not set\n");
     if(alpha != T{0} && A == nullptr) eslog::error("matrix A is not set\n");
     if(beta != T{0} && B == nullptr) eslog::error("matrix B is not set\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
-    if(A != nullptr && !A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(B != nullptr && !B->ator->is_data_accessible_cpu()) eslog::error("matrix B must be cpu-accessible\n");
     if(A != nullptr && (A->nrows != X->nrows || A->ncols != X->ncols)) eslog::error("nonmatching size of matrix A\n");
     if(B != nullptr && (B->nrows != X->nrows || B->ncols != X->ncols)) eslog::error("nonmatching size of matrix B\n");
     if(A != nullptr && A->order != X->order) eslog::error("order of matrices A and X must match\n");

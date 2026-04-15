@@ -80,7 +80,6 @@ void submatrix_dcsx_dcsx_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
     if(!called_set_pruning) eslog::error("pruning is not set\n");
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
     if(row_start > row_end || row_end > M_src->nrows || col_start > col_end || col_end > M_src->ncols) eslog::error("wrong bounds\n");
 
     primary_start = ((M_src->order == 'R') ? row_start : col_start);
@@ -181,7 +180,6 @@ void submatrix_dcsx_dcsx_prune<T,I>::perform_submit(gpu::mgm::queue & q, Allocat
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
     if(M_src->order != M_dst->order) eslog::error("matrix order does not match\n");
     if(M_dst->nrows != get_dst_nrows() || M_dst->ncols != get_dst_ncols()) eslog::error("wrong output matrix size\n");
     if(M_dst->nnz != dst_nnz) eslog::error("wrong output matrix nnz\n");

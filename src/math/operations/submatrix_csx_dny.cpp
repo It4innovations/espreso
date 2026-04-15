@@ -69,10 +69,8 @@ void submatrix_csx_dny<T,I>::preprocess()
     size_t size_primary_sub = primary_end - primary_start;
     // size_t size_secdary_sub = secdary_end - secdary_start;
 
-    map_ipi_start.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_end.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_start.alloc();
-    map_ipi_end.alloc();
+    map_ipi_start.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
+    map_ipi_end.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
 
     for(size_t ips = primary_start; ips < primary_end; ips++) {
         I start = M_src->ptrs[ips];

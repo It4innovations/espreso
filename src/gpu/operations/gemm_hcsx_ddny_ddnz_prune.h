@@ -57,7 +57,6 @@ private:
     bool called_set_handles = false;
     bool called_preprocess = false;
 private:
-    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     size_t m = 0;

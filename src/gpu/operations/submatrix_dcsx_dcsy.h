@@ -49,13 +49,11 @@ private:
     bool called_preprocess = false;
     bool called_perform = false;
 private:
-    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     std::unique_ptr<submatrix_dcsx_dcsx<T,I>> op_sub;
     std::unique_ptr<convert_dcsx_dcsy<T,I>> op_convert;
     MatrixCsxData_new<T,I> M_sub;
-    AllocatorWrapper_new ator_tmp_wrapper;
 private:
     virtual void internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) { eslog::error("missing override method in derived type\n"); }
     virtual void internal_perform_submit(gpu::mgm::queue & /*q*/, AllocatorSinglePointer_new * /*ator_tmp_perform*/) { eslog::error("missing override method in derived type\n"); }

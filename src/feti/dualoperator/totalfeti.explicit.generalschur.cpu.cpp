@@ -91,9 +91,8 @@ void TotalFETIExplicitGeneralSchurCpu<T,I>::set(const step::Step &step)
             per_domain_stuff & data_bigger = domain_data[di_bigger];
             per_domain_stuff & data_di = domain_data[di];
             if(di == di_bigger) {
-                F_allocd.set(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, AllocatorCPU_new::get_singleton());
-                F_allocd.alloc();
-                data_di.F.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, F_allocd.ld, F_allocd.order, F_allocd.vals + F_allocd.ld, F_allocd.ator);
+                F_allocd.set_and_alloc(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, AllocatorCPU_new::get_singleton());
+                data_di.F.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, F_allocd.ld, F_allocd.order, F_allocd.vals + F_allocd.ld);
                 data_di.F.prop.uplo = (F_allocd.order == 'R') ? 'L' : 'U';
             }
             else {
@@ -291,18 +290,16 @@ void TotalFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_cluste
         }
     }
     VectorDenseView_new<I> filter_map;
-    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data(), AllocatorDummy_new::get_singleton(true,false));
+    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data());
 
     MatrixDenseView_new<T> X_cluster_new = MatrixDenseView_new<T>::from_old(X_cluster).get_transposed_reordered_view();
     MatrixDenseView_new<T> Y_cluster_new = MatrixDenseView_new<T>::from_old(Y_cluster).get_transposed_reordered_view();
 
     MatrixDenseData_new<T> X_cluster_filtered;
-    X_cluster_filtered.set(X_cluster_new.ncols, filter_map.size, X_cluster_new.order, AllocatorCPU_new::get_singleton());
-    X_cluster_filtered.alloc();
+    X_cluster_filtered.set_and_alloc(X_cluster_new.ncols, filter_map.size, X_cluster_new.order, AllocatorCPU_new::get_singleton());
 
     MatrixDenseData_new<T> Y_cluster_filtered;
-    Y_cluster_filtered.set(Y_cluster_new.ncols, filter_map.size, Y_cluster_new.order, AllocatorCPU_new::get_singleton());
-    Y_cluster_filtered.alloc();
+    Y_cluster_filtered.set_and_alloc(Y_cluster_new.ncols, filter_map.size, Y_cluster_new.order, AllocatorCPU_new::get_singleton());
 
     math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster_new, &X_cluster_filtered, nullptr, &filter_map);
 

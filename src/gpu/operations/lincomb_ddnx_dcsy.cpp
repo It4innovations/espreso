@@ -80,9 +80,6 @@ void lincomb_ddnx_dcsy<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_ne
     if(X == nullptr) eslog::error("matrix X is not set\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(B == nullptr) eslog::error("matrix B is not set\n");
-    if(!X->ator->is_data_accessible_gpu()) eslog::error("matrix X must be gpu-accessible\n");
-    if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
-    if(!B->ator->is_data_accessible_gpu()) eslog::error("matrix B must be gpu-accessible\n");
     if(A->nrows != X->nrows || A->ncols != X->ncols) eslog::error("non-matching size X vs A\n");
     if(B->nrows != X->nrows || B->ncols != X->ncols) eslog::error("non-matching size X vs B\n");
     if(A->prop.uplo != X->prop.uplo || B->prop.uplo != X->prop.uplo) eslog::error("non-matching uplo\n");

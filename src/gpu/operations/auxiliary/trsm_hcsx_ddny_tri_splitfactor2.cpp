@@ -86,12 +86,10 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue & q
     if(h_L->nrows != d_X->nrows) eslog::error("incompatible matrices\n");
     if(h_L->prop.uplo != 'L') eslog::error("L has to have uplo=L\n");
 
-    h_X_colpivots.set(h_X_pattern->ncols, AllocatorCPU_new::get_singleton());
-    h_X_colpivots.alloc();
+    h_X_colpivots.set_and_alloc(h_X_pattern->ncols, AllocatorCPU_new::get_singleton());
     math::operations::pivots_trails_csx<T,I>::do_all(h_X_pattern, &h_X_colpivots, 'C', 'P', 'B');
 
-    h_X_rowtrails.set(h_X_pattern->nrows, AllocatorCPU_new::get_singleton());
-    h_X_rowtrails.alloc();
+    h_X_rowtrails.set_and_alloc(h_X_pattern->nrows, AllocatorCPU_new::get_singleton());
     math::operations::pivots_trails_csx<T,I>::do_all(h_X_pattern, &h_X_rowtrails, 'R', 'T', 'F');
 
     for(size_t i = 1; i < h_X_colpivots.size; i++) {
@@ -111,18 +109,14 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue & q
     partitioner.set_output_partition(&partition);
     partitioner.setup();
     num_chunks = partitioner.get_num_chunks();
-    partition.set(num_chunks + 1, AllocatorCPU_new::get_singleton());
-    partition.alloc();
+    partition.set_and_alloc(num_chunks + 1, AllocatorCPU_new::get_singleton());
     partitioner.perform();
 
     ops_chunks.resize(num_chunks);
 
-    ator_wrapper_L_origorder.set_wrapper(ator_tmp_preprocess);
-    ator_wrapper_L_difforder.set_wrapper(ator_tmp_preprocess);
-
-    d_L_origorder.set(h_L->nrows, h_L->ncols, h_L->nnz, h_L->order, &ator_wrapper_L_origorder);
+    d_L_origorder.set(h_L->nrows, h_L->ncols, h_L->nnz, h_L->order, gpu::mgm::get_natural_pitch_align());
     d_L_origorder.prop.uplo = h_L->prop.uplo;
-    d_L_origorder.alloc();
+    d_L_origorder.alloc(ator_tmp_preprocess);
     wss_tmp_factor = d_L_origorder.get_memory_impact();
 
     gpu::mgm::copy_submit(q, *h_L, d_L_origorder);
@@ -130,9 +124,9 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue & q
     if(h_L->order == cfg.gpu_factor_order) {
         d_L_to_use = &d_L_origorder;
     } else {
-        d_L_difforder.set(h_L->nrows, h_L->ncols, h_L->nnz, change_order(h_L->order), &ator_wrapper_L_difforder);
+        d_L_difforder.set(h_L->nrows, h_L->ncols, h_L->nnz, change_order(h_L->order), gpu::mgm::get_natural_pitch_align());
         d_L_difforder.prop.uplo = h_L->prop.uplo;
-        d_L_difforder.alloc();
+        d_L_difforder.alloc(ator_tmp_preprocess);
 
         op_d_L_reorder = convert_dcsx_dcsy<T,I>::make();
         op_d_L_reorder->set_matrix_src(&d_L_origorder);
@@ -190,8 +184,7 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue & q
             }
             if(cfg.gemm_factor_prune != 'N') {
                 MatrixCsxData_new<T,I> sub_L_bot_test;
-                sub_L_bot_test.set(h_L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
-                sub_L_bot_test.alloc();
+                sub_L_bot_test.set_and_alloc(h_L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
                 op_sub_L_bot.set_matrix_dst(&sub_L_bot_test);
                 op_sub_L_bot.perform();
                 math::operations::pruning_subset_csx<T,I> op_pruning_subset;
@@ -226,9 +219,6 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue & q
     }
 
     d_L_to_use->free();
-
-    ator_wrapper_L_origorder.unset_wrapper();
-    ator_wrapper_L_difforder.unset_wrapper();
 
     wss_tmp_perform = wss_tmp_factor + std::max(wss_tmp_factor + wss_tmp_reorder, wss_tmp_chunks);
 
@@ -269,15 +259,12 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q, A
     AllocatorSinglePointer_new ator_tmp_reorder(ator_tmp_perform, ptr_tmp_reorder, wss_tmp_reorder);
 
     if(h_L->order == cfg.gpu_factor_order) {
-        ator_wrapper_L_origorder.set_wrapper(&ator_tmp_factor_1);
-        d_L_origorder.alloc();
+        d_L_origorder.alloc(&ator_tmp_factor_1);
 
         gpu::mgm::copy_submit(q, *h_L, d_L_origorder);
     } else {
-        ator_wrapper_L_difforder.set_wrapper(&ator_tmp_factor_1);
-        ator_wrapper_L_origorder.set_wrapper(&ator_tmp_factor_2);
-        d_L_difforder.alloc();
-        d_L_origorder.alloc();
+        d_L_difforder.alloc(&ator_tmp_factor_1);
+        d_L_origorder.alloc(&ator_tmp_factor_2);
 
         gpu::mgm::copy_submit(q, *h_L, d_L_origorder);
 
@@ -294,13 +281,6 @@ void trsm_hcsx_ddny_tri_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q, A
     }
 
     d_L_to_use->free();
-
-    if(h_L->order == cfg.gpu_factor_order) {
-        ator_wrapper_L_origorder.unset_wrapper();
-    } else {
-        ator_wrapper_L_difforder.unset_wrapper();
-        ator_wrapper_L_origorder.unset_wrapper();
-    }
 
     stacktimer::pop();
 }

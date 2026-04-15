@@ -98,9 +98,6 @@ void gemv_ddnx<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_p
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(x == nullptr) eslog::error("vector x is not set\n");
     if(y == nullptr) eslog::error("vector y is not set\n");
-    if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
-    if(!x->ator->is_data_accessible_gpu()) eslog::error("vector x must be gpu-accessible\n");
-    if(!y->ator->is_data_accessible_gpu()) eslog::error("vector y must be gpu-accessible\n");
     if(A->nrows != y->size || A->ncols != x->size) eslog::error("incompatible matrix/vector dimensions\n");
 
     this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);

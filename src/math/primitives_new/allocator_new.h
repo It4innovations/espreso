@@ -2,6 +2,7 @@
 #ifndef SRC_MATH_PRIMITIVES_NEW_ALLOCATOR_NEW_H_
 #define SRC_MATH_PRIMITIVES_NEW_ALLOCATOR_NEW_H_
 
+#include "math/primitives_new/allocator_new_base.h"
 #include "gpu/gpu_management.h"
 #include "basis/utilities/cbmb_allocator.h"
 #include "gpu/glag_allocator.h"

@@ -83,26 +83,21 @@ void trsm_hcsx_ddny_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_
     if(h_A == nullptr) eslog::error("matrix h_A is not set\n");
     if(d_X == nullptr) eslog::error("matrix d_X is not set\n");
     if(d_B == nullptr) eslog::error("matrix d_B is not set\n");
-    if(!h_A->ator->is_data_accessible_cpu()) eslog::error("matrix h_A must be cpu-accessible\n");
-    if(!d_X->ator->is_data_accessible_gpu()) eslog::error("matrix d_X must be gpu-accessible\n");
-    if(!d_B->ator->is_data_accessible_gpu()) eslog::error("matrix d_B must be gpu-accessible\n");
     if(h_A->nrows != h_A->ncols) eslog::error("matrix A is not square\n");
     if(d_X->nrows != d_B->nrows || d_X->ncols != d_B->ncols) eslog::error("X and B matrix sizes dont match\n");
     if(d_X->order != d_B->order) eslog::error("X and B order does not match\n");
     if(h_A->nrows != d_B->nrows) eslog::error("incompatible matrices\n");
     if(h_A->prop.uplo != 'L' && h_A->prop.uplo != 'U') eslog::error("matrix h_A has wrong uplo\n");
 
-    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
-
-    d_A_sp.set(h_A->nrows, h_A->ncols, h_A->nnz, h_A->order, &ator_tmp_linear);
+    d_A_sp.set(h_A->nrows, h_A->ncols, h_A->nnz, h_A->order, gpu::mgm::get_natural_pitch_align());
     d_A_sp.prop.uplo = h_A->prop.uplo;
     d_A_sp.prop.diag = h_A->prop.diag;
     wss_tmp_perform_linear += d_A_sp.get_memory_impact();
-    d_A_sp.alloc();
+    d_A_sp.alloc(ator_tmp_preprocess);
     gpu::mgm::copy_submit(q, *h_A, d_A_sp, true, false);
 
     if(spdn_A == 'D') {
-        d_A_dn.set(d_A_sp.nrows, d_A_sp.ncols, d_A_sp.order, &ator_tmp_linear);
+        d_A_dn.set(d_A_sp.nrows, d_A_sp.ncols, d_A_sp.order, gpu::mgm::get_natural_pitch_align());
         d_A_dn.prop.uplo = h_A->prop.uplo;
         d_A_dn.prop.diag = h_A->prop.diag;
         wss_tmp_perform_linear += d_A_dn.get_memory_impact();
@@ -138,7 +133,6 @@ void trsm_hcsx_ddny_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
 
     d_A_sp.free();
-    ator_tmp_linear.unset_wrapper();
 
     called_preprocess = true;
 
@@ -171,11 +165,10 @@ void trsm_hcsx_ddny_ddny<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSing
     void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
-    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
-    d_A_sp.alloc();
+    d_A_sp.alloc(&ator_tmp_perform_linear_arena);
     if(spdn_A == 'D') {
-        d_A_dn.alloc();
+        d_A_dn.alloc(&ator_tmp_perform_linear_arena);
     }
 
     gpu::mgm::copy_submit(q, *h_A, d_A_sp, true, true);
@@ -194,7 +187,6 @@ void trsm_hcsx_ddny_ddny<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSing
     d_A_sp.free();
     d_A_dn.free();
 
-    ator_tmp_linear.unset_wrapper();
     ator_tmp_perform_arena.free(ws_tmp_perform_linear);
     ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
     ator_tmp_perform->free(ws_tmp_perform);

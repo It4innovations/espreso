@@ -61,9 +61,6 @@ void gemm_csx_dny_dnz<T,I>::perform()
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(B == nullptr) eslog::error("matrix B is not set\n");
     if(C == nullptr) eslog::error("matrix C is not set\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(!B->ator->is_data_accessible_cpu()) eslog::error("matrix B must be cpu-accessible\n");
-    if(!C->ator->is_data_accessible_cpu()) eslog::error("matrix C must be cpu-accessible\n");
     if(A->nrows != C->nrows || B->ncols != C->ncols || A->ncols != B->nrows) eslog::error("incompatible matrix sizes\n");
 
     // spblas::mm requires B and C to have same order
@@ -73,8 +70,7 @@ void gemm_csx_dny_dnz<T,I>::perform()
     }
     else {
         MatrixDenseData_new<T> C_tmp;
-        C_tmp.set(C->nrows, C->ncols, change_order(C->order), AllocatorCPU_new::get_singleton());
-        C_tmp.alloc();
+        C_tmp.set_and_alloc(C->nrows, C->ncols, change_order(C->order), AllocatorCPU_new::get_singleton());
 
         if(beta != T{0}) {
             convert_dnx_dny<T>::do_all(C, &C_tmp, false);

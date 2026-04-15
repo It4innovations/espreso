@@ -46,7 +46,6 @@ size_t complete_csx_csy_map<T,I>::get_dst_nnz()
     stacktimer::push("complete_csx_csy_map::get_dst_nnz");
 
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
 
     size_t diag_vals = 0;
     I src_size_primary = M_src->get_size_primary();
@@ -78,8 +77,6 @@ void complete_csx_csy_map<T,I>::perform_pattern()
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
     if(M_src == M_dst) eslog::error("in-place is not supported\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_cpu()) eslog::error("destination matrix must be cpu-accessible\n");
     if(M_src->nrows != M_src->ncols || M_dst->nrows != M_dst->ncols) eslog::error("matrices must be square\n");
     if(M_src->nrows != M_dst->nrows) eslog::error("matrix sizes dont match\n");
     if(!is_uplo(M_src->prop.uplo)) eslog::error("source matrix must have set uplo\n");
@@ -108,8 +105,7 @@ void complete_csx_csy_map<T,I>::perform_pattern()
 
     std::sort(all_entries.begin(), all_entries.end(), [](const rci & l, const rci & r){ if(l.r != r.r) return l.r < r.r; return l.c < r.c; });
 
-    map.set(M_dst->nnz, AllocatorCPU_new::get_singleton());
-    map.alloc();
+    map.set_and_alloc(M_dst->nnz, AllocatorCPU_new::get_singleton());
 
     I prev_r = -1;
     for(size_t i = 0; i < all_entries.size(); i++) {

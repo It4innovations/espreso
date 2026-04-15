@@ -74,8 +74,6 @@ void convert_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new 
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(M_src == nullptr) eslog::error("source matrix is not sen\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
 
     this->internal_preprocess_submit(q, ator_persistent, ator_tmp_preprocess);

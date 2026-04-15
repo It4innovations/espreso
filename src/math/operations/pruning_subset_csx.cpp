@@ -41,7 +41,6 @@ void pruning_subset_csx<T,I>::setup()
     if(!called_set_pruning_mode) eslog::error("pruning mode is not set\n");
     if(called_setup) eslog::error("setup was already called\n");
     if(M == nullptr) eslog::error("matrix is not set\n");
-    if(!M->ator->is_data_accessible_cpu()) eslog::error("matrix must be cpu-accessible\n");
 
     size_t size_primary = M->get_size_primary();
     size_t size_secdary = M->get_size_secdary();
@@ -67,8 +66,7 @@ void pruning_subset_csx<T,I>::setup()
     }
 
     if(prune_secdary) {
-        nnz_per_secdary.set(size_secdary, AllocatorCPU_new::get_singleton());
-        nnz_per_secdary.alloc();
+        nnz_per_secdary.set_and_alloc(size_secdary, AllocatorCPU_new::get_singleton());
         std::fill_n(nnz_per_secdary.vals, nnz_per_secdary.size, I{0});
         for(size_t i = 0; i < nnz; i++) {
             I is = idxs[i];
@@ -144,8 +142,6 @@ void pruning_subset_csx<T,I>::perform()
     if(!called_setup) eslog::error("setup was not called\n");
     if(prune_rows && nonempty_rows == nullptr) eslog::error("nonempty rows vector is not set\n");
     if(prune_cols && nonempty_cols == nullptr) eslog::error("nonempty cols vector is not set\n");
-    if(nonempty_rows != nullptr && !nonempty_rows->ator->is_data_accessible_cpu()) eslog::error("nonempty_rows must be cpu-accessible\n");
-    if(nonempty_cols != nullptr && !nonempty_cols->ator->is_data_accessible_cpu()) eslog::error("nonempty_cols must be cpu-accessible\n");
 
     size_t size_primary = M->get_size_primary();
     size_t size_secdary = M->get_size_secdary();

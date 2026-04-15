@@ -52,9 +52,6 @@ void trsm_csx_dny_dny<T,I>::perform()
     if(A == nullptr) eslog::error("system matrix is not set\n");
     if(X == nullptr) eslog::error("solution matrix is not set\n");
     if(B == nullptr) eslog::error("rhs matrix is not set\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(!B->ator->is_data_accessible_cpu()) eslog::error("matrix B must be cpu-accessible\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
     if(A->nrows != A->ncols) eslog::error("system matrix must be square\n");
     if(X->nrows != B->nrows || X->ncols != B->ncols) eslog::error("rhs and sol matrix sizes dont match\n");
     if(X->order != B->order) eslog::error("rhs and sol orders dont match\n");
@@ -63,8 +60,7 @@ void trsm_csx_dny_dny<T,I>::perform()
 
     if(X == B) { // in-place
         MatrixDenseData_new<T> Y;
-        Y.set(X->nrows, X->ncols, X->order, AllocatorCPU_new::get_singleton());
-        Y.alloc();
+        Y.set_and_alloc(X->nrows, X->ncols, X->order, AllocatorCPU_new::get_singleton());
         trsm_csx_dny_dny<T,I>::do_all(A, &Y, B);
         copy_dnx<T>::do_all(&Y, X);
         Y.clear();

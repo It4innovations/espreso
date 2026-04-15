@@ -46,14 +46,11 @@ void trsm_csx_dny_tri<T,I>::calc_X_pattern(MatrixCsxView_new<T,I> & X_pattern)
     stacktimer::push("trsm_csx_dny_tri::calc_X_pattern");
 
     if(called_set_pattern) eslog::error("X patern was already set\n");
-    if(!X_pattern.ator->is_data_accessible_cpu()) eslog::error("matrix X_pattern must be cpu-accessible\n");
 
-    X_colpivots.set(X_pattern.ncols, AllocatorCPU_new::get_singleton());
-    X_colpivots.alloc();
+    X_colpivots.set_and_alloc(X_pattern.ncols, AllocatorCPU_new::get_singleton());
     pivots_trails_csx<T,I>::do_all(&X_pattern, &X_colpivots, 'C', 'P', 'B');
 
-    X_rowtrails.set(X_pattern.nrows, AllocatorCPU_new::get_singleton());
-    X_rowtrails.alloc();
+    X_rowtrails.set_and_alloc(X_pattern.nrows, AllocatorCPU_new::get_singleton());
     pivots_trails_csx<T,I>::do_all(&X_pattern, &X_rowtrails, 'R', 'T', 'F');
 
     stacktimer::pop();
@@ -72,8 +69,6 @@ void trsm_csx_dny_tri<T,I>::preprocess()
     if(called_preprocess) eslog::error("preproces was already called\n");
     if(L == nullptr) eslog::error("matrix L is not set\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
-    if(!L->ator->is_data_accessible_cpu()) eslog::error("matrix L must be cpu-accessible\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
     if(L->nrows != L->ncols) eslog::error("L has to be square\n");
     if(L->prop.uplo != 'L') eslog::error("matrix L has to have uplo=L\n");
     if(X->nrows != L->nrows) eslog::error("incompatible matrices\n");
@@ -102,8 +97,7 @@ void trsm_csx_dny_tri<T,I>::preprocess()
     partitioner.set_output_partition(&partition);
     partitioner.setup();
     num_chunks = partitioner.get_num_chunks();
-    partition.set(num_chunks + 1, AllocatorCPU_new::get_singleton());
-    partition.alloc();
+    partition.set_and_alloc(num_chunks + 1, AllocatorCPU_new::get_singleton());
     partitioner.perform();
 
     if(cfg.strategy == 'R') {
@@ -204,8 +198,7 @@ void trsm_csx_dny_tri<T,I>::preprocess()
                 }
                 if(cfg.splitfactor.gemm_factor_prune != 'N') {
                     MatrixCsxData_new<T,I> sub_L_bot_test;
-                    sub_L_bot_test.set(L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
-                    sub_L_bot_test.alloc();
+                    sub_L_bot_test.set_and_alloc(L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
                     op_sub_L_bot.set_matrix_dst(&sub_L_bot_test);
                     op_sub_L_bot.perform();
                     pruning_subset_csx<T,I> op_pruning_subset;
@@ -241,7 +234,7 @@ void trsm_csx_dny_tri<T,I>::preprocess()
         size_t dense_rhs_start = partition.vals[splitrhs_first_dense_chunk];
         size_t dense_k_start = ((splitrhs_first_dense_chunk >= num_chunks) ? X->nrows : X_colpivots.vals[dense_rhs_start]);
         size_t dense_k_size = L->nrows - dense_k_start;
-        L_dn.set(dense_k_size, dense_k_size, cfg.splitrhs.factor_order_dn, AllocatorCPU_new::get_singleton());
+        L_dn.set(dense_k_size, dense_k_size, cfg.splitrhs.factor_order_dn, AllocatorCPU_new::get_singleton()->get_align());
         L_dn.prop.uplo = L->prop.uplo;
         L_dn.prop.diag = L->prop.diag;
 
@@ -275,7 +268,7 @@ void trsm_csx_dny_tri<T,I>::perform()
     if(!called_preprocess) eslog::error("preprocess was not called\n");
 
     if(cfg.strategy == 'R' && splitrhs_first_dense_chunk != num_chunks) {
-        L_dn.alloc();
+        L_dn.alloc(AllocatorCPU_new::get_singleton());
         op_L_sub_sp2dn.perform_all();
     }
 

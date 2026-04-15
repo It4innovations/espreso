@@ -85,12 +85,10 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue & q,
     if(h_L->nrows != d_X->nrows) eslog::error("incompatible matrices\n");
     if(h_L->prop.uplo != 'L') eslog::error("L has to have uplo=L\n");
 
-    h_X_colpivots.set(h_X_pattern->ncols, AllocatorCPU_new::get_singleton());
-    h_X_colpivots.alloc();
+    h_X_colpivots.set_and_alloc(h_X_pattern->ncols, AllocatorCPU_new::get_singleton());
     math::operations::pivots_trails_csx<T,I>::do_all(h_X_pattern, &h_X_colpivots, 'C', 'P', 'B');
 
-    h_X_rowtrails.set(h_X_pattern->nrows, AllocatorCPU_new::get_singleton());
-    h_X_rowtrails.alloc();
+    h_X_rowtrails.set_and_alloc(h_X_pattern->nrows, AllocatorCPU_new::get_singleton());
     math::operations::pivots_trails_csx<T,I>::do_all(h_X_pattern, &h_X_rowtrails, 'R', 'T', 'F');
 
     for(size_t i = 1; i < h_X_colpivots.size; i++) {
@@ -110,8 +108,7 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue & q,
     partitioner.set_output_partition(&partition);
     partitioner.setup();
     num_chunks = partitioner.get_num_chunks();
-    partition.set(num_chunks + 1, AllocatorCPU_new::get_singleton());
-    partition.alloc();
+    partition.set_and_alloc(num_chunks + 1, AllocatorCPU_new::get_singleton());
     partitioner.perform();
 
     ops_chunks.resize(num_chunks);
@@ -158,8 +155,7 @@ void trsm_hcsx_ddny_tri_splitfactor<T,I>::preprocess_submit(gpu::mgm::queue & q,
             }
             if(cfg.gemm_factor_prune != 'N') {
                 MatrixCsxData_new<T,I> sub_L_bot_test;
-                sub_L_bot_test.set(h_L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
-                sub_L_bot_test.alloc();
+                sub_L_bot_test.set_and_alloc(h_L->nrows - k_end, k_end - k_start, nnz, 'R', AllocatorCPU_new::get_singleton());
                 op_sub_L_bot.set_matrix_dst(&sub_L_bot_test);
                 op_sub_L_bot.perform();
                 math::operations::pruning_subset_csx<T,I> op_pruning_subset;

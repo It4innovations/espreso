@@ -102,9 +102,8 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::set(const step::Step &step)
             per_domain_stuff & data_bigger = domain_data[di_bigger];
             per_domain_stuff & data_di = domain_data[di];
             if(di == di_bigger) {
-                F_allocd.set(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, AllocatorCPU_new::get_singleton());
-                F_allocd.alloc();
-                data_di.F1.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, F_allocd.ld, F_allocd.order, F_allocd.vals + F_allocd.ld, F_allocd.ator);
+                F_allocd.set_and_alloc(data_bigger.n_dofs_interface + (cfg.order_F == 'R'), data_bigger.n_dofs_interface + (cfg.order_F == 'C'), cfg.order_F, AllocatorCPU_new::get_singleton());
+                data_di.F1.set_view(data_di.n_dofs_interface, data_di.n_dofs_interface, F_allocd.ld, F_allocd.order, F_allocd.vals + F_allocd.ld);
                 data_di.F1.prop.uplo = (F_allocd.order == 'R') ? 'L' : 'U';
             } else {
                 data_di.F1 = F_allocd.get_submatrix_view(0, data_di.n_dofs_interface, 0, data_di.n_dofs_interface);
@@ -164,10 +163,8 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::set(const step::Step &step)
     utils::run_dummy_parallel_region();
 
     Allocator_new * ator_2 = ((cfg.apply_where == 'G') ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton());
-    apply_x_cluster_2.set(n_dofs_cluster, ator_2);
-    apply_y_cluster_2.set(n_dofs_cluster, ator_2);
-    apply_x_cluster_2.alloc();
-    apply_y_cluster_2.alloc();
+    apply_x_cluster_2.set_and_alloc(n_dofs_cluster, ator_2);
+    apply_y_cluster_2.set_and_alloc(n_dofs_cluster, ator_2);
 
     stacktimer::pop();
     if(cfg.outer_timers) stacktimer::disable();
@@ -326,10 +323,8 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
     Allocator_new * ator_2 = ((cfg.apply_where == 'G') ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton());
     MatrixDenseData_new<T> X_cluster_2;
     MatrixDenseData_new<T> Y_cluster_2;
-    X_cluster_2.set(X_cluster.nrows, X_cluster.ncols, X_cluster.order, ator_2);
-    Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_2);
-    X_cluster_2.alloc();
-    Y_cluster_2.alloc();
+    X_cluster_2.set_and_alloc(X_cluster.nrows, X_cluster.ncols, X_cluster.order, ator_2);
+    Y_cluster_2.set_and_alloc(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_2);
 
     math::operations::copy_dnx<T>::do_all(&X_cluster, &X_cluster_2);
 
@@ -363,15 +358,13 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
         }
     }
     VectorDenseView_new<I> filter_map;
-    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data(), AllocatorDummy_new::get_singleton(true,false));
+    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data());
 
     Allocator_new * ator_2 = ((cfg.apply_where == 'G') ? (Allocator_new*)AllocatorHostPinned_new::get_singleton() : (Allocator_new*)AllocatorCPU_new::get_singleton());
     MatrixDenseData_new<T> X_cluster_2;
     MatrixDenseData_new<T> Y_cluster_2;
-    X_cluster_2.set(X_cluster.nrows, filter_map.size, X_cluster.order, ator_2);
-    Y_cluster_2.set(Y_cluster.nrows, filter_map.size, Y_cluster.order, ator_2);
-    X_cluster_2.alloc();
-    Y_cluster_2.alloc();
+    X_cluster_2.set_and_alloc(X_cluster.nrows, filter_map.size, X_cluster.order, ator_2);
+    Y_cluster_2.set_and_alloc(Y_cluster.nrows, filter_map.size, Y_cluster.order, ator_2);
 
     math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster, &X_cluster_2, nullptr, &filter_map);
 
@@ -411,8 +404,7 @@ void HybridFETIExplicitGeneralSchurCpu<T,I>::apply(const Matrix_Dual<T> &X_clust
     MultiVectorDenseData_new<I,I> my_filter = MultiVectorDenseData_new<I,I>::convert_from(filter_transposed, ator_2);
 
     MatrixDenseData_new<T> Y_cluster_2;
-    Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_2);
-    Y_cluster_2.alloc();
+    Y_cluster_2.set_and_alloc(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_2);
 
     F1_applicator.apply(X_cluster, Y_cluster_2, &my_filter, [&](){_apply_hfeti_stuff(X_cluster_old, Y_cluster_old, filter);});
 

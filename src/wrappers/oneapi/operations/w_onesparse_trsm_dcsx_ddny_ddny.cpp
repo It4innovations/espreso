@@ -38,13 +38,9 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::
 {
     if(A->order != 'R') eslog::error("A must be rowmajor (onemkl limitation)\n");
 
-    ator_tmp_perform.set_wrapper(ator_tmp_preprocess);
-
     if(place == 'I') {
-        B_tmp.set(B->nrows, B->ncols, B->order, &ator_tmp_perform);
+        B_tmp.set(B->nrows, B->ncols, B->order, gpu::mgm::get_natural_pitch_align());
     }
-
-    ator_tmp_perform.unset_wrapper();
 
     wss_tmp_perform = ((place == 'I') ? B_tmp.get_memory_impact() : 0)
 }
@@ -64,12 +60,10 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::que
     // no update_matrix function, so optimize before every call
     // so it makes no sense to optimize at all
 
-    ator_tmp_perform.set_wrapper(&ator_tmp_perform);
-
     MatrixDenseView_new<T> * B_to_use = B;
 
     if(place == 'I') {
-        B_tmp.alloc();
+        B_tmp.alloc(ator_tmp_perform);
         B_to_use = &B_tmp;
         oneblas::row_major::omatcopy(q->q, onemkl::transpose::nontrans, B->get_size_primary(), B->get_size_secdary(), T{1}, B->vals, B->ld, B_tmp.vals, B_tmp.ld);
     }
@@ -89,8 +83,6 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::que
     if(place == 'I') {
         B_tmp.free();
     }
-
-    ator_tmp_perform.unset_wrapper();
 }
 
 

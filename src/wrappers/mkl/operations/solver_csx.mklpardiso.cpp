@@ -121,8 +121,7 @@ void solver_csx_mklpardiso<T,I>::internal_solve(VectorDenseView_new<T> & rhs, Ve
 {
     if(&rhs == &sol) {
         VectorDenseData_new<T> tmp;
-        tmp.set(rhs.size, AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(rhs.size, AllocatorCPU_new::get_singleton());
         std::copy_n(rhs.vals, rhs.size, tmp.vals);
         this->internal_solve(tmp, sol);
         return;
@@ -149,7 +148,7 @@ void solver_csx_mklpardiso<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Ma
     if((rhs.order != 'C') || (rhs.ld != rhs.nrows)) {
         T * rhs_2_mem = ator->template alloc<T>(rhs.nrows * rhs.ncols);
         MatrixDenseView_new<T> rhs_2;
-        rhs_2.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', rhs_2_mem, ator);
+        rhs_2.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', rhs_2_mem);
         math::operations::convert_dnx_dny<T>::do_all(&rhs, &rhs_2, false);
         this->internal_solve(rhs_2, sol);
         ator->free(rhs_2_mem);
@@ -158,7 +157,7 @@ void solver_csx_mklpardiso<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Ma
     if((sol.order != 'C') || (sol.ld != sol.nrows) || (&rhs == &sol)) {
         T * sol_2_mem = ator->template alloc<T>(sol.nrows * sol.ncols);
         MatrixDenseView_new<T> sol_2;
-        sol_2.set_view(sol.nrows, sol.ncols, sol.nrows, 'C', sol_2_mem, ator);
+        sol_2.set_view(sol.nrows, sol.ncols, sol.nrows, 'C', sol_2_mem);
         this->internal_solve(rhs, sol_2);
         math::operations::convert_dnx_dny<T>::do_all(&sol_2, &sol, false);
         ator->free(sol_2_mem);
@@ -184,7 +183,7 @@ void solver_csx_mklpardiso<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, Ma
     Allocator_new * ator = AllocatorCPU_new::get_singleton();
     T * rhs_2_mem = ator->template alloc<T>(rhs.nrows * rhs.ncols);
     MatrixDenseView_new<T> rhs_2;
-    rhs_2.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', rhs_2_mem, ator);
+    rhs_2.set_view(rhs.nrows, rhs.ncols, rhs.nrows, 'C', rhs_2_mem);
 
     convert_csx_dny<T,I>::do_all(&rhs, &rhs_2);
 

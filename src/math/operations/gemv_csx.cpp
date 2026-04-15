@@ -59,9 +59,6 @@ void gemv_csx<T,I>::perform()
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(x == nullptr) eslog::error("vector x is not set\n");
     if(y == nullptr) eslog::error("vector y is not set\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(!x->ator->is_data_accessible_cpu()) eslog::error("vector x must be cpu-accessible\n");
-    if(!y->ator->is_data_accessible_cpu()) eslog::error("vector y must be cpu-accessible\n");
     if(x->size != A->ncols) eslog::error("wrong x size\n");
     if(y->size != A->nrows) eslog::error("wrong y size\n");
 

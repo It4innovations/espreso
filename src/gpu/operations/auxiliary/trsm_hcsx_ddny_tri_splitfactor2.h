@@ -70,8 +70,6 @@ private:
     size_t wss_tmp_factor = 0;
     size_t wss_tmp_reorder = 0;
     size_t wss_tmp_chunks = 0;
-    AllocatorWrapper_new ator_wrapper_L_origorder;
-    AllocatorWrapper_new ator_wrapper_L_difforder;
     VectorDenseData_new<size_t> partition;
     VectorDenseData_new<I> h_X_colpivots;
     VectorDenseData_new<I> h_X_rowtrails;

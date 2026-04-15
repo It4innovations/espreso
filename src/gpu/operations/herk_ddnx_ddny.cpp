@@ -94,8 +94,6 @@ void herk_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * a
     if(called_preprocess) eslog::error("preprocess was already called\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(C == nullptr) eslog::error("matrix C is not set\n");
-    if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
-    if(!C->ator->is_data_accessible_gpu()) eslog::error("matrix C must be gpu-accessible\n");
     if(C->nrows != C->ncols) eslog::error("matrix C is not square\n");
     if(mode == math::blas::herk_mode::AhA && A->ncols != C->ncols) eslog::error("incompatible matrices\n");
     if(mode == math::blas::herk_mode::AAh && A->nrows != C->nrows) eslog::error("incompatible matrices\n");

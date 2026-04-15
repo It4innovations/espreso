@@ -41,7 +41,6 @@ void prune_csx_matx<T,I>::setup()
 
     if(!called_set_pruning_mode) eslog::error("pruning mode is not set\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
 
     if(M_src->order == 'R') {
         prune_primary = prune_rows;
@@ -113,8 +112,6 @@ void prune_csx_matx<T,I>::preprocess()
     if(!called_setup) eslog::error("setup was not called\n");
     if(prune_rows && pruned_rows_vec == nullptr) eslog::error("vector for pruned rows is not set\n");
     if(prune_cols && pruned_cols_vec == nullptr) eslog::error("vector for pruned cols is not set\n");
-    if(pruned_rows_vec != nullptr && !pruned_rows_vec->ator->is_data_accessible_cpu()) eslog::error("pruned_rows_vec must be cpu-accessible\n");
-    if(pruned_cols_vec != nullptr && !pruned_cols_vec->ator->is_data_accessible_cpu()) eslog::error("pruned_cols_vec must be cpu-accessible\n");
     if(prune_rows && pruned_rows_vec->size != pruned_nrows) eslog::error("wrong size of pruned rows vector\n");
     if(prune_cols && pruned_cols_vec->size != pruned_ncols) eslog::error("wrong size of pruned cols vector\n");
 
@@ -137,8 +134,7 @@ void prune_csx_matx<T,I>::preprocess()
     }
 
     if(prune_secdary) {
-        pruned_idxs_secdary_inverse.set(M_src->get_size_secdary(), AllocatorCPU_new::get_singleton());
-        pruned_idxs_secdary_inverse.alloc();
+        pruned_idxs_secdary_inverse.set_and_alloc(M_src->get_size_secdary(), AllocatorCPU_new::get_singleton());
         std::fill_n(pruned_idxs_secdary_inverse.vals, pruned_idxs_secdary_inverse.size, ~I{0});
         I * pruned_idxs_secdary_vals = pruned_idxs_secdary->vals;
         for(size_t i = 0; i < pruned_idxs_secdary->size; i++) {
@@ -196,7 +192,6 @@ template<typename T, typename I>
 void prune_csx_matx<T,I>::perform_sparse()
 {
     if(M_dst_sp->order != M_src->order) eslog::error("matrix orders dont match\n");
-    if(!M_dst_sp->ator->is_data_accessible_cpu()) eslog::error("matrix M_dst_sp must be cpu-accessible\n");
     if(M_dst_sp->nrows != pruned_nrows || M_dst_sp->ncols != pruned_ncols || M_dst_sp->nnz != M_src->nnz) eslog::error("wrong destination matrix size\n");
 
     if(prune_primary) {
@@ -239,7 +234,6 @@ template<typename T, typename I>
 void prune_csx_matx<T,I>::perform_dense()
 {
     if(M_dst_dn->order != M_src->order) eslog::error("matrix orders dont match\n");
-    if(!M_dst_dn->ator->is_data_accessible_cpu()) eslog::error("matrix M_dst_dn must be cpu-accessible\n");
     if(M_dst_dn->nrows != pruned_nrows || M_dst_dn->ncols != pruned_ncols) eslog::error("wrong destination matrix size\n");
 
     size_t src_size_primary = M_src->get_size_primary();

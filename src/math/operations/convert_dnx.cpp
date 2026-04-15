@@ -43,8 +43,6 @@ void convert_dnx<T>::perform()
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
     if(M_src == M_dst) eslog::error("in-place makes no sense here\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_cpu()) eslog::error("destination matrix must be cpu-accessible\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
     if(M_src->prop.symm != M_dst->prop.symm) eslog::error("matrix symemtry does not match\n");
     MatrixSymmetry_new symm = M_src->prop.symm;
@@ -81,9 +79,8 @@ void convert_dnx<T>::perform()
                 // M_tmp - uplo same as src, order different than src=dst
                 // M_tmp_rt - uplo same as dst, order same as dst
                 MatrixDenseData_new<T> M_tmp;
-                M_tmp.set(M_src->nrows, M_src->ncols, change_order(src_order), AllocatorCPU_new::get_singleton());
+                M_tmp.set_and_alloc(M_src->nrows, M_src->ncols, change_order(src_order), AllocatorCPU_new::get_singleton());
                 M_tmp.prop.uplo = src_uplo;
-                M_tmp.alloc();
                 convert_dnx_dny<T>::do_all(M_src, &M_tmp, false);
                 MatrixDenseView_new<T> M_tmp_rt = M_tmp.get_transposed_reordered_view();
                 copy_dnx<T>::do_all(&M_tmp_rt, M_dst, herm);
@@ -98,9 +95,8 @@ void convert_dnx<T>::perform()
                     // L->L, U->U
                     // M_tmp - uplo from src=dst, order from dst
                     MatrixDenseData_new<T> M_tmp;
-                    M_tmp.set(M_src->nrows, M_src->ncols, dst_order, AllocatorCPU_new::get_singleton());
+                    M_tmp.set_and_alloc(M_src->nrows, M_src->ncols, dst_order, AllocatorCPU_new::get_singleton());
                     M_tmp.prop.uplo = src_uplo;
-                    M_tmp.alloc();
                     convert_dnx_dny<T>::do_all(M_src, &M_tmp, false);
                     copy_dnx<T>::do_all(&M_tmp, M_dst, false);
                 }

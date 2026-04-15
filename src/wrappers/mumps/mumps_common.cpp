@@ -16,10 +16,8 @@ void mumps_helper_csx_to_ijv(MatrixCsxView_new<T,I> & M, VectorDenseData_new<I> 
 {
     VectorDenseData_new<I> idxs_primary;
     VectorDenseData_new<I> idxs_secdary;
-    idxs_primary.set(M.nnz, AllocatorCPU_new::get_singleton());
-    idxs_secdary.set(M.nnz, AllocatorCPU_new::get_singleton());
-    idxs_primary.alloc();
-    idxs_secdary.alloc();
+    idxs_primary.set_and_alloc(M.nnz, AllocatorCPU_new::get_singleton());
+    idxs_secdary.set_and_alloc(M.nnz, AllocatorCPU_new::get_singleton());
 
     for(size_t ip = 0; ip < M.get_size_primary(); ip++) {
         I start = M.ptrs[ip];

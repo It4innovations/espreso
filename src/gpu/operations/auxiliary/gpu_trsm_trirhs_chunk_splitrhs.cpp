@@ -126,20 +126,18 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(gpu::mgm::queue & q,
     if(h_L_nnzinsubs->size != d_L_sp->ncols) eslog::error("wrong size of Lnnzinsubs\n");
     if(d_L_sp->prop.uplo != 'L') eslog::error("matrix L must have uplo=L\n");
 
-    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
-
     k_start = h_X_colpivots->vals[rhs_start];
     k_size = d_X->nrows - k_start;
 
     if(factor_spdn == 'S') {
-        d_sub_L_sp.set(k_size, k_size, h_L_nnzinsubs->vals[k_start], d_L_sp->order, &ator_tmp_linear);
+        d_sub_L_sp.set(k_size, k_size, h_L_nnzinsubs->vals[k_start], d_L_sp->order, gpu::mgm::get_natural_pitch_align());
         d_sub_L_sp.prop.uplo = d_L_sp->prop.uplo;
         d_sub_L_sp.prop.diag = d_L_sp->prop.diag;
-        d_sub_L_sp.alloc();
+        d_sub_L_sp.alloc(ator_tmp_preprocess);
         wss_tmp_perform_linear += d_sub_L_sp.get_memory_impact();
     }
     if(factor_spdn == 'D') {
-        d_sub_L_dn.set_view(k_size, k_size, d_L_dn->ld, d_L_dn->order, nullptr, AllocatorGPU_new::get_singleton());
+        d_sub_L_dn.set_view(k_size, k_size, d_L_dn->ld, d_L_dn->order, nullptr);
         d_sub_L_dn.prop.uplo = d_L_sp->prop.uplo;
         d_sub_L_dn.prop.diag = d_L_sp->prop.diag;
     }
@@ -167,7 +165,7 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(gpu::mgm::queue & q,
         op_sub_L_dn.set_bounds(dense_start, d_L_dn->nrows, dense_start, d_L_dn->ncols);
     }
 
-    d_sub_X.set_view(k_size, rhs_size, d_X->ld, d_X->order, nullptr, AllocatorGPU_new::get_singleton());
+    d_sub_X.set_view(k_size, rhs_size, d_X->ld, d_X->order, nullptr);
 
     op_sub_X.set_matrix_src(d_X);
     op_sub_X.set_matrix_dst(&d_sub_X);
@@ -194,8 +192,6 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::preprocess_submit(gpu::mgm::queue & q,
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
 
     if(factor_spdn == 'S') d_sub_L_sp.free();
-
-    ator_tmp_linear.unset_wrapper();
 
     called_preprocess = true;
 
@@ -228,10 +224,9 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(gpu::mgm::queue & q, Al
     void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
-    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
     if(factor_spdn == 'S') {
-        d_sub_L_sp.alloc();
+        d_sub_L_sp.alloc(&ator_tmp_perform_linear_arena);
     }
 
     if(factor_spdn == 'S') {
@@ -254,7 +249,6 @@ void gpu_trsm_trirhs_chunk_splitrhs<T,I>::perform_submit(gpu::mgm::queue & q, Al
         d_sub_L_sp.free();
     }
 
-    ator_tmp_linear.unset_wrapper();
     ator_tmp_perform_arena.free(ws_tmp_perform_linear);
     ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
     ator_tmp_perform->free(ws_tmp_perform);

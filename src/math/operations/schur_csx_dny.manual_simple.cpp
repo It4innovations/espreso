@@ -123,18 +123,13 @@ void schur_csx_dny_manual_simple<T,I>::internal_preprocess()
         data->op_split.set_bounds(size_A11, size_A11);
         data->op_split.preprocess();
 
-        data->sub_A11.set(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A12.set(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A21.set(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), A->order, AllocatorCPU_new::get_singleton());
-        data->sub_A22.set(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A11.set_and_alloc(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A12.set_and_alloc(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A21.set_and_alloc(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), A->order, AllocatorCPU_new::get_singleton());
+        data->sub_A22.set_and_alloc(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), A->order, AllocatorCPU_new::get_singleton());
 
         data->sub_A11.prop = A->prop;
         data->sub_A22.prop = A->prop;
-
-        data->sub_A11.alloc();
-        data->sub_A12.alloc();
-        data->sub_A21.alloc();
-        data->sub_A22.alloc();
 
         data->op_split.perform();
 
@@ -159,11 +154,11 @@ void schur_csx_dny_manual_simple<T,I>::internal_preprocess()
 
     size_t factor_nnz = data->op_A11_solver->get_factor_nnz();
 
-    data->U_data.set(size_A11, size_A11, factor_nnz, A11->order, AllocatorCPU_new::get_singleton());
+    data->U_data.set(size_A11, size_A11, factor_nnz, A11->order, AllocatorCPU_new::get_singleton()->get_align());
     data->U_data.prop.uplo = 'U';
     data->U_data.prop.diag = 'N';
 
-    data->L_data.set(size_A11, size_A11, factor_nnz, A11->order, AllocatorCPU_new::get_singleton());
+    data->L_data.set(size_A11, size_A11, factor_nnz, A11->order, AllocatorCPU_new::get_singleton()->get_align());
     data->L_data.prop.uplo = 'L';
     data->L_data.prop.diag = 'N';
 
@@ -171,10 +166,10 @@ void schur_csx_dny_manual_simple<T,I>::internal_preprocess()
     data->need_reorder_factor_U2L = ((data->solver_factor_uplo == 'U') && (data->cfg.order_L == 'R'));
 
     if(data->solver_factor_uplo == 'U' || data->need_reorder_factor_L2U) {
-        data->U_data.alloc();
+        data->U_data.alloc(AllocatorCPU_new::get_singleton());
     }
     if(data->solver_factor_uplo == 'L' || data->need_reorder_factor_U2L) {
-        data->L_data.alloc();
+        data->L_data.alloc(AllocatorCPU_new::get_singleton());
     }
 
     if(A11->prop.uplo == 'L') {
@@ -211,16 +206,14 @@ void schur_csx_dny_manual_simple<T,I>::internal_preprocess()
     if(data->cfg.order_L == 'R') data->L_to_use = &data->L_row;
     if(data->cfg.order_L == 'C') data->L_to_use = &data->L_col;
 
-    data->perm_fillreduce.set(A12->nrows, AllocatorCPU_new::get_singleton());
-    data->perm_fillreduce.alloc();
+    data->perm_fillreduce.set_and_alloc(A12->nrows, AllocatorCPU_new::get_singleton());
     data->op_A11_solver->get_permutation(data->perm_fillreduce);
 
-    data->X_sp.set(A12->nrows, A12->ncols, A12->nnz, A12->order, AllocatorCPU_new::get_singleton());
-    data->X_sp.alloc();
+    data->X_sp.set_and_alloc(A12->nrows, A12->ncols, A12->nnz, A12->order, AllocatorCPU_new::get_singleton());
 
     permute_csx_csx<T,I>::do_all(A12, &data->X_sp, &data->perm_fillreduce, nullptr);
 
-    data->X_dn.set(data->X_sp.nrows, data->X_sp.ncols, data->cfg.order_X, AllocatorCPU_new::get_singleton());
+    data->X_dn.set(data->X_sp.nrows, data->X_sp.ncols, data->cfg.order_X, AllocatorCPU_new::get_singleton()->get_align());
 
     data->op_trsm.set_system_matrix(data->L_to_use);
     data->op_trsm.set_rhs_matrix(&data->X_dn);
@@ -274,7 +267,7 @@ void schur_csx_dny_manual_simple<T,I>::internal_perform_2()
         data->op_U2L.perform_values();
     }
 
-    data->X_dn.alloc();
+    data->X_dn.alloc(AllocatorCPU_new::get_singleton());
 
     permute_csx_csx<T,I>::do_all(A12, &data->X_sp, &data->perm_fillreduce, nullptr);
 

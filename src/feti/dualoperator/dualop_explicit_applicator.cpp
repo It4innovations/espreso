@@ -100,8 +100,6 @@ void dualop_explicit_applicator<T,I>::preprocess()
     if(D2C_old == nullptr) eslog::error("D2C is not set\n");
     if(D2C_old->size() != n_domains) eslog::error("wrong D2C\n");
     if(n_domains == 0) eslog::error("no subdomains\n");
-    if(Fs_mem == 'C' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_cpu();})) eslog::error("non-matching Fs memory\n");
-    if(Fs_mem == 'G' && std::any_of(Fs.begin(), Fs.end(), [](auto F){return !F->ator->is_data_accessible_gpu();})) eslog::error("non-matching Fs memory\n");
     if(!use_gpu && (Fs_mem == 'G' || vector_mem == 'G')) eslog::error("wrong memory, gpu is not used\n");
     if(!use_gpu && apply_target == 'G') eslog::error("cannot perform dual_operator application on GPU. GPU support not built or no GPU available.\n");
 
@@ -131,20 +129,16 @@ void dualop_explicit_applicator<T,I>::preprocess()
         Fs_2.resize(n_domains);
         for(size_t di = 0; di < n_domains; di++) {
             auto & F = *Fs[di];
-            Fs_2[di].set(F.nrows, F.ncols, F.order, ator_target);
-            Fs_2[di].alloc();
+            Fs_2[di].set_and_alloc(F.nrows, F.ncols, F.order, ator_target);
             Fs_2[di].prop = F.prop;
         }
     }
 
-    xs_vec.set(n_domains, total_dofs_interface, ator_target);
-    ys_vec.set(n_domains, total_dofs_interface, ator_target);
-    xs_vec.alloc();
-    ys_vec.alloc();
+    xs_vec.set_and_alloc(n_domains, total_dofs_interface, ator_target);
+    ys_vec.set_and_alloc(n_domains, total_dofs_interface, ator_target);
 
     if(apply_target == 'G') {
-        d_D2C.set(D2C.num_vectors, D2C.size, ator_target);
-        d_D2C.alloc();
+        d_D2C.set_and_alloc(D2C.num_vectors, D2C.size, ator_target);
         gpu::mgm::queue_async_barrier({fetigpu->queues[0]}, {fetigpu->main_q});
         gpu::mgm::copy_submit(fetigpu->main_q, D2C, d_D2C);
     }
@@ -188,9 +182,6 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     if(x_cluster.size != y_cluster.size) eslog::error("size of x_cluster and y_cluster does not match\n");
     if(x_cluster.size != n_dofs_cluster_interface) eslog::error("incompatible cluster matrix size\n");
 
-    if((x_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (x_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong x_cluster allocator\n");
-    if((y_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (y_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong y_cluster allocator\n");
-
     stacktimer::push("dualop_apply_submit");
 
     void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
@@ -206,10 +197,8 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
     VectorDenseData_new<T> x_cluster_2;
     VectorDenseData_new<T> y_cluster_2;
     if(need_copy_vectors) {
-        x_cluster_2.set(x_cluster.size, ator_tmp_target);
-        x_cluster_2.alloc();
-        y_cluster_2.set(y_cluster.size, ator_tmp_target);
-        y_cluster_2.alloc();
+        x_cluster_2.set_and_alloc(x_cluster.size, ator_tmp_target);
+        y_cluster_2.set_and_alloc(y_cluster.size, ator_tmp_target);
     }
 
     VectorDenseView_new<T> * x_cluster_to_use = (need_copy_vectors ? &x_cluster_2 : &x_cluster);
@@ -240,8 +229,8 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
             {
                 VectorDenseView_new<T> x;
                 VectorDenseView_new<T> y;
-                x.set_view(n_dofs_interface, &xs_vec.at(di,0), xs_vec.ator);
-                y.set_view(n_dofs_interface, &ys_vec.at(di,0), ys_vec.ator);
+                x.set_view(n_dofs_interface, &xs_vec.at(di,0));
+                y.set_view(n_dofs_interface, &ys_vec.at(di,0));
 
                 if(is_hermitian<T>(F_to_use->prop.symm)) {
                     math::blas::apply_hermitian<T,I>(y, T{1}, *F_to_use, T{0}, x);
@@ -288,10 +277,10 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
             size_t n_dofs_interface = n_dofs_interfaces[di];
 
             VectorDenseView_new<T> x_vec;
-            x_vec.set_view(n_dofs_interface, xs_vec.vals + offsets[di], xs_vec.ator);
+            x_vec.set_view(n_dofs_interface, xs_vec.vals + offsets[di]);
 
             VectorDenseView_new<T> y_vec;
-            y_vec.set_view(n_dofs_interface, ys_vec.vals + offsets[di], ys_vec.ator);
+            y_vec.set_view(n_dofs_interface, ys_vec.vals + offsets[di]);
 
             if(is_hermitian<T>(F_to_use->prop.symm)) {
                 std::unique_ptr<gpu::operations::hemv_ddnx<T>> op_hemv = gpu::operations::hemv_ddnx<T>::make();
@@ -377,9 +366,6 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     if(X_cluster.nrows != n_dofs_cluster_interface) eslog::error("incompatible cluster matrix size\n");
     if(subdomain_rhs_filter != nullptr && subdomain_rhs_filter->num_vectors != n_domains) eslog::error("wrong subdomain_rhs_filter size\n");
 
-    if((X_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (X_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong X_cluster allocator\n");
-    if((Y_cluster.ator->is_data_accessible_cpu() && vector_mem != 'C') || (Y_cluster.ator->is_data_accessible_gpu() && vector_mem != 'G')) eslog::error("wrong Y_cluster allocator\n");
-
     stacktimer::push("dualop_apply_submit");
 
     void * ws_gpu_tmp = fetigpu->mem_tmp_ptr;
@@ -395,10 +381,8 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
     MatrixDenseData_new<T> X_cluster_2;
     MatrixDenseData_new<T> Y_cluster_2;
     if(need_copy_vectors) {
-        X_cluster_2.set(X_cluster.nrows, X_cluster.ncols, X_cluster.order, ator_tmp_target);
-        X_cluster_2.alloc();
-        Y_cluster_2.set(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_tmp_target);
-        Y_cluster_2.alloc();
+        X_cluster_2.set_and_alloc(X_cluster.nrows, X_cluster.ncols, X_cluster.order, ator_tmp_target);
+        Y_cluster_2.set_and_alloc(Y_cluster.nrows, Y_cluster.ncols, Y_cluster.order, ator_tmp_target);
     }
 
     MatrixDenseView_new<T> * X_cluster_to_use = (need_copy_vectors ? &X_cluster_2 : &X_cluster);
@@ -410,8 +394,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
     MultiVectorDenseData_new<I,I> d_subdomain_rhs_filter;
     if(subdomain_rhs_filter != nullptr && apply_target == 'G') {
-        d_subdomain_rhs_filter.set(subdomain_rhs_filter->num_vectors, subdomain_rhs_filter->size, &ator_ws_gpu_tmp);
-        d_subdomain_rhs_filter.alloc();
+        d_subdomain_rhs_filter.set_and_alloc(subdomain_rhs_filter->num_vectors, subdomain_rhs_filter->size, &ator_ws_gpu_tmp);
         gpu::mgm::copy_submit(fetigpu->main_q, *subdomain_rhs_filter, d_subdomain_rhs_filter);
     }
 
@@ -441,21 +424,19 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             VectorDenseView_new<I> my_rhs_filter;
             VectorDenseView_new<I> * my_rhs_filter_ptr = nullptr;
             if(subdomain_rhs_filter != nullptr) {
-                my_rhs_filter.set_view(subdomain_rhs_filter->offsets[di+1] - subdomain_rhs_filter->offsets[di], subdomain_rhs_filter->vals + subdomain_rhs_filter->offsets[di], subdomain_rhs_filter->ator);
+                my_rhs_filter.set_view(subdomain_rhs_filter->offsets[di+1] - subdomain_rhs_filter->offsets[di], subdomain_rhs_filter->vals + subdomain_rhs_filter->offsets[di]);
                 my_rhs_filter_ptr = &my_rhs_filter;
                 my_width = my_rhs_filter.size;
             }
 
             MatrixDenseData_new<T> X;
-            X.set(n_dofs_interface, my_width, X_cluster_to_use->order, AllocatorCPU_new::get_singleton());
-            X.alloc();
+            X.set_and_alloc(n_dofs_interface, my_width, X_cluster_to_use->order, AllocatorCPU_new::get_singleton());
             
             MatrixDenseData_new<T> Y;
-            Y.set(n_dofs_interface, my_width, Y_cluster_to_use->order, AllocatorCPU_new::get_singleton());
-            Y.alloc();
+            Y.set_and_alloc(n_dofs_interface, my_width, Y_cluster_to_use->order, AllocatorCPU_new::get_singleton());
 
             VectorDenseView_new<I> my_D2C;
-            my_D2C.set_view(n_dofs_interface, &D2C.at(di,0), D2C.ator);
+            my_D2C.set_view(n_dofs_interface, &D2C.at(di,0));
 
             math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(X_cluster_to_use, &X, &my_D2C, my_rhs_filter_ptr);
 
@@ -490,7 +471,7 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             VectorDenseView_new<I> my_rhs_filter;
             VectorDenseView_new<I> * my_rhs_filter_ptr = nullptr;
             if(subdomain_rhs_filter != nullptr) {
-                my_rhs_filter.set_view(subdomain_rhs_filter->offsets[di+1] - subdomain_rhs_filter->offsets[di], d_subdomain_rhs_filter.vals + subdomain_rhs_filter->offsets[di], d_subdomain_rhs_filter.ator);
+                my_rhs_filter.set_view(subdomain_rhs_filter->offsets[di+1] - subdomain_rhs_filter->offsets[di], d_subdomain_rhs_filter.vals + subdomain_rhs_filter->offsets[di]);
                 my_rhs_filter_ptr = &my_rhs_filter;
                 my_width = my_rhs_filter.size;
             }
@@ -498,8 +479,8 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
             MatrixDenseData_new<T> & X = Xs_gpu[di];
             MatrixDenseData_new<T> & Y = Ys_gpu[di];
 
-            X.set(n_dofs_interface, my_width, X_cluster_to_use->order, &ator_gpu_cbmb);
-            Y.set(n_dofs_interface, my_width, Y_cluster_to_use->order, &ator_gpu_cbmb);
+            X.set(n_dofs_interface, my_width, X_cluster_to_use->order, ator_gpu_cbmb.get_align());
+            Y.set(n_dofs_interface, my_width, Y_cluster_to_use->order, ator_gpu_cbmb.get_align());
 
             std::unique_ptr<gpu::operations::hemm_ddnx_ddny_ddnz<T>> op_hemm;
             std::unique_ptr<gpu::operations::gemm_ddnx_ddny_ddnz<T>> op_gemm;
@@ -528,14 +509,14 @@ void dualop_explicit_applicator<T,I>::apply(MatrixDenseView_new<T> & X_cluster, 
 
             void * ws_tmp_ghemm = nullptr;
             ator_gpu_cbmb.resource.do_transaction([&](){
-                X.alloc();
-                Y.alloc();
+                X.alloc(&ator_gpu_cbmb);
+                Y.alloc(&ator_gpu_cbmb);
                 ws_tmp_ghemm = ator_gpu_cbmb.alloc(wss_tmp_ghemm);
             });
             AllocatorSinglePointer_new ator_tmp_ghemm(&ator_gpu_cbmb, ws_tmp_ghemm, wss_tmp_ghemm);
 
             VectorDenseView_new<I> d_my_D2C;
-            d_my_D2C.set_view(n_dofs_interface, d_D2C.vals + offsets[di], d_D2C.ator);
+            d_my_D2C.set_view(n_dofs_interface, d_D2C.vals + offsets[di]);
 
             gpu::operations::submatrix_ddnx_ddnx_noncontig<T,I>::submit_all(q, X_cluster_to_use, &X, &d_my_D2C, my_rhs_filter_ptr);
 

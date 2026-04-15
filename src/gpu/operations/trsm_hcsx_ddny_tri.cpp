@@ -71,9 +71,6 @@ void trsm_hcsx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
     if(h_L == nullptr) eslog::error("matrix L is not set\n");
     if(d_X == nullptr) eslog::error("matrix X is not set\n");
     if(h_X_pattern == nullptr) eslog::error("X pattern is not set\n");
-    if(!h_L->ator->is_data_accessible_cpu()) eslog::error("matrix h_L must be cpu-accessible\n");
-    if(!d_X->ator->is_data_accessible_gpu()) eslog::error("matrix d_X must be gpu-accessible\n");
-    if(!h_X_pattern->ator->is_data_accessible_cpu()) eslog::error("matrix h_X_pattern must be cpu-accessible\n");
     if(h_L->nrows != h_L->ncols) eslog::error("matrix L is not square\n");
     if(h_L->nrows != d_X->nrows) eslog::error("incompatible matrices\n");
     if(h_L->prop.uplo != 'L') eslog::error("L has to have uplo=L\n");

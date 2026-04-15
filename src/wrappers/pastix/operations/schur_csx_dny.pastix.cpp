@@ -127,8 +127,7 @@ void schur_csx_dny_pastix<T,I>::internal_preprocess()
     data->pastix_A.replicated = -1; // neither distrubuted nor replicated, just one matrix
     spmUpdateComputedFields(&data->pastix_A);
 
-    data->schur_unknowns.set(size_sc, AllocatorCPU_new::get_singleton());
-    data->schur_unknowns.alloc();
+    data->schur_unknowns.set_and_alloc(size_sc, AllocatorCPU_new::get_singleton());
     for(size_t i = 0; i < size_sc; i++) {
         data->schur_unknowns.vals[i] = size_A11 + i;
     }
@@ -177,10 +176,9 @@ void schur_csx_dny_pastix<T,I>::internal_perform_2()
     }
 
     MatrixDenseData_new<T> sc_tmp;
-    sc_tmp.set(size_sc, size_sc, 'C', AllocatorCPU_new::get_singleton());
+    sc_tmp.set_and_alloc(size_sc, size_sc, 'C', AllocatorCPU_new::get_singleton());
     sc_tmp.prop.symm = sc->prop.symm;
     sc_tmp.prop.uplo = data->A_to_use.prop.uplo;
-    sc_tmp.alloc();
 
     if(size_A11 == 0) { // pastix cannot deal with empty A11
         convert_csx_dny<T,I>::do_all(&data->A_to_use, &sc_tmp);
@@ -223,8 +221,7 @@ void schur_csx_dny_pastix<T,I>::internal_solve_A11(MatrixDenseView_new<T> & rhs,
 
     if(sol.order != 'C') {
         MatrixDenseData_new<T> sol_2;
-        sol_2.set(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
-        sol_2.alloc();
+        sol_2.set_and_alloc(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
         this->internal_solve_A11(rhs, sol_2);
         math::operations::convert_dnx_dny<T>::do_all(&sol_2, &sol, false);
         return;

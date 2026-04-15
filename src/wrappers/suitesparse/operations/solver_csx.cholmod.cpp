@@ -116,8 +116,7 @@ void solver_csx_cholmod<T,I>::internal_factorize_symbolic()
             eslog::error("symbolicFactorization: some weird error in cholmod. %zu %zu\n", data->cm_factor_simpl->nzmax, factor_nnz);
         }
 
-        data->map_simpl_super.set(factor_nnz, AllocatorCPU_new::get_singleton());
-        data->map_simpl_super.alloc();
+        data->map_simpl_super.set_and_alloc(factor_nnz, AllocatorCPU_new::get_singleton());
         for(size_t i = 0; i < data->map_simpl_super.size; i++) {
             data->map_simpl_super.vals[i] = static_cast<I>(std::real(reinterpret_cast<T*>(data->cm_factor_simpl->x)[i]));
         }
@@ -206,10 +205,10 @@ void solver_csx_cholmod<T,I>::internal_solve(VectorDenseView_new<T> & rhs, Vecto
     if(rhs.size == 0) return;
 
     MatrixDenseView_new<T> rhs_mat;
-    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals, rhs.ator);
+    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals);
 
     MatrixDenseView_new<T> sol_mat;
-    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals, sol.ator);
+    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals);
 
     if(&rhs == &sol) {
         this->internal_solve(sol_mat, sol_mat);
@@ -230,8 +229,7 @@ void solver_csx_cholmod<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Matri
 
     if(rhs.order != 'C') { // sol.order is equal
         MatrixDenseData_new<T> tmp;
-        tmp.set(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_dnx_dny<T>::do_all(&rhs, &tmp, false);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);
@@ -250,7 +248,7 @@ void solver_csx_cholmod<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Matri
     cholmod_dense * cm_sol = _solve<I>(CHOLMOD_A, data->cm_factor_super, &cm_rhs, data->cm_common);
 
     MatrixDenseView_new<T> sol_from_cm;
-    sol_from_cm.set_view(cm_sol->nrow, cm_sol->ncol, cm_sol->d, 'C', reinterpret_cast<T*>(cm_sol->x), AllocatorDummy_new::get_singleton(true, false));
+    sol_from_cm.set_view(cm_sol->nrow, cm_sol->ncol, cm_sol->d, 'C', reinterpret_cast<T*>(cm_sol->x));
 
     copy_dnx<T>::do_all(&sol_from_cm, &sol);
 
@@ -266,8 +264,7 @@ void solver_csx_cholmod<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, Matri
 
     if(sol.order != 'C') {
         MatrixDenseData_new<T> tmp;
-        tmp.set(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
         this->internal_solve(rhs, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);
         return;

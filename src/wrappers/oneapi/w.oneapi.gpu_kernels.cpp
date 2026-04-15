@@ -55,9 +55,6 @@ namespace kernels {
     template<typename T, typename I>
     void DCmap_scatter_new(mgm::queue & q, const VectorDenseView_new<T> & vec_cluster, MultiVectorDenseView_new<T,I> & vecs_subdomains, const MultiVectorDenseView_new<I,I> & D2C)
     {
-        if(!vec_cluster.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!vecs_subdomains.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!D2C.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
         int wpw = 256;
         I n_domains = vecs_subdomains.num_vectors;
         sycl::nd_range<1> range(sycl::range<1>(n_domains * wpw), sycl::range<1>(wpw));
@@ -112,9 +109,6 @@ namespace kernels {
     template<typename T, typename I>
     void DCmap_gather_new(mgm::queue & q, VectorDenseView_new<T> & vec_cluster, const MultiVectorDenseView_new<T,I> & vecs_subdomains, const MultiVectorDenseView_new<I,I> & D2C)
     {
-        if(!vec_cluster.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!vecs_subdomains.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!D2C.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
         int wpw = 256;
         I n_domains = vecs_subdomains.num_vectors;
         sycl::nd_range<1> range(sycl::range<1>(n_domains * wpw), sycl::range<1>(wpw));

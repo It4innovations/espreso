@@ -40,13 +40,11 @@ void trsm_csx_dny_staged<T,I>::preprocess()
 
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
     if(preprocess_called) eslog::error("preprocess has already been called\n");
     if(A->prop.uplo != 'U' && A->prop.uplo != 'L') eslog::error("invalid A uplo\n");
     if(A->prop.diag != 'U' && A->prop.diag != 'N') eslog::error("invalid A diag\n");
 
-    Y.set(X->nrows, X->ncols, X->order, AllocatorCPU_new::get_singleton());
+    Y.set(X->nrows, X->ncols, X->order, AllocatorCPU_new::get_singleton()->get_align());
 
     math::spblas::trsm(*A, *X, Y, handle, 'P');
 
@@ -68,7 +66,7 @@ void trsm_csx_dny_staged<T,I>::perform()
     if(A->prop.uplo != 'U' && A->prop.uplo != 'L') eslog::error("invalid A uplo\n");
     if(A->prop.diag != 'U' && A->prop.diag != 'N') eslog::error("invalid A diag\n");
 
-    Y.alloc();
+    Y.alloc(AllocatorCPU_new::get_singleton());
 
     math::spblas::trsm(*A, *X, Y, handle, 'C');
 

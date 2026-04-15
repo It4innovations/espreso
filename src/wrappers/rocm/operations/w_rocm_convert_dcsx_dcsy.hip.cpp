@@ -81,7 +81,6 @@ struct w_rocm_convert_dcsx_dcsy_data
     VectorDenseData_new<I> tmp_vec_1;
     VectorDenseData_new<I> permutation;
     VectorDenseData_new<I> src_idxs_sorted;
-    AllocatorWrapper_new ator_tmp;
     size_t wss_tmp_perform_sort;
 };
 
@@ -102,11 +101,9 @@ void w_rocm_convert_dcsx_dcsy<T,I>::internal_preprocess_submit(gpu::mgm::queue &
 {
     data = std::make_unique<w_rocm_convert_dcsx_dcsy_data<I>>();
 
-    data->ator_tmp.set_wrapper(AllocatorGPU_new::get_singleton());
-
-    data->tmp_vec_1.set(M_src->nnz, &data->ator_tmp);
-    data->permutation.set(M_src->nnz, &data->ator_tmp);
-    data->src_idxs_sorted.set(M_src->nnz, &data->ator_tmp);
+    data->tmp_vec_1.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
+    data->permutation.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
+    data->src_idxs_sorted.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
 
     CHECK(rocprim::radix_sort_pairs(nullptr, data->wss_tmp_perform_sort, (I*)nullptr, (I*)nullptr, (I*)nullptr, (I*)nullptr, M_src->nnz, 0, utils::msb(M_src->get_size_secdary()), q->stream));
 
@@ -114,9 +111,7 @@ void w_rocm_convert_dcsx_dcsy<T,I>::internal_preprocess_submit(gpu::mgm::queue &
     wss_tmp_perform += data->tmp_vec_1.get_memory_impact();
     wss_tmp_perform += data->permutation.get_memory_impact();
     wss_tmp_perform += data->src_idxs_sorted.get_memory_impact();
-    wss_tmp_perform += utils::round_up(data->wss_tmp_perform_sort, data->ator_tmp.get_align());
-
-    data->ator_tmp.unset_wrapper();
+    wss_tmp_perform += utils::round_up(data->wss_tmp_perform_sort, gpu::mgm::get_natural_pitch_align());
 }
 
 
@@ -125,12 +120,11 @@ template<typename T, typename I>
 void w_rocm_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     AllocatorArena_new ator_tmp_arena(ator_tmp_perform, ator_tmp_perform->get_pointer(), ator_tmp_perform->get_capacity());
-    data->ator_tmp.set_wrapper(&ator_tmp_arena);
 
-    data->tmp_vec_1.alloc();
-    data->permutation.alloc();
-    data->src_idxs_sorted.alloc();
-    void * ws_tmp_perform_sort = data->ator_tmp.alloc(data->wss_tmp_perform_sort);
+    data->tmp_vec_1.alloc(&ator_tmp_arena);
+    data->permutation.alloc(&ator_tmp_arena);
+    data->src_idxs_sorted.alloc(&ator_tmp_arena);
+    void * ws_tmp_perform_sort = ator_tmp_arena.alloc(data->wss_tmp_perform_sort);
 
     int gpu_idx = -1;
     CHECK(hipGetDevice(&gpu_idx));
@@ -167,9 +161,7 @@ void w_rocm_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & q,
     data->tmp_vec_1.free();
     data->permutation.free();
     data->src_idxs_sorted.free();
-    data->ator_tmp.free(ws_tmp_perform_sort);
-
-    data->ator_tmp.unset_wrapper();
+    ator_tmp_arena.free(ws_tmp_perform_sort);
 }
 
 

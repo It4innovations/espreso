@@ -3,7 +3,6 @@
 #define SRC_MATH_PRIMITIVES_NEW_MULTI_VECTOR_DENSE_VIEW_NEW_H_
 
 #include "math/primitives_new/vector_base_new.h"
-#include "math/primitives_new/allocator_new_base.h"
 #include "basis/utilities/utils.h"
 
 #include <cstring>
@@ -18,7 +17,6 @@ template<typename T, typename I>
 struct MultiVectorDenseView_new : public VectorBase_new
 {
 public: // the user promises not to modify these values (I don't want to implement getters everywhere)
-    Allocator_new * ator = nullptr;
     size_t num_vectors = 0;
     I * offsets = nullptr;
     T * vals = nullptr;
@@ -33,14 +31,13 @@ public:
     MultiVectorDenseView_new & operator=(MultiVectorDenseView_new &&) = default;
     virtual ~MultiVectorDenseView_new() = default;
 public:
-    void set_view(size_t num_vectors_, size_t total_size_, I * offsets_, T * vals_, Allocator_new * ator_)
+    void set_view(size_t num_vectors_, size_t total_size_, I * offsets_, T * vals_)
     {
         if(was_set) eslog::error("can only set yet-uninitialized multivector view\n");
         num_vectors = num_vectors_;
         size = total_size_;
         offsets = offsets_;
         vals = vals_;
-        ator = ator_;
         was_set = true;
     }
     T & at(size_t idx_outer, size_t idx_inner)

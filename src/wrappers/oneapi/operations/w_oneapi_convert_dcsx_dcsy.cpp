@@ -130,7 +130,6 @@ struct w_oneapi_convert_dcsx_dcsy_data
     VectorDenseData_new<I> dst_idxs_sorted;
     VectorDenseData_new<I> permutation;
     VectorDenseData_new<I> src_idxs_sorted;
-    AllocatorWrapper_new ator_tmp;
 };
 
 
@@ -150,18 +149,14 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_preprocess_submit(gpu::mgm::queue
 {
     data = std::make_unique<w_oneapi_convert_dcsx_dcsy_data<I>>();
 
-    data->ator_tmp.set_wrapper(AllocatorGPU_new::get_singleton());
-
-    data->dst_idxs_sorted.set(M_src->nnz, &data->ator_tmp);
-    data->permutation.set(M_src->nnz, &data->ator_tmp);
-    data->src_idxs_sorted.set(M_src->nnz, &data->ator_tmp);
+    data->dst_idxs_sorted.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
+    data->permutation.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
+    data->src_idxs_sorted.set(M_src->nnz, gpu::mgm::get_natural_pitch_align());
 
     wss_tmp_perform = 0;
     wss_tmp_perform += data->dst_idxs_sorted.get_memory_impact();
     wss_tmp_perform += data->permutation.get_memory_impact();
     wss_tmp_perform += data->src_idxs_sorted.get_memory_impact();
-
-    data->ator_tmp.unset_wrapper();
 }
 
 
@@ -170,11 +165,10 @@ template<typename T, typename I>
 void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     AllocatorArena_new ator_tmp_arena(ator_tmp_perform, ator_tmp_perform->get_pointer(), ator_tmp_perform->get_capacity());
-    data->ator_tmp.set_wrapper(&ator_tmp_arena);
 
-    data->dst_idxs_sorted.alloc();
-    data->permutation.alloc();
-    data->src_idxs_sorted.alloc();
+    data->dst_idxs_sorted.alloc(&ator_tmp_arena);
+    data->permutation.alloc(&ator_tmp_arena);
+    data->src_idxs_sorted.alloc(&ator_tmp_arena);
 
     int cucount = q->d.get_info<sycl::info::device::max_compute_units>();
 
@@ -230,8 +224,6 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
     data->dst_idxs_sorted.free();
     data->permutation.free();
     data->src_idxs_sorted.free();
-
-    data->ator_tmp.unset_wrapper();
 }
 
 

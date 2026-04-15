@@ -46,8 +46,6 @@ void transpose_dnx_dnx<T>::perform()
 
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_cpu()) eslog::error("destination matrix must be cpu-accessible\n");
     if(M_src->nrows != M_dst->ncols || M_src->ncols != M_dst->nrows) eslog::error("incompatible matrix sizes\n");
     if(M_src->order != M_dst->order) eslog::error("matrices must have equal order\n"); // if different order, transposet reordered view is enough
 

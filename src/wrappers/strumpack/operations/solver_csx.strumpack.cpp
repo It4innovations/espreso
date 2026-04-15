@@ -57,8 +57,7 @@ void solver_csx_strumpack<T,I>::internal_factorize_symbolic()
 
     data->need_complete = is_uplo(A->prop.uplo);
     if(data->need_complete) {
-        data->A_full.set(A->ncols, A->nrows, 2 * A->nnz - A->nrows, A->order, AllocatorCPU_new::get_singleton());
-        data->A_full.alloc();
+        data->A_full.ator_tmp_arena(A->ncols, A->nrows, 2 * A->nnz - A->nrows, A->order, AllocatorCPU_new::get_singleton());
         data->A_full.prop = A->prop;
         data->A_full.prop.uplo = 'F';
         
@@ -148,10 +147,10 @@ template<typename T, typename I>
 void solver_csx_strumpack<T,I>::internal_solve(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol)
 {
     MatrixDenseView_new<T> rhs_mat;
-    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals, rhs.ator);
+    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals);
 
     MatrixDenseView_new<T> sol_mat;
-    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals, sol.ator);
+    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals);
 
     if(&rhs == &sol) {
         this->internal_solve(sol_mat, sol_mat);
@@ -168,12 +167,10 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Mat
 {
     if(rhs.order == 'R') { // both must have equal order
         MatrixDenseData_new<T> rhs_colmajor;
-        rhs_colmajor.set(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-        rhs_colmajor.alloc();
+        rhs_colmajor.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> sol_colmajor;
-        sol_colmajor.set(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
-        sol_colmajor.alloc();
+        sol_colmajor.ator_tmp_arena(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
 
         convert_dnx_dny<T>::do_all(&rhs, &rhs_colmajor, false);
         this->internal_solve(rhs_colmajor, sol_colmajor);
@@ -184,8 +181,7 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Mat
     if(&rhs == &sol) {
         // not sure how in-place is supported, better make a copy
         MatrixDenseData_new<T> tmp;
-        tmp.set(rhs.nrows, rhs.ncols, rhs.order, AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, rhs.order, AllocatorCPU_new::get_singleton());
         copy_dnx<T>::do_all(&rhs, &tmp, false);
         this->internal_solve(tmp, sol);
         return;
@@ -206,8 +202,7 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, Mat
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.set(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_csx_dny<T,I>::do_all(&rhs, &tmp);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);

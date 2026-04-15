@@ -147,8 +147,6 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     data = std::make_unique<schur_hcsx_ddny_manual_simple_data<T,I>>();
     setup_config<T,I>(data->cfg, size_A11);
 
-    ator_tmp_linear.set_wrapper(ator_tmp_preprocess);
-
     if(called_set_matrix == '1') {
         data->op_split.set_matrix_src(h_A);
         data->op_split.set_dst_orders(h_A->order, h_A->order, h_A->order, h_A->order);
@@ -156,18 +154,13 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
         data->op_split.set_bounds(size_A11, size_A11);
         data->op_split.preprocess();
 
-        data->sub_h_A11.set(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
-        data->sub_h_A12.set(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
-        data->sub_h_A21.set(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
-        data->sub_h_A22.set(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
+        data->sub_h_A11.set_and_alloc(size_A11, size_A11, data->op_split.get_output_matrix_11_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
+        data->sub_h_A12.set_and_alloc(size_A11, size_sc,  data->op_split.get_output_matrix_12_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
+        data->sub_h_A21.set_and_alloc(size_sc,  size_A11, data->op_split.get_output_matrix_21_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
+        data->sub_h_A22.set_and_alloc(size_sc,  size_sc,  data->op_split.get_output_matrix_22_nnz(), h_A->order, AllocatorHostPinned_new::get_singleton());
 
         data->sub_h_A11.prop = h_A->prop;
         data->sub_h_A22.prop = h_A->prop;
-
-        data->sub_h_A11.alloc();
-        data->sub_h_A12.alloc();
-        data->sub_h_A21.alloc();
-        data->sub_h_A22.alloc();
 
         data->op_split.perform();
 
@@ -189,11 +182,11 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
 
     size_t factor_nnz = data->op_h_A11_solver->get_factor_nnz();
 
-    data->h_U_data.set(size_A11, size_A11, factor_nnz, h_A11->order, AllocatorHostPinned_new::get_singleton());
+    data->h_U_data.set(size_A11, size_A11, factor_nnz, h_A11->order, AllocatorHostPinned_new::get_singleton()->get_align());
     data->h_U_data.prop.uplo = 'U';
     data->h_U_data.prop.diag = 'N';
 
-    data->h_L_data.set(size_A11, size_A11, factor_nnz, h_A11->order, AllocatorHostPinned_new::get_singleton());
+    data->h_L_data.set(size_A11, size_A11, factor_nnz, h_A11->order, AllocatorHostPinned_new::get_singleton()->get_align());
     data->h_L_data.prop.uplo = 'L';
     data->h_L_data.prop.diag = 'N';
 
@@ -201,10 +194,10 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     data->need_reorder_factor_U2L = ((data->solver_factor_uplo == 'U') && (data->cfg.order_L == 'R'));
 
     if(data->solver_factor_uplo == 'U' || data->need_reorder_factor_L2U) {
-        data->h_U_data.alloc();
+        data->h_U_data.alloc(AllocatorHostPinned_new::get_singleton());
     }
     if(data->solver_factor_uplo == 'L' || data->need_reorder_factor_U2L) {
-        data->h_L_data.alloc();
+        data->h_L_data.alloc(AllocatorHostPinned_new::get_singleton());
     }
 
     if(h_A11->prop.uplo == 'L') {
@@ -241,19 +234,17 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     if(data->cfg.order_L == 'R') data->h_L_to_use = &data->h_L_row;
     if(data->cfg.order_L == 'C') data->h_L_to_use = &data->h_L_col;
 
-    data->h_X_sp.set(h_A12->nrows, h_A12->ncols, h_A12->nnz, h_A12->order, AllocatorHostPinned_new::get_singleton());
-    data->h_X_sp.alloc();
+    data->h_X_sp.set_and_alloc(h_A12->nrows, h_A12->ncols, h_A12->nnz, h_A12->order, AllocatorHostPinned_new::get_singleton());
 
-    data->h_perm_fillreduce.set(h_A12->nrows, AllocatorCPU_new::get_singleton());
-    data->h_perm_fillreduce.alloc();
+    data->h_perm_fillreduce.set_and_alloc(h_A12->nrows, AllocatorCPU_new::get_singleton());
     data->op_h_A11_solver->get_permutation(data->h_perm_fillreduce);
 
     math::operations::permute_csx_csx<T,I>::do_all(h_A12, &data->h_X_sp, &data->h_perm_fillreduce, nullptr);
 
-    data->d_X_sp.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->h_X_sp.nnz, data->h_X_sp.order, &ator_tmp_linear);
+    data->d_X_sp.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->h_X_sp.nnz, data->h_X_sp.order, gpu::mgm::get_natural_pitch_align());
     wss_tmp_perform_linear += data->d_X_sp.get_memory_impact();
 
-    data->d_X_dn.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->cfg.order_X, &ator_tmp_linear);
+    data->d_X_dn.set(data->h_X_sp.nrows, data->h_X_sp.ncols, data->cfg.order_X, gpu::mgm::get_natural_pitch_align());
     wss_tmp_perform_linear += data->d_X_dn.get_memory_impact();
 
     data->op_X_sp2dn = convert_dcsx_ddny<T,I>::make();
@@ -290,7 +281,7 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     }
 
     if(h_A22 != nullptr) {
-        data->d_A22_sp.set(data->h_A22_to_use.nrows, data->h_A22_to_use.ncols, data->h_A22_to_use.nnz, data->h_A22_to_use.order, &ator_tmp_linear);
+        data->d_A22_sp.set(data->h_A22_to_use.nrows, data->h_A22_to_use.ncols, data->h_A22_to_use.nnz, data->h_A22_to_use.order, gpu::mgm::get_natural_pitch_align());
         data->d_A22_sp.prop = data->h_A22_to_use.prop;
         wss_tmp_perform_linear += data->d_A22_sp.get_memory_impact();
     }
@@ -306,8 +297,6 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     }
 
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
-
-    ator_tmp_linear.unset_wrapper();
 }
 
 
@@ -363,10 +352,9 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_perform_3_submit(gpu::mgm::que
     void * ws_tmp_perform_overlap = ator_tmp_perform_arena.alloc(wss_tmp_perform_overlap);
     AllocatorArena_new ator_tmp_perform_linear_arena(&ator_tmp_perform_arena, ws_tmp_perform_linear, wss_tmp_perform_linear);
     AllocatorSinglePointer_new ator_tmp_perform_overlap(&ator_tmp_perform_arena, ws_tmp_perform_overlap, wss_tmp_perform_overlap);
-    ator_tmp_linear.set_wrapper(&ator_tmp_perform_linear_arena);
 
-    data->d_X_sp.alloc();
-    data->d_X_dn.alloc();
+    data->d_X_sp.alloc(&ator_tmp_perform_linear_arena);
+    data->d_X_dn.alloc(&ator_tmp_perform_linear_arena);
 
     gpu::mgm::copy_submit(q, data->h_X_sp, data->d_X_sp);
 
@@ -377,7 +365,7 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_perform_3_submit(gpu::mgm::que
     data->op_d_herk->perform_submit(q, &ator_tmp_perform_overlap);
 
     if(h_A22 != nullptr) {
-        data->d_A22_sp.alloc();
+        data->d_A22_sp.alloc(&ator_tmp_perform_linear_arena);
         gpu::mgm::copy_submit(q, data->h_A22_to_use, data->d_A22_sp);
         data->op_d_sc_plus_A22->perform_submit(q, &ator_tmp_perform_overlap);
         data->d_A22_sp.free();
@@ -386,7 +374,6 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_perform_3_submit(gpu::mgm::que
     data->d_X_sp.free();
     data->d_X_dn.free();
 
-    ator_tmp_linear.unset_wrapper();
     ator_tmp_perform_arena.free(ws_tmp_perform_linear);
     ator_tmp_perform_arena.free(ws_tmp_perform_overlap);
     ator_tmp_perform->free(ws_tmp_perform);

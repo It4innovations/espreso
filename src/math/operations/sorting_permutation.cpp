@@ -40,15 +40,12 @@ void sorting_permutation<T,I>::perform()
 
     if(vec == nullptr) eslog::error("vector is not set\n");
     if(perm == nullptr) eslog::error("permutation is not set\n");
-    if(!vec->ator->is_data_accessible_cpu()) eslog::error("vector must be cpu-accessible\n");
-    if(!perm->ator->is_data_accessible_cpu()) eslog::error("permutation must be cpu-accessible\n");
     if(vec->size != perm->size) eslog::error("vector and permutation sizes dont match\n");
 
     struct idx_val { I idx; T val; };
 
     VectorDenseData_new<idx_val> idxsvals;
-    idxsvals.set(vec->size, AllocatorCPU_new::get_singleton());
-    idxsvals.alloc();
+    idxsvals.set_and_alloc(vec->size, AllocatorCPU_new::get_singleton());
 
     I size = vec->size;
     for(I i = 0; i < size; i++) {

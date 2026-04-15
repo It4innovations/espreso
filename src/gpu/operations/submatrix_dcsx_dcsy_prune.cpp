@@ -70,7 +70,6 @@ void submatrix_dcsx_dcsy_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
     if(called_preprocess) eslog::error("preprocess has already been called\n");
     if(dst_order == '_') eslog::error("dst matrix order is not set\n");
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_gpu()) eslog::error("source matrix must be gpu-accessible\n");
     if(row_start > row_end || row_end > M_src->nrows || col_start > col_end || col_end > M_src->ncols) eslog::error("wrong bounds\n");
 
     if(M_src->order == dst_order) {
@@ -82,8 +81,6 @@ void submatrix_dcsx_dcsy_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_sub_prune->get_wss_tmp_perform());
         wss_tmp_perform_linear = 0;
     } else {
-        ator_tmp_wrapper.set_wrapper(ator_tmp_preprocess);
-
         op_sub_prune = submatrix_dcsx_dcsx_prune<T,I>::make();
         op_sub_prune->set_bounds(row_start, row_end, col_start, col_end);
         op_sub_prune->set_matrix_src(M_src);
@@ -91,9 +88,9 @@ void submatrix_dcsx_dcsy_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
         op_sub_prune->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_sub_prune->get_wss_tmp_perform());
 
-        M_sub_pruned.set(op_sub_prune->get_dst_nrows(), op_sub_prune->get_dst_ncols(), op_sub_prune->get_dst_nnz(), M_src->order, &ator_tmp_wrapper);
+        M_sub_pruned.set(op_sub_prune->get_dst_nrows(), op_sub_prune->get_dst_ncols(), op_sub_prune->get_dst_nnz(), M_src->order, gpu::mgm::get_natural_pitch_align());
         wss_tmp_perform_linear += M_sub_pruned.get_memory_impact();
-        M_sub_pruned.alloc();
+        M_sub_pruned.alloc(ator_tmp_preprocess);
 
         op_sub_prune->set_matrix_dst(&M_sub_pruned);
         AllocatorSinglePointer_new::alloc_from_with_scope(ator_tmp_preprocess, op_sub_prune->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
@@ -106,8 +103,6 @@ void submatrix_dcsx_dcsy_prune<T,I>::preprocess_submit(gpu::mgm::queue & q, Allo
         wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, op_convert->get_wss_tmp_perform());
 
         M_sub_pruned.free();
-
-        ator_tmp_wrapper.unset_wrapper();
     }
 
     wss_tmp_perform = wss_tmp_perform_linear + wss_tmp_perform_overlap;
@@ -200,7 +195,6 @@ void submatrix_dcsx_dcsy_prune<T,I>::perform_submit(gpu::mgm::queue & q, Allocat
     if(!called_preprocess) eslog::error("preprocess has not been called\n");
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_dst->ator->is_data_accessible_gpu()) eslog::error("destination matrix must be gpu-accessible\n");
     if(M_dst->nrows != op_sub_prune->get_dst_nrows() || M_dst->ncols != op_sub_prune->get_dst_ncols()) eslog::error("wrong output matrix size\n");
     if(M_dst->nnz != op_sub_prune->get_dst_nnz()) eslog::error("wrong output matrix nnz\n");
     if(M_dst->order != dst_order) eslog::error("destination matrix order does not match the previously provided\n");
@@ -220,14 +214,10 @@ void submatrix_dcsx_dcsy_prune<T,I>::perform_submit(gpu::mgm::queue & q, Allocat
     } else {
         allocators_tmp_perform_scope(ator_tmp_perform, wss_tmp_perform_linear, wss_tmp_perform_overlap,
           [&](AllocatorArena_new & ator_tmp_perform_linear, AllocatorSinglePointer_new & ator_tmp_perform_overlap){
-            ator_tmp_wrapper.set_wrapper(&ator_tmp_perform_linear);
-
-            M_sub_pruned.alloc();
+            M_sub_pruned.alloc(&ator_tmp_perform_linear);
             op_sub_prune->perform_submit(q, &ator_tmp_perform_overlap);
             op_convert->perform_submit(q, &ator_tmp_perform_overlap);
             M_sub_pruned.free();
-
-            ator_tmp_wrapper.unset_wrapper();
         });
     }
 

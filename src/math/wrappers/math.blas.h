@@ -122,8 +122,7 @@ namespace blas {
             MatrixDenseView_new<T> At = a.get_transposed_reordered_view();
             if constexpr(utils::is_complex<T>()) {
                 VectorDenseData_new<T> x_conj;
-                x_conj.set(x.size, AllocatorCPU_new::get_singleton());
-                x_conj.alloc();
+                x_conj.set_and_alloc(x.size, AllocatorCPU_new::get_singleton());
                 utils::transform_n(x.vals, x.size, x_conj.vals, [](const T & x){return std::conj(x);});
                 apply_hermitian<T,I>(y, alpha, At, beta, x);
                 utils::transform_n(y.vals, y.size, y.vals, [](const T & x){return std::conj(x);});

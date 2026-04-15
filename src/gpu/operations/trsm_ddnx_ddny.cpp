@@ -76,8 +76,6 @@ void trsm_ddnx_ddny<T>::preprocess_submit(gpu::mgm::queue & q, Allocator_new * a
     if(called_preprocess) eslog::error("preprocess was already called\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
-    if(!A->ator->is_data_accessible_gpu()) eslog::error("matrix A must be gpu-accessible\n");
-    if(!X->ator->is_data_accessible_gpu()) eslog::error("matrix X must be gpu-accessible\n");
     if(A->nrows != A->ncols) eslog::error("matrix A is not square\n");
     if(A->nrows != X->nrows) eslog::error("incompatible matrices\n");
     if(A->prop.uplo != 'L' && A->prop.uplo != 'U') eslog::error("invalid matrix A uplo\n");

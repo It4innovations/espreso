@@ -137,10 +137,10 @@ template<typename T, typename I>
 void solver_csx_mumps<T,I>::internal_solve(VectorDenseView_new<T> & rhs, VectorDenseView_new<T> & sol)
 {
     MatrixDenseView_new<T> rhs_mat;
-    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals, rhs.ator);
+    rhs_mat.set_view(rhs.size, 1, rhs.size, 'C', rhs.vals);
 
     MatrixDenseView_new<T> sol_mat;
-    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals, sol.ator);
+    sol_mat.set_view(sol.size, 1, sol.size, 'C', sol.vals);
 
     if(&rhs == &sol) {
         this->internal_solve(sol_mat, sol_mat);
@@ -161,8 +161,7 @@ void solver_csx_mumps<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, MatrixD
 
     if(sol.order != 'C') {
         MatrixDenseData_new<T> tmp;
-        tmp.set(sol.ncols, sol.nrows, 'C', AllocatorCPU_new::get_singleton());
-        tmp.alloc();
+        tmp.set_and_alloc(sol.ncols, sol.nrows, 'C', AllocatorCPU_new::get_singleton());
         convert_dnx_dny<T>::do_all(&sol, &tmp, false);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);
@@ -189,8 +188,7 @@ void solver_csx_mumps<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, MatrixD
 {
     if(rhs.order != 'C') {
         MatrixCsxData_new<T,I> rhs_2;
-        rhs_2.set(rhs.nrows, rhs.ncols, rhs.nnz, 'C', AllocatorCPU_new::get_singleton());
-        rhs_2.alloc();
+        rhs_2.set_and_alloc(rhs.nrows, rhs.ncols, rhs.nnz, 'C', AllocatorCPU_new::get_singleton());
         convert_csx_csy<T,I>::do_all(&rhs, &rhs_2);
         this->internal_solve(rhs_2, sol);
         return;
@@ -198,8 +196,7 @@ void solver_csx_mumps<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, MatrixD
 
     if(sol.order != 'C') {
         MatrixDenseData_new<T> sol_2;
-        sol_2.set(sol.ncols, sol.nrows, 'C', AllocatorCPU_new::get_singleton());
-        sol_2.alloc();
+        sol_2.set_and_alloc(sol.ncols, sol.nrows, 'C', AllocatorCPU_new::get_singleton());
         this->internal_solve(rhs, sol_2);
         convert_dnx_dny<T>::do_all(&sol_2, &sol, false);
         return;
@@ -208,10 +205,8 @@ void solver_csx_mumps<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, MatrixD
     // mumps requires one-based indexing. Copy the rhs matrix and add 1 to the ptrs and idxs
     VectorDenseData_new<I> rhs_onebased_ptrs;
     VectorDenseData_new<I> rhs_onebased_idxs;
-    rhs_onebased_ptrs.set(rhs.get_size_primary() + 1, AllocatorCPU_new::get_singleton());
-    rhs_onebased_idxs.set(rhs.nnz, AllocatorCPU_new::get_singleton());
-    rhs_onebased_ptrs.alloc();
-    rhs_onebased_idxs.alloc();
+    rhs_onebased_ptrs.set_and_alloc(rhs.get_size_primary() + 1, AllocatorCPU_new::get_singleton());
+    rhs_onebased_idxs.set_and_alloc(rhs.nnz, AllocatorCPU_new::get_singleton());
 
     auto add_one = [](I i){ return i + 1; };
     utils::transform_n(rhs.ptrs, rhs.get_size_primary() + 1, rhs_onebased_ptrs.vals, add_one);

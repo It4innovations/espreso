@@ -75,9 +75,6 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
     if(L == nullptr) eslog::error("matrix L is not set\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
     if(X_rowtrails == nullptr) eslog::error("X rowtrails is not set\n");
-    if(!L->ator->is_data_accessible_cpu()) eslog::error("matrix L must be cpu-accessible\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
-    if(!X_rowtrails->ator->is_data_accessible_cpu()) eslog::error("vector X_rowtrails must be cpu-accessible\n");
 
     size_t rhs_start = 0;
     size_t rhs_end = X_rowtrails->vals[k_end - 1] + 1;
@@ -86,12 +83,12 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
     prune_rows = (cfg.gemm_factor_prune == 'A' || cfg.gemm_factor_prune == 'R');
     prune_cols = (cfg.gemm_factor_prune == 'A' || cfg.gemm_factor_prune == 'C');
 
-    sub_X_top.set_view(k_size, rhs_size, X->ld, X->order, nullptr, AllocatorCPU_new::get_singleton());
+    sub_X_top.set_view(k_size, rhs_size, X->ld, X->order, nullptr);
     op_submatrix_X_top.set_matrix_src(X);
     op_submatrix_X_top.set_matrix_dst(&sub_X_top);
     op_submatrix_X_top.set_bounds(k_start, k_end, rhs_start, rhs_end);
 
-    sub_X_bot.set_view(X->nrows - k_end, rhs_size, X->ld, X->order, nullptr, AllocatorCPU_new::get_singleton());
+    sub_X_bot.set_view(X->nrows - k_end, rhs_size, X->ld, X->order, nullptr);
     op_submatrix_X_bot.set_matrix_src(X);
     op_submatrix_X_bot.set_matrix_dst(&sub_X_bot);
     op_submatrix_X_bot.set_bounds(k_end, X->nrows, rhs_start, rhs_end);
@@ -104,7 +101,7 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
         op_submatrix_L_top_sp.preprocess();
         size_t nnz = op_submatrix_L_top_sp.get_dst_nnz();
 
-        sub_L_top_sp.set(k_size, k_size, nnz, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton());
+        sub_L_top_sp.set(k_size, k_size, nnz, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton()->get_align());
         sub_L_top_sp.prop.diag = L->prop.diag;
         sub_L_top_sp.prop.uplo = L->prop.uplo;
 
@@ -118,7 +115,7 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
         op_submatrix_L_top_dn.set_bounds(k_start, k_end, k_start, k_end);
         op_submatrix_L_top_dn.preprocess();
 
-        sub_L_top_dn.set(k_size, k_size, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton());
+        sub_L_top_dn.set(k_size, k_size, cfg.trsm_factor_order, AllocatorCPU_new::get_singleton()->get_align());
         sub_L_top_dn.prop.diag = L->prop.diag;
         sub_L_top_dn.prop.uplo = L->prop.uplo;
 
@@ -136,16 +133,14 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
             op_sub_L_bot_sp->set_pruning(prune_rows, prune_cols);
             op_sub_L_bot_sp->preprocess();
 
-            sub_L_bot_sp.set(op_sub_L_bot_sp->get_dst_nrows(), op_sub_L_bot_sp->get_dst_ncols(), op_sub_L_bot_sp->get_dst_nnz(), cfg.gemm_factor_order, AllocatorCPU_new::get_singleton());
+            sub_L_bot_sp.set(op_sub_L_bot_sp->get_dst_nrows(), op_sub_L_bot_sp->get_dst_ncols(), op_sub_L_bot_sp->get_dst_nnz(), cfg.gemm_factor_order, AllocatorCPU_new::get_singleton()->get_align());
 
             if(prune_rows) {
-                sub_L_bot_nonempty_rows.set(op_sub_L_bot_sp->get_dst_nrows(), AllocatorCPU_new::get_singleton());
-                sub_L_bot_nonempty_rows.alloc();
+                sub_L_bot_nonempty_rows.set_and_alloc(op_sub_L_bot_sp->get_dst_nrows(), AllocatorCPU_new::get_singleton());
                 op_sub_L_bot_sp->get_nonempty_rows(sub_L_bot_nonempty_rows);
             }
             if(prune_cols) {
-                sub_L_bot_nonempty_cols.set(op_sub_L_bot_sp->get_dst_ncols(), AllocatorCPU_new::get_singleton());
-                sub_L_bot_nonempty_cols.alloc();
+                sub_L_bot_nonempty_cols.set_and_alloc(op_sub_L_bot_sp->get_dst_ncols(), AllocatorCPU_new::get_singleton());
                 op_sub_L_bot_sp->get_nonempty_cols(sub_L_bot_nonempty_cols);
             }
         }
@@ -157,22 +152,20 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
             op_sub_L_bot_dn->set_pruning(prune_rows, prune_cols);
             op_sub_L_bot_dn->preprocess();
 
-            sub_L_bot_dn.set(op_sub_L_bot_dn->get_dst_nrows(), op_sub_L_bot_dn->get_dst_ncols(), cfg.gemm_factor_order, AllocatorCPU_new::get_singleton());
+            sub_L_bot_dn.set(op_sub_L_bot_dn->get_dst_nrows(), op_sub_L_bot_dn->get_dst_ncols(), cfg.gemm_factor_order, AllocatorCPU_new::get_singleton()->get_align());
 
             if(prune_rows) {
-                sub_L_bot_nonempty_rows.set(op_sub_L_bot_dn->get_dst_nrows(), AllocatorCPU_new::get_singleton());
-                sub_L_bot_nonempty_rows.alloc();
+                sub_L_bot_nonempty_rows.set_and_alloc(op_sub_L_bot_dn->get_dst_nrows(), AllocatorCPU_new::get_singleton());
                 op_sub_L_bot_dn->get_nonempty_rows(sub_L_bot_nonempty_rows);
             }
             if(prune_cols) {
-                sub_L_bot_nonempty_cols.set(op_sub_L_bot_dn->get_dst_ncols(), AllocatorCPU_new::get_singleton());
-                sub_L_bot_nonempty_cols.alloc();
+                sub_L_bot_nonempty_cols.set_and_alloc(op_sub_L_bot_dn->get_dst_ncols(), AllocatorCPU_new::get_singleton());
                 op_sub_L_bot_dn->get_nonempty_cols(sub_L_bot_nonempty_cols);
             }
         }
 
         if(prune_cols) {
-            sub_X_top_pruned.set(sub_L_bot_nonempty_cols.size, rhs_size, X->order, AllocatorCPU_new::get_singleton());
+            sub_X_top_pruned.set(sub_L_bot_nonempty_cols.size, rhs_size, X->order, AllocatorCPU_new::get_singleton()->get_align());
 
             op_prune_X_top.set_matrix_src(&sub_X_top);
             op_prune_X_top.set_matrix_dst(&sub_X_top_pruned);
@@ -180,7 +173,7 @@ void trsm_trirhs_chunk_splitfactor<T,I>::preprocess()
             op_prune_X_top.set_col_map(nullptr);
         }
         if(prune_rows) {
-            sub_X_bot_pruned.set(sub_L_bot_nonempty_rows.size, rhs_size, X->order, AllocatorCPU_new::get_singleton());
+            sub_X_bot_pruned.set(sub_L_bot_nonempty_rows.size, rhs_size, X->order, AllocatorCPU_new::get_singleton()->get_align());
 
             op_prune_X_bot.set_matrix_src(&sub_X_bot);
             op_prune_X_bot.set_matrix_dst(&sub_X_bot_pruned);
@@ -232,13 +225,13 @@ void trsm_trirhs_chunk_splitfactor<T,I>::perform()
     op_submatrix_X_bot.perform();
 
     if(cfg.trsm_factor_spdn == 'S') {
-        sub_L_top_sp.alloc();
+        sub_L_top_sp.alloc(AllocatorCPU_new::get_singleton());
         op_submatrix_L_top_sp.perform();
         op_trsm_sp.perform();
         sub_L_top_sp.free();
     }
     if(cfg.trsm_factor_spdn == 'D') {
-        sub_L_top_dn.alloc();
+        sub_L_top_dn.alloc(AllocatorCPU_new::get_singleton());
         op_submatrix_L_top_dn.perform_all();
         op_trsm_dn.perform();
         sub_L_top_dn.free();
@@ -246,10 +239,10 @@ void trsm_trirhs_chunk_splitfactor<T,I>::perform()
 
     if(sub_X_bot.nrows > 0) {
         // alloc tmp matrices
-        if(cfg.gemm_factor_spdn == 'S') sub_L_bot_sp.alloc();
-        if(cfg.gemm_factor_spdn == 'D') sub_L_bot_dn.alloc();
-        if(prune_cols) sub_X_top_pruned.alloc();
-        if(prune_rows) sub_X_bot_pruned.alloc();
+        if(cfg.gemm_factor_spdn == 'S') sub_L_bot_sp.alloc(AllocatorCPU_new::get_singleton());
+        if(cfg.gemm_factor_spdn == 'D') sub_L_bot_dn.alloc(AllocatorCPU_new::get_singleton());
+        if(prune_cols) sub_X_top_pruned.alloc(AllocatorCPU_new::get_singleton());
+        if(prune_rows) sub_X_bot_pruned.alloc(AllocatorCPU_new::get_singleton());
         
         // extract submatrices
         if(cfg.gemm_factor_spdn == 'S') op_sub_L_bot_sp->perform();

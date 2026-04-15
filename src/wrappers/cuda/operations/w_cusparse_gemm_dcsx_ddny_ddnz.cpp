@@ -70,7 +70,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::q
         eslog::error("w_cusparse_gemm_dcsx_ddny_ddnz: buggy cuSPARSE, TODO fix\n");
     }
     if(handle_spblas->version < 12600 && B->order == 'R' && B->ncols == 1 && B->ld != 1) {
-        data->tmp_mat_bugfix.set_view(B->nrows, B->ncols, 1, B->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
+        data->tmp_mat_bugfix.set_view(B->nrows, B->ncols, 1, B->order, nullptr);
         data->op_gemm_bugfix = gemm_dcsx_ddny_ddnz<T,I>::make();
         data->op_gemm_bugfix->set_handles(handle_spblas);
         data->op_gemm_bugfix->set_matrix_A(A);
@@ -89,7 +89,7 @@ void w_cusparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::q
         // not documented, but tested that it was fixed between 12.4 and 12.6
         // fix: copy C into a ld=1 rowmajor matrix and use that in gemv, then copy result back
         // same with matrix B
-        data->tmp_mat_bugfix.set_view(C->nrows, C->ncols, 1, C->order, nullptr, AllocatorDummy_new::get_singleton(false,true));
+        data->tmp_mat_bugfix.set_view(C->nrows, C->ncols, 1, C->order, nullptr);
         data->op_gemm_bugfix = gemm_dcsx_ddny_ddnz<T,I>::make();
         data->op_gemm_bugfix->set_handles(handle_spblas);
         data->op_gemm_bugfix->set_matrix_A(A);

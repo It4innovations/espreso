@@ -101,8 +101,7 @@ void schur_csx_dny_mklpardiso<T,I>::internal_preprocess()
     data->iparm[34] = 1; // zero-based indexing
     data->iparm[35] = (need_solve_A11 ? 2 : 1); // schur complement, optionally computing internal factors
 
-    data->perm.set(size_matrix, AllocatorCPU_new::get_singleton());
-    data->perm.alloc();
+    data->perm.set_and_alloc(size_matrix, AllocatorCPU_new::get_singleton());
     std::fill_n(data->perm.vals, size_A11, MKL_INT{0});
     std::fill_n(data->perm.vals + size_A11, size_sc, MKL_INT{1});
 
@@ -114,10 +113,8 @@ void schur_csx_dny_mklpardiso<T,I>::internal_preprocess()
     }
 
     if(need_solve_A11) {
-        data->x.set(size_matrix, AllocatorCPU_new::get_singleton());
-        data->y.set(size_matrix, AllocatorCPU_new::get_singleton());
-        data->x.alloc();
-        data->y.alloc();
+        data->x.set_and_alloc(size_matrix, AllocatorCPU_new::get_singleton());
+        data->y.set_and_alloc(size_matrix, AllocatorCPU_new::get_singleton());
     }
 }
 
@@ -132,7 +129,7 @@ void schur_csx_dny_mklpardiso<T,I>::internal_perform_1()
 
     T * sc_tmp_vals = new T[size_sc * size_sc];
     MatrixDenseView_new<T> sc_tmp;
-    sc_tmp.set_view(size_sc, size_sc, size_sc, sc->order, sc_tmp_vals, AllocatorCPU_new::get_singleton());
+    sc_tmp.set_view(size_sc, size_sc, size_sc, sc->order, sc_tmp_vals);
 
     MKL_INT phase = 22;
     MKL_INT one = 1;
@@ -191,11 +188,11 @@ void schur_csx_dny_mklpardiso<T,I>::internal_solve_A11(MatrixDenseView_new<T> & 
 
     T * tmp_x_data = ator->template alloc<T>(size_matrix * rhs.ncols);
     MatrixDenseView_new<T> tmp_x;
-    tmp_x.set_view(size_matrix, rhs.ncols, size_matrix, 'C', tmp_x_data, AllocatorCPU_new::get_singleton());
+    tmp_x.set_view(size_matrix, rhs.ncols, size_matrix, 'C', tmp_x_data);
 
     T * tmp_y_data = ator->template alloc<T>(size_matrix * rhs.ncols);
     MatrixDenseView_new<T> tmp_y;
-    tmp_y.set_view(size_matrix, sol.ncols, size_matrix, 'C', tmp_y_data, AllocatorCPU_new::get_singleton());
+    tmp_y.set_view(size_matrix, sol.ncols, size_matrix, 'C', tmp_y_data);
 
     MatrixDenseView_new<T> tmp_x_sub_top = tmp_x.get_submatrix_view(0,        size_A11,    0, tmp_x.ncols);
     MatrixDenseView_new<T> tmp_x_sub_bot = tmp_x.get_submatrix_view(size_A11, tmp_x.nrows, 0, tmp_x.ncols);

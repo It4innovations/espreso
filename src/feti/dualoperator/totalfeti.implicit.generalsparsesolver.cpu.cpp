@@ -175,12 +175,10 @@ void TotalFETIImplicitGeneralSparseSolverCpu<T,I>::apply(const Vector_Dual<T> &x
         int * D2C = feti.D2C[di].data();
 
         VectorDenseData_new<T> z;
-        z.set(my.n_dofs_interface, AllocatorCPU_new::get_singleton());
-        z.alloc();
+        z.set_and_alloc(my.n_dofs_interface, AllocatorCPU_new::get_singleton());
         
         VectorDenseData_new<T> w;
-        w.set(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
-        w.alloc();
+        w.set_and_alloc(my.n_dofs_domain, AllocatorCPU_new::get_singleton());
 
         for(size_t i = 0; i < my.n_dofs_interface; i++) {
             z.vals[i] = x.vals[D2C[i]];
@@ -239,15 +237,13 @@ void TotalFETIImplicitGeneralSparseSolverCpu<T,I>::apply(const Matrix_Dual<T> &X
         per_domain_stuff & my = domain_data[di];
 
         VectorDenseView_new<I> my_D2C;
-        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data(), AllocatorDummy_new::get_singleton(true, false));
+        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data());
 
         MatrixDenseData_new<T> Z;
-        Z.set(my.n_dofs_interface, width, order, AllocatorCPU_new::get_singleton());
-        Z.alloc();
+        Z.set_and_alloc(my.n_dofs_interface, width, order, AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> W;
-        W.set(my.n_dofs_domain, width, order, AllocatorCPU_new::get_singleton());
-        W.alloc();
+        W.set_and_alloc(my.n_dofs_domain, width, order, AllocatorCPU_new::get_singleton());
 
         math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster, &Z, &my_D2C, nullptr);
 
@@ -292,7 +288,7 @@ void TotalFETIImplicitGeneralSparseSolverCpu<T,I>::apply(const Matrix_Dual<T> &X
         }
     }
     VectorDenseView_new<I> filter_map;
-    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data(), AllocatorDummy_new::get_singleton(true,false));
+    filter_map.set_view(filtered_idxs.size(), filtered_idxs.data());
 
     size_t n_dofs_cluster_interface = feti.lambdas.size;
     if(X_cluster.nrows != Y_cluster.nrows || X_cluster.ncols != Y_cluster.ncols) eslog::error("size of X_cluster and Y_cluster does not match\n");
@@ -311,15 +307,13 @@ void TotalFETIImplicitGeneralSparseSolverCpu<T,I>::apply(const Matrix_Dual<T> &X
         per_domain_stuff & my = domain_data[di];
 
         VectorDenseView_new<I> my_D2C;
-        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data(), AllocatorDummy_new::get_singleton(true, false));
+        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data());
 
         MatrixDenseData_new<T> Z;
-        Z.set(my.n_dofs_interface, width, order, AllocatorCPU_new::get_singleton());
-        Z.alloc();
+        Z.set_and_alloc(my.n_dofs_interface, width, order, AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> W;
-        W.set(my.n_dofs_domain, width, order, AllocatorCPU_new::get_singleton());
-        W.alloc();
+        W.set_and_alloc(my.n_dofs_domain, width, order, AllocatorCPU_new::get_singleton());
 
         math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster, &Z, &my_D2C, &filter_map);
 
@@ -382,19 +376,17 @@ void TotalFETIImplicitGeneralSparseSolverCpu<T,I>::apply(const Matrix_Dual<T> &X
         per_domain_stuff & my = domain_data[di];
 
         VectorDenseView_new<I> my_D2C;
-        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data(), AllocatorDummy_new::get_singleton(true, false));
+        my_D2C.set_view(feti.D2C[di].size(), feti.D2C[di].data());
 
         VectorDenseView_new<I> my_filter;
-        my_filter.set_view(filter_transposed[di].size(), filter_transposed[di].data(), AllocatorDummy_new::get_singleton(true,false));
+        my_filter.set_view(filter_transposed[di].size(), filter_transposed[di].data());
         size_t my_width = my_filter.size;
 
         MatrixDenseData_new<T> Z;
-        Z.set(my.n_dofs_interface, my_width, order, AllocatorCPU_new::get_singleton());
-        Z.alloc();
+        Z.set_and_alloc(my.n_dofs_interface, my_width, order, AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> W;
-        W.set(my.n_dofs_domain, my_width, order, AllocatorCPU_new::get_singleton());
-        W.alloc();
+        W.set_and_alloc(my.n_dofs_domain, my_width, order, AllocatorCPU_new::get_singleton());
 
         math::operations::submatrix_dnx_dnx_noncontig<T,I>::do_all(&X_cluster, &Z, &my_D2C, &my_filter);
 

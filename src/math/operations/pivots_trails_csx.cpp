@@ -50,15 +50,12 @@ void pivots_trails_csx<T,I>::perform()
 
     if(M == nullptr) eslog::error("matrix is not set\n");
     if(vec == nullptr) eslog::error("vector is not set\n");
-    if(!M->ator->is_data_accessible_cpu()) eslog::error("matrix must be cpu-accessible\n");
-    if(!vec->ator->is_data_accessible_cpu()) eslog::error("vector must be cpu-accessible\n");
     if(row_col == '_' || pivots_trails == '_') eslog::error("mode is not set\n");
 
     bool need_reorder = (M->order != row_col);
     if(need_reorder) {
         MatrixCsxData_new<T,I> M_reordered;
-        M_reordered.set(M->nrows, M->ncols, M->nnz, change_order(M->order), AllocatorCPU_new::get_singleton());
-        M_reordered.alloc();
+        M_reordered.set_and_alloc(M->nrows, M->ncols, M->nnz, change_order(M->order), AllocatorCPU_new::get_singleton());
 
         convert_csx_csy<T,I>::do_all(M, &M_reordered);
 

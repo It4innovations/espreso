@@ -86,10 +86,6 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
     if(L_dn == nullptr) eslog::error("matrix L_dn is not set\n");
     if(X == nullptr) eslog::error("matrix X is not set\n");
     if(X_colpivots == nullptr) eslog::error("B colpivots is not set\n");
-    if(!L_sp->ator->is_data_accessible_cpu()) eslog::error("matrix L_sp must be cpu-accessible\n");
-    if(!L_dn->ator->is_data_accessible_cpu()) eslog::error("matrix L_dn must be cpu-accessible\n");
-    if(!X->ator->is_data_accessible_cpu()) eslog::error("matrix X must be cpu-accessible\n");
-    if(!X_colpivots->ator->is_data_accessible_cpu()) eslog::error("matrix X_colpivots must be cpu-accessible\n");
     if(L_sp->nrows != L_sp->ncols) eslog::error("matrix L_sp must be square\n");
     if(L_dn->nrows != L_dn->ncols) eslog::error("matrix L_dn must be square\n");
     if(L_sp->nrows != X->nrows) eslog::error("incompatible matrix sizes\n");
@@ -100,7 +96,7 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
     k_end = L_sp->nrows;
     k_size = k_end - k_start;
 
-    sub_X.set_view(k_size, rhs_size, X->ld, X->order, nullptr, AllocatorCPU_new::get_singleton());
+    sub_X.set_view(k_size, rhs_size, X->ld, X->order, nullptr);
     op_submatrix_X.set_matrix_src(X);
     op_submatrix_X.set_matrix_dst(&sub_X);
     op_submatrix_X.set_bounds(k_start, k_end, rhs_start, rhs_end);
@@ -113,7 +109,7 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
         op_submatrix_L_sp.preprocess();
         size_t nnz = op_submatrix_L_sp.get_dst_nnz();
 
-        sub_L_sp.set(k_size, k_size, nnz, cfg.factor_order_sp, AllocatorCPU_new::get_singleton());
+        sub_L_sp.set(k_size, k_size, nnz, cfg.factor_order_sp, AllocatorCPU_new::get_singleton()->get_align());
         sub_L_sp.prop.diag = L_sp->prop.diag;
         sub_L_sp.prop.uplo = L_sp->prop.uplo;
 
@@ -122,7 +118,7 @@ void trsm_trirhs_chunk_splitrhs<T,I>::preprocess()
         op_trsm_sp.set_solution_matrix(&sub_X);
     }
     if(cfg.factor_spdn == 'D') {
-        sub_L_dn.set_view(k_size, k_size, L_dn->ld, L_dn->order, nullptr, AllocatorCPU_new::get_singleton());
+        sub_L_dn.set_view(k_size, k_size, L_dn->ld, L_dn->order, nullptr);
         sub_L_dn.prop.diag = L_dn->prop.diag;
         sub_L_dn.prop.uplo = L_dn->prop.uplo;
 
@@ -152,7 +148,7 @@ void trsm_trirhs_chunk_splitrhs<T,I>::perform()
     op_submatrix_X.perform();
 
     if(cfg.factor_spdn == 'S') {
-        sub_L_sp.alloc();
+        sub_L_sp.alloc(AllocatorCPU_new::get_singleton());
         op_submatrix_L_sp.perform();
         op_trsm_sp.perform();
         sub_L_sp.free();

@@ -102,14 +102,12 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
 
     rhs_end = h_X_rowtrails->vals[k_end - 1] + 1;
 
-    ator_tmp_wrapper.set_wrapper(ator_tmp_preprocess);
-
-    d_sub_X_top.set_view(k_size, rhs_end, d_X->ld, d_X->order, nullptr, d_X->ator);
+    d_sub_X_top.set_view(k_size, rhs_end, d_X->ld, d_X->order, nullptr);
     op_submatrix_d_X_top.set_matrix_src(d_X);
     op_submatrix_d_X_top.set_matrix_dst(&d_sub_X_top);
     op_submatrix_d_X_top.set_bounds(k_start, k_end, 0, rhs_end);
 
-    d_sub_X_bot.set_view(d_X->nrows - k_end, rhs_end, d_X->ld, d_X->order, nullptr, d_X->ator);
+    d_sub_X_bot.set_view(d_X->nrows - k_end, rhs_end, d_X->ld, d_X->order, nullptr);
     op_submatrix_d_X_bot.set_matrix_src(d_X);
     op_submatrix_d_X_bot.set_matrix_dst(&d_sub_X_bot);
     op_submatrix_d_X_bot.set_bounds(k_end, d_X->nrows, 0, rhs_end);
@@ -123,10 +121,10 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             op_d_submatrix_L_top_sp->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
             wss_tmp_perform_top_overlap = std::max(wss_tmp_perform_top_overlap, op_d_submatrix_L_top_sp->get_wss_tmp_perform());
 
-            d_sub_L_top_sp.set(k_size, k_size, op_d_submatrix_L_top_sp->get_dst_nnz(), cfg.trsm_factor_order, &ator_tmp_wrapper);
+            d_sub_L_top_sp.set(k_size, k_size, op_d_submatrix_L_top_sp->get_dst_nnz(), cfg.trsm_factor_order, gpu::mgm::get_natural_pitch_align());
             d_sub_L_top_sp.prop.uplo = d_L->prop.uplo;
             wss_tmp_perform_top_linear += d_sub_L_top_sp.get_memory_impact();
-            d_sub_L_top_sp.alloc();
+            d_sub_L_top_sp.alloc(ator_tmp_preprocess);
 
             op_d_submatrix_L_top_sp->set_matrix_dst(&d_sub_L_top_sp);
             AllocatorSinglePointer_new::alloc_from_with_scope(ator_tmp_preprocess, op_d_submatrix_L_top_sp->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
@@ -144,7 +142,7 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             d_sub_L_top_sp.free();
         }
         if(cfg.trsm_factor_spdn == 'D') {
-            d_sub_L_top_dn.set(k_size, k_size, cfg.trsm_factor_order, &ator_tmp_wrapper);
+            d_sub_L_top_dn.set(k_size, k_size, cfg.trsm_factor_order, gpu::mgm::get_natural_pitch_align());
             d_sub_L_top_dn.prop.uplo = d_L->prop.uplo;
             wss_tmp_perform_top_linear += d_sub_L_top_dn.get_memory_impact();
 
@@ -180,7 +178,7 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             if(gemm_prune_rows) d_sub_L_bot_nonempty_rows = op_d_submatrix_L_bot_sp->get_nonempty_rows();
             if(gemm_prune_cols) d_sub_L_bot_nonempty_cols = op_d_submatrix_L_bot_sp->get_nonempty_cols();
 
-            d_sub_L_bot_sp.set(op_d_submatrix_L_bot_sp->get_dst_nrows(), op_d_submatrix_L_bot_sp->get_dst_ncols(), op_d_submatrix_L_bot_sp->get_dst_nnz(), cfg.gemm_factor_order, &ator_tmp_wrapper);
+            d_sub_L_bot_sp.set(op_d_submatrix_L_bot_sp->get_dst_nrows(), op_d_submatrix_L_bot_sp->get_dst_ncols(), op_d_submatrix_L_bot_sp->get_dst_nnz(), cfg.gemm_factor_order, gpu::mgm::get_natural_pitch_align());
             wss_tmp_perform_bot_linear += d_sub_L_bot_sp.get_memory_impact();
         }
         if(cfg.gemm_factor_spdn == 'D') {
@@ -194,12 +192,12 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             if(gemm_prune_rows) d_sub_L_bot_nonempty_rows = op_d_submatrix_L_bot_dn->get_nonempty_rows();
             if(gemm_prune_cols) d_sub_L_bot_nonempty_cols = op_d_submatrix_L_bot_dn->get_nonempty_cols();
 
-            d_sub_L_bot_dn.set(op_d_submatrix_L_bot_dn->get_dst_nrows(), op_d_submatrix_L_bot_dn->get_dst_ncols(), cfg.gemm_factor_order, &ator_tmp_wrapper);
+            d_sub_L_bot_dn.set(op_d_submatrix_L_bot_dn->get_dst_nrows(), op_d_submatrix_L_bot_dn->get_dst_ncols(), cfg.gemm_factor_order, gpu::mgm::get_natural_pitch_align());
             wss_tmp_perform_bot_linear += d_sub_L_bot_dn.get_memory_impact();
         }
 
         if(gemm_prune_rows) {
-            d_sub_X_bot_pruned.set(d_sub_L_bot_nonempty_rows.size, d_sub_X_bot.ncols, d_sub_X_bot.order, &ator_tmp_wrapper);
+            d_sub_X_bot_pruned.set(d_sub_L_bot_nonempty_rows.size, d_sub_X_bot.ncols, d_sub_X_bot.order, gpu::mgm::get_natural_pitch_align());
             wss_tmp_perform_bot_linear += d_sub_X_bot_pruned.get_memory_impact();
 
             op_d_deprune_X_bot = supermatrix_ddnx_ddnx_noncontig<T,I>::make();
@@ -209,7 +207,7 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             op_d_deprune_X_bot->set_mode(supermatrix_ddnx_ddnx_noncontig<T,I>::mode::accumulate);
         }
         if(gemm_prune_cols) {
-            d_sub_X_top_pruned.set(d_sub_L_bot_nonempty_cols.size, d_sub_X_top.ncols, d_sub_X_top.order, &ator_tmp_wrapper);
+            d_sub_X_top_pruned.set(d_sub_L_bot_nonempty_cols.size, d_sub_X_top.ncols, d_sub_X_top.order, gpu::mgm::get_natural_pitch_align());
             wss_tmp_perform_bot_linear += d_sub_X_top_pruned.get_memory_impact();
 
             op_d_prune_X_top = submatrix_ddnx_ddnx_noncontig<T,I>::make();
@@ -219,7 +217,7 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
         }
 
         if(cfg.gemm_factor_spdn == 'S') {
-            d_sub_L_bot_sp.alloc();
+            d_sub_L_bot_sp.alloc(ator_tmp_preprocess);
             AllocatorSinglePointer_new::alloc_from_with_scope(ator_tmp_preprocess, op_d_submatrix_L_bot_sp->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator_tmp){
                 op_d_submatrix_L_bot_sp->perform_submit(q, &ator_tmp);
             });
@@ -246,8 +244,6 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::preprocess_submit(gpu::mgm::queue 
             wss_tmp_perform_bot_overlap = std::max(wss_tmp_perform_bot_overlap, op_d_gemm_dn->get_wss_tmp_perform());
         }
     }
-
-    ator_tmp_wrapper.unset_wrapper();
 
     wss_tmp_perform_top = wss_tmp_perform_top_linear + wss_tmp_perform_top_overlap;
     wss_tmp_perform_bot = wss_tmp_perform_bot_linear + wss_tmp_perform_bot_overlap;
@@ -283,10 +279,8 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q
 
     allocators_tmp_perform_scope(ator_tmp_perform, wss_tmp_perform_top_linear, wss_tmp_perform_top_overlap,
       [&](AllocatorArena_new & ator_tmp_perform_linear, AllocatorSinglePointer_new & ator_tmp_perform_overlap){
-        ator_tmp_wrapper.set_wrapper(&ator_tmp_perform_linear);
-
         if(cfg.trsm_factor_spdn == 'S') {
-            d_sub_L_top_sp.alloc();
+            d_sub_L_top_sp.alloc(&ator_tmp_perform_linear);
 
             op_d_submatrix_L_top_sp->perform_submit(q, &ator_tmp_perform_overlap);
 
@@ -295,7 +289,7 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q
             d_sub_L_top_sp.free();
         }
         if(cfg.trsm_factor_spdn == 'D') {
-            d_sub_L_top_dn.alloc();
+            d_sub_L_top_dn.alloc(&ator_tmp_perform_linear);
 
             op_d_submatrix_L_top_dn->perform_submit(q, &ator_tmp_perform_overlap);
 
@@ -303,20 +297,16 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q
 
             d_sub_L_top_dn.free();
         }
-
-        ator_tmp_wrapper.unset_wrapper();
     });
 
     if(d_sub_X_bot.nrows > 0) {
         allocators_tmp_perform_scope(ator_tmp_perform, wss_tmp_perform_bot_linear, wss_tmp_perform_bot_overlap,
           [&](AllocatorArena_new & ator_tmp_perform_linear, AllocatorSinglePointer_new & ator_tmp_perform_overlap){
-            ator_tmp_wrapper.set_wrapper(&ator_tmp_perform_linear);
+            if(cfg.gemm_factor_spdn == 'S') d_sub_L_bot_sp.alloc(&ator_tmp_perform_linear);
+            if(cfg.gemm_factor_spdn == 'D') d_sub_L_bot_dn.alloc(&ator_tmp_perform_linear);
 
-            if(cfg.gemm_factor_spdn == 'S') d_sub_L_bot_sp.alloc();
-            if(cfg.gemm_factor_spdn == 'D') d_sub_L_bot_dn.alloc();
-
-            if(gemm_prune_cols) d_sub_X_top_pruned.alloc();
-            if(gemm_prune_rows) d_sub_X_bot_pruned.alloc();
+            if(gemm_prune_cols) d_sub_X_top_pruned.alloc(&ator_tmp_perform_linear);
+            if(gemm_prune_rows) d_sub_X_bot_pruned.alloc(&ator_tmp_perform_linear);
 
             if(cfg.gemm_factor_spdn == 'S') op_d_submatrix_L_bot_sp->perform_submit(q, &ator_tmp_perform_overlap);
             if(cfg.gemm_factor_spdn == 'D') op_d_submatrix_L_bot_dn->perform_submit(q, &ator_tmp_perform_overlap);
@@ -333,8 +323,6 @@ void gpu_trsm_trirhs_chunk_splitfactor2<T,I>::perform_submit(gpu::mgm::queue & q
 
             if(cfg.gemm_factor_spdn == 'S') d_sub_L_bot_sp.free();
             if(cfg.gemm_factor_spdn == 'D') d_sub_L_bot_dn.free();
-
-            ator_tmp_wrapper.unset_wrapper();
         });
     }
 

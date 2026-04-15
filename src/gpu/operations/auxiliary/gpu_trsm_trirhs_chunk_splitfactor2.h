@@ -78,7 +78,6 @@ private:
     size_t wss_tmp_perform_bot_linear = 0;
     size_t wss_tmp_perform_bot_overlap = 0;
     size_t wss_tmp_perform_bot = 0;
-    AllocatorWrapper_new ator_tmp_wrapper;
     MatrixDenseView_new<T> d_sub_X_top;
     MatrixDenseView_new<T> d_sub_X_bot;
     MatrixCsxData_new<T,I> d_sub_L_top_sp;

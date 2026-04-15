@@ -43,11 +43,6 @@ void concat_csx<T,I>::perform()
     stacktimer::push("concat_csx::perform");
 
     if(A == nullptr) eslog::error("destination matrix is not set\n");
-    if(A11 != nullptr && !A11->ator->is_data_accessible_cpu()) eslog::error("matrix A11 must be cpu-accessible\n");
-    if(A12 != nullptr && !A12->ator->is_data_accessible_cpu()) eslog::error("matrix A12 must be cpu-accessible\n");
-    if(A21 != nullptr && !A21->ator->is_data_accessible_cpu()) eslog::error("matrix A21 must be cpu-accessible\n");
-    if(A22 != nullptr && !A22->ator->is_data_accessible_cpu()) eslog::error("matrix A22 must be cpu-accessible\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
     size_t total_nnz = 0;
     if(A11 != nullptr) total_nnz += A11->nnz;
     if(A12 != nullptr) total_nnz += A12->nnz;
@@ -101,26 +96,22 @@ void concat_csx<T,I>::perform()
     MatrixCsxView_new<T,I> * A22_to_use = A22;
 
     if(A11 != nullptr && A11->order != A->order) {
-        A11_tmp.set(A11->nrows, A11->ncols, A11->nnz, A->order, AllocatorCPU_new::get_singleton());
-        A11_tmp.alloc();
+        A11_tmp.set_and_alloc(A11->nrows, A11->ncols, A11->nnz, A->order, AllocatorCPU_new::get_singleton());
         convert_csx_csy<T,I>::do_all(A11, &A11_tmp);
         A11_to_use = &A11_tmp;
     }
     if(A12 != nullptr && A12->order != A->order) {
-        A12_tmp.set(A12->nrows, A12->ncols, A12->nnz, A->order, AllocatorCPU_new::get_singleton());
-        A12_tmp.alloc();
+        A12_tmp.set_and_alloc(A12->nrows, A12->ncols, A12->nnz, A->order, AllocatorCPU_new::get_singleton());
         convert_csx_csy<T,I>::do_all(A12, &A12_tmp);
         A12_to_use = &A12_tmp;
     }
     if(A21 != nullptr && A21->order != A->order) {
-        A21_tmp.set(A21->nrows, A21->ncols, A21->nnz, A->order, AllocatorCPU_new::get_singleton());
-        A21_tmp.alloc();
+        A21_tmp.set_and_alloc(A21->nrows, A21->ncols, A21->nnz, A->order, AllocatorCPU_new::get_singleton());
         convert_csx_csy<T,I>::do_all(A21, &A21_tmp);
         A21_to_use = &A21_tmp;
     }
     if(A22 != nullptr && A22->order != A->order) {
-        A22_tmp.set(A22->nrows, A22->ncols, A22->nnz, A->order, AllocatorCPU_new::get_singleton());
-        A22_tmp.alloc();
+        A22_tmp.set_and_alloc(A22->nrows, A22->ncols, A22->nnz, A->order, AllocatorCPU_new::get_singleton());
         convert_csx_csy<T,I>::do_all(A22, &A22_tmp);
         A22_to_use = &A22_tmp;
     }

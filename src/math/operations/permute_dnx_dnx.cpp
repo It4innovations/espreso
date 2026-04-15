@@ -62,8 +62,6 @@ void permute_dnx_dnx<T,I>::perform()
 
     if(M_src == nullptr) eslog::error("source matrix is not set\n");
     if(M_dst == nullptr) eslog::error("destination matrix is not set\n");
-    if(!M_src->ator->is_data_accessible_cpu()) eslog::error("source matrix must be cpu-accessible\n");
-    if(!M_dst->ator->is_data_accessible_cpu()) eslog::error("destination matrix must be cpu-accessible\n");
     if(M_src->order != M_dst->order) eslog::error("matrix orders dont match\n");
     if(!is_uplo_equal(M_src->prop.uplo, M_dst->prop.uplo)) eslog::error("matrix uplo does not match\n");
     if(M_src->nrows != M_dst->nrows || M_src->ncols != M_dst->ncols) eslog::error("matrix sizes dont match\n");
@@ -74,12 +72,10 @@ void permute_dnx_dnx<T,I>::perform()
         if(M_src->nrows != M_src->ncols) eslog::error("uplo can be set only for square matrices\n");
 
         MatrixDenseData_new<T> tmp1;
-        tmp1.set(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
-        tmp1.alloc();
+        tmp1.set_and_alloc(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> tmp2;
-        tmp2.set(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
-        tmp2.alloc();
+        tmp2.set_and_alloc(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
 
         complete_dnx_dnx<T>::do_all(M_src, &tmp1, is_hermitian<T>(M_src->prop.symm));
         permute_dnx_dnx<T,I>::do_all(&tmp1, &tmp2, perm_rows, perm_cols);
@@ -89,8 +85,7 @@ void permute_dnx_dnx<T,I>::perform()
     else {
         if(M_src == M_dst) {
             MatrixDenseData_new<T> tmp;
-            tmp.set(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
-            tmp.alloc();
+            tmp.set_and_alloc(M_src->nrows, M_src->ncols, M_src->order, AllocatorCPU_new::get_singleton());
 
             permute_dnx_dnx<T,I>::do_all(M_src, &tmp, perm_rows, perm_cols);
             copy_dnx<T>::do_all(&tmp, M_dst, false);

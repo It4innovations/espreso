@@ -136,9 +136,6 @@ namespace kernels {
     template<typename T, typename I>
     void DCmap_scatter_new(mgm::queue & q, const VectorDenseView_new<T> & vec_cluster, MultiVectorDenseView_new<T,I> & vecs_subdomains, const MultiVectorDenseView_new<I,I> & D2C)
     {
-        if(!vec_cluster.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!vecs_subdomains.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!D2C.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
         I n_domains = vecs_subdomains.num_vectors;
         _do_DCmap_scatter_new<T,I><<< n_domains, 256, 0, q->stream >>>(vec_cluster.vals, vecs_subdomains.offsets, vecs_subdomains.vals, D2C.offsets, D2C.vals);
         CHECK(hipPeekAtLastError());
@@ -156,9 +153,6 @@ namespace kernels {
     template<typename T, typename I>
     void DCmap_gather_new(mgm::queue & q, VectorDenseView_new<T> & vec_cluster, const MultiVectorDenseView_new<T,I> & vecs_subdomains, const MultiVectorDenseView_new<I,I> & D2C)
     {
-        if(!vec_cluster.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!vecs_subdomains.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
-        if(!D2C.ator->is_data_accessible_gpu()) eslog::error("wrong allocator\n");
         I n_domains = vecs_subdomains.num_vectors;
         _do_DCmap_gather_new<T,I><<< n_domains, 256, 0, q->stream >>>(vec_cluster.vals, vecs_subdomains.offsets, vecs_subdomains.vals, D2C.offsets, D2C.vals);
         CHECK(hipPeekAtLastError());

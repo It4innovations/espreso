@@ -65,24 +65,19 @@ void herk_dnx_dny_tri<T,I>::calc_A_pattern(MatrixCsxView_new<T,I> & A_pattern)
 
     if(!mode_set) eslog::error("mode is not set\n");
     if(pattern_set) eslog::error("A pattern was already set\n");
-    if(!A_pattern.ator->is_data_accessible_cpu()) eslog::error("matrix A_pattern must be cpu-accessible\n");
 
     if(mode == blas::herk_mode::AhA) {
-        A_pivots.set(A->ncols, AllocatorCPU_new::get_singleton());
-        A_pivots.alloc();
+        A_pivots.set_and_alloc(A->ncols, AllocatorCPU_new::get_singleton());
         pivots_trails_csx<T,I>::do_all(&A_pattern, &A_pivots, 'C', 'P', 'B');
 
-        A_trails.set(A->nrows, AllocatorCPU_new::get_singleton());
-        A_trails.alloc();
+        A_trails.set_and_alloc(A->nrows, AllocatorCPU_new::get_singleton());
         pivots_trails_csx<T,I>::do_all(&A_pattern, &A_trails, 'R', 'T', 'F');
     }
     if(mode == blas::herk_mode::AAh) {
-        A_pivots.set(A->nrows, AllocatorCPU_new::get_singleton());
-        A_pivots.alloc();
+        A_pivots.set_and_alloc(A->nrows, AllocatorCPU_new::get_singleton());
         pivots_trails_csx<T,I>::do_all(&A_pattern, &A_pivots, 'R', 'P', 'B');
 
-        A_trails.set(A->ncols, AllocatorCPU_new::get_singleton());
-        A_trails.alloc();
+        A_trails.set_and_alloc(A->ncols, AllocatorCPU_new::get_singleton());
         pivots_trails_csx<T,I>::do_all(&A_pattern, &A_trails, 'C', 'T', 'F');
     }
 
@@ -126,8 +121,7 @@ void herk_dnx_dny_tri<T,I>::preprocess()
     partitioner.set_output_partition(&partition);
     partitioner.setup();
     num_chunks = partitioner.get_num_chunks();
-    partition.set(num_chunks + 1, AllocatorCPU_new::get_singleton());
-    partition.alloc();
+    partition.set_and_alloc(num_chunks + 1, AllocatorCPU_new::get_singleton());
     partitioner.perform();
 
     stacktimer::pop();
@@ -145,8 +139,6 @@ void herk_dnx_dny_tri<T,I>::perform()
     if(!preproces_called) eslog::error("preprocess was not called\n");
     if(A == nullptr) eslog::error("matrix A is not set\n");
     if(C == nullptr) eslog::error("matrix C is not set\n");
-    if(!A->ator->is_data_accessible_cpu()) eslog::error("matrix A must be cpu-accessible\n");
-    if(!C->ator->is_data_accessible_cpu()) eslog::error("matrix C must be cpu-accessible\n");
     if(C->nrows != C->ncols) eslog::error("C must be square\n");
     if(C->prop.uplo != 'U' && C->prop.uplo != 'L') eslog::error("wrong C uplo\n");
     if(A->ncols != C->ncols) eslog::error("incompatible matrices\n");

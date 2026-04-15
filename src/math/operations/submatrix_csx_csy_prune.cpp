@@ -109,22 +109,18 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     bool need_map_isi_nnz = (prune_secdary || !equal_order);
 
     VectorDenseData_new<I> map_ipi_nnz;
-    map_ipi_nnz.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_nnz.alloc();
+    map_ipi_nnz.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
 
     VectorDenseData_new<I> map_isi_nnz;
     if(need_map_isi_nnz) {
-        map_isi_nnz.set(size_secdary_sub, AllocatorCPU_new::get_singleton());
-        map_isi_nnz.alloc();
+        map_isi_nnz.set_and_alloc(size_secdary_sub, AllocatorCPU_new::get_singleton());
         std::fill_n(map_isi_nnz.vals, map_isi_nnz.size, I{0});
     }
 
     VectorDenseData_new<I> map_ipi_start;
     VectorDenseData_new<I> map_ipi_end;
-    map_ipi_start.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_end.set(size_primary_sub, AllocatorCPU_new::get_singleton());
-    map_ipi_start.alloc();
-    map_ipi_end.alloc();
+    map_ipi_start.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
+    map_ipi_end.set_and_alloc(size_primary_sub, AllocatorCPU_new::get_singleton());
 
     dst_nnz = 0;
     for(size_t ips = primary_start; ips < primary_end; ips++) {
@@ -162,8 +158,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     dst_ncols = ((dst_order == 'R') ? size_secdary_dst : size_primary_dst);
 
     {
-        map_ipp_ipi.set(size_primary_pruned, AllocatorCPU_new::get_singleton());
-        map_ipp_ipi.alloc();
+        map_ipp_ipi.set_and_alloc(size_primary_pruned, AllocatorCPU_new::get_singleton());
         size_t ipp = 0;
         for(size_t ipi = 0; ipi < size_primary_sub; ipi++) {
             if(map_ipi_nnz.vals[ipi] > 0) {
@@ -174,8 +169,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     }
 
     if(prune_secdary) {
-        map_isp_isi.set(size_secdary_pruned, AllocatorCPU_new::get_singleton());
-        map_isp_isi.alloc();
+        map_isp_isi.set_and_alloc(size_secdary_pruned, AllocatorCPU_new::get_singleton());
         size_t isp = 0;
         for(size_t isi = 0; isi < size_secdary_sub; isi++) {
             if(map_isi_nnz.vals[isi] > 0) {
@@ -185,10 +179,8 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
         }
     }
 
-    map_ipp_start.set(size_primary_pruned, AllocatorCPU_new::get_singleton());
-    map_ipp_end.set(size_primary_pruned, AllocatorCPU_new::get_singleton());
-    map_ipp_start.alloc();
-    map_ipp_end.alloc();
+    map_ipp_start.set_and_alloc(size_primary_pruned, AllocatorCPU_new::get_singleton());
+    map_ipp_end.set_and_alloc(size_primary_pruned, AllocatorCPU_new::get_singleton());
     for(size_t ipd = 0; ipd < size_primary_pruned; ipd++) {
         I ipi = map_ipp_ipi.vals[ipd];
         map_ipp_start.vals[ipd] = map_ipi_start.vals[ipi];
@@ -196,8 +188,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     }
 
     if(prune_secdary) {
-        map_isi_isp.set(size_secdary_sub, AllocatorCPU_new::get_singleton());
-        map_isi_isp.alloc();
+        map_isi_isp.set_and_alloc(size_secdary_sub, AllocatorCPU_new::get_singleton());
         std::fill_n(map_isi_isp.vals, map_isi_isp.size, I{-1});
         for(size_t isp = 0; isp < size_secdary_pruned; isp++) {
             I isi = map_isp_isi.vals[isp];
@@ -206,8 +197,7 @@ void submatrix_csx_csy_prune<T,I>::preprocess()
     }
 
     {
-        dst_ptrs.set(size_primary_dst + 1, AllocatorCPU_new::get_singleton());
-        dst_ptrs.alloc();
+        dst_ptrs.set_and_alloc(size_primary_dst + 1, AllocatorCPU_new::get_singleton());
         dst_ptrs.vals[0] = I{0};
         VectorDenseView_new<I> * map_ipdi_nnz = (equal_order ? &map_ipi_nnz : &map_isi_nnz);
         bool prune_dst_primary = (equal_order ? prune_primary : prune_secdary);

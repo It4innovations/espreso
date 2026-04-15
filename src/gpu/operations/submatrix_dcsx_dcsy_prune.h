@@ -56,13 +56,11 @@ private:
     bool called_preprocess = false;
     bool called_perform = false;
 private:
-    AllocatorWrapper_new ator_tmp_linear;
     size_t wss_tmp_perform_linear = 0;
     size_t wss_tmp_perform_overlap = 0;
     std::unique_ptr<submatrix_dcsx_dcsx_prune<T,I>> op_sub_prune;
     std::unique_ptr<convert_dcsx_dcsy<T,I>> op_convert;
     MatrixCsxData_new<T,I> M_sub_pruned;
-    AllocatorWrapper_new ator_tmp_wrapper;
 };
 
 
