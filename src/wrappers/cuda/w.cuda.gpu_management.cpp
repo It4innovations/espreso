@@ -134,14 +134,10 @@ namespace mgm {
     void * memalloc_device(size_t num_bytes)
     {
         void * ptr;
-        CHECK(cudaMalloc(&ptr, num_bytes));
-        return ptr;
-    }
-
-    void * memalloc_device_2d(size_t num_chunks, size_t bytes_per_chunk, size_t & pitch)
-    {
-        void * ptr;
-        CHECK(cudaMallocPitch(&ptr, &pitch, bytes_per_chunk, num_chunks));
+        // CHECK(cudaMalloc(&ptr, num_bytes));
+        CHECK(cudaDeviceSynchronize());
+        CHECK(cudaMallocAsync(&ptr, num_bytes, 0));
+        CHECK(cudaDeviceSynchronize());
         return ptr;
     }
 
@@ -246,28 +242,34 @@ namespace mgm {
         }, func_ptr));
     }
 
-    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    graph graph_create_capture(const std::function<void(queue&)> & f)
     {
         graph g = std::make_shared<_graph>();
 
-        CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeThreadLocal));
-        q->is_capturing = true;
-        f();
-        q->is_capturing = false;
-        CHECK(cudaStreamEndCapture(q->stream, &g->graph));
+        queue q_tmp;
+        queue_create(q_tmp);
+        CHECK(cudaStreamBeginCapture(q_tmp->stream, cudaStreamCaptureModeThreadLocal));
+        q_tmp->is_capturing = true;
+        f(q_tmp);
+        q_tmp->is_capturing = false;
+        CHECK(cudaStreamEndCapture(q_tmp->stream, &g->graph));
+        queue_destroy(q_tmp);
         CHECK(cudaGraphInstantiateWithFlags(&g->graph_exec, g->graph, 0));
 
         return g;
     }
 
-    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    void graph_update_recapture(graph & g, const std::function<void(queue&)> & f)
     {
         cudaGraph_t graph_new;
-        CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeThreadLocal));
-        q->is_capturing = true;
-        f();
-        q->is_capturing = false;
-        CHECK(cudaStreamEndCapture(q->stream, &graph_new));
+        queue q_tmp;
+        queue_create(q_tmp);
+        CHECK(cudaStreamBeginCapture(q_tmp->stream, cudaStreamCaptureModeThreadLocal));
+        q_tmp->is_capturing = true;
+        f(q_tmp);
+        q_tmp->is_capturing = false;
+        CHECK(cudaStreamEndCapture(q_tmp->stream, &graph_new));
+        queue_destroy(q_tmp);
 #if CUDART_VERSION < 12000
         cudaGraphNode_t error_node;
         cudaGraphExecUpdateResult result;

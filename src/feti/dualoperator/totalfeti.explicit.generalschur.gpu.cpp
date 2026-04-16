@@ -157,6 +157,14 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
         data.op_sc->set_sc(&data.d_F);
         data.op_sc->set_need_solve_A11(true);
         data.op_sc->preprocess_submit(queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
+
+        if(feti.configuration.gpu_use_graph) {
+            AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, data.op_sc->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
+                data.op_sc_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
+                    data.op_sc->perform_3_submit(q_tmp, &ator);
+                });
+            });
+        }
     }
     feti.gpu.glag_resource->end_usage();
     gpu::mgm::device_wait();
@@ -202,8 +210,8 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
                 if(feti.configuration.gpu_use_graph) {
                     if(!called_update) {
-                        data.op_sc_graph = graph_create_capture(queues[qi], [&](){
-                            data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                        graph_update_recapture(data.op_sc_graph, [&](gpu::mgm::queue & q_tmp){
+                            data.op_sc->perform_3_submit(q_tmp, &ators_tmp[qi]);
                         });
                     }
                     gpu::mgm::graph_submit(queues[qi], data.op_sc_graph);
@@ -266,8 +274,8 @@ void TotalFETIExplicitGeneralSchurGpu<T,I>::update(const step::Step &step)
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
                 if(feti.configuration.gpu_use_graph) {
                     if(!called_update) {
-                        data.op_sc_graph = graph_create_capture(queues[qi], [&](){
-                            data.op_sc->perform_3_submit(queues[qi], &ators_tmp[qi]);
+                        graph_update_recapture(data.op_sc_graph, [&](gpu::mgm::queue & q_tmp){
+                            data.op_sc->perform_3_submit(q_tmp, &ators_tmp[qi]);
                         });
                     }
                     gpu::mgm::graph_submit(queues[qi], data.op_sc_graph);

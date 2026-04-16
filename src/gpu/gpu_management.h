@@ -73,8 +73,6 @@ namespace mgm {
 
     void * memalloc_device(size_t num_bytes);
 
-    void * memalloc_device_2d(size_t num_chunks, size_t bytes_per_chunk, size_t & pitch);
-
     void memfree_device(void * ptr);
     
     void memalloc_device_max(void * & memory, size_t & memory_size_B, size_t max_needed);
@@ -97,9 +95,9 @@ namespace mgm {
 
     void submit_host_function(queue & q, const std::function<void(void)> & f);
 
-    graph graph_create_capture(queue & q, const std::function<void(void)> & f);
+    graph graph_create_capture(const std::function<void(queue&)> & f);
 
-    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f);
+    void graph_update_recapture(graph & g, const std::function<void(queue&)> & f);
 
     void graph_destroy(graph & gi);
 

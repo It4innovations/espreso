@@ -202,6 +202,14 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             my.op_sc_gpu->set_need_solve_A11(false);
             my.op_sc_gpu->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
 
+            if(feti.configuration.gpu_use_graph) {
+                AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, my.op_sc_gpu->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
+                    my.op_sc_gpu_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
+                        my.op_sc_gpu->perform_3_submit(q_tmp, &ator);
+                    });
+                });
+            }
+
             if(is_hermitian<T>(my.sc.prop.symm)) {
                 my.d_op_hemv = gpu::operations::hemv_ddnx<T>::make();
                 my.d_op_hemv->set_handles(feti.gpu.handles_dnblas[qi]);
@@ -274,8 +282,8 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
                 if(feti.configuration.gpu_use_graph) {
                     if(!called_update) {
-                        my.op_sc_gpu_graph = graph_create_capture(feti.gpu.queues[qi], [&](){
-                            my.op_sc_gpu->perform_3_submit(feti.gpu.queues[qi], &ators_gpu_tmp[qi]);
+                        gpu::mgm::graph_update_recapture(my.op_sc_gpu_graph, [&](gpu::mgm::queue & q_tmp){
+                            my.op_sc_gpu->perform_3_submit(q_tmp, &ators_gpu_tmp[qi]);
                         });
                     }
                     gpu::mgm::graph_submit(feti.gpu.queues[qi], my.op_sc_gpu_graph);

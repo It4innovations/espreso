@@ -194,7 +194,8 @@ void schur_hcsx_ddny<T,I>::perform_2()
 {
     stacktimer::push("schur_hcsx_ddny::perform_2");
 
-    if(called_perform != '1') eslog::error("wrong perform call sequence\n");
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+    // if(called_perform != '1') eslog::error("wrong perform call sequence\n"); // this is now users's responsibility. Segfaults will not occur, but there is nonsense data.
 
     this->internal_perform_2();
 
@@ -210,7 +211,8 @@ void schur_hcsx_ddny<T,I>::perform_3_submit(gpu::mgm::queue & q, AllocatorSingle
 {
     stacktimer::push("schur_hcsx_ddny::perform_3_submit");
 
-    if(called_perform != '2') eslog::error("wrong perform call sequence\n");
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+    // if(called_perform != '2') eslog::error("wrong perform call sequence\n"); // this is now users's responsibility. Segfaults will not occur, but there is nonsense data.
     if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
 
     this->internal_perform_3_submit(q, ator_tmp_perform);

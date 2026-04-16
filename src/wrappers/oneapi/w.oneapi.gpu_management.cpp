@@ -144,14 +144,6 @@ namespace mgm {
         return ptr;
     }
 
-    void * memalloc_device_2d(size_t num_chunks, size_t bytes_per_chunk, size_t & pitch)
-    {
-        constexpr size_t align = 512;
-        pitch = ((bytes_per_chunk - 1) / align + 1) * align;
-        size_t total_size = num_chunks * pitch;
-        return memalloc_device(total_size);
-    }
-
     void memfree_device(void * ptr)
     {
         if(ptr == nullptr) return;
@@ -236,20 +228,16 @@ namespace mgm {
         });
     }
 
-    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    graph graph_create_capture(const std::function<void(queue&)> & f)
     {
         graph g = std::make_shared<_graph>();
 
         eslog::error("not supported yet, TODO implement\n");
-        // CHECK(cudaStreamBeginCapture(q->stream, cudaStreamCaptureModeGlobal));
-        // f();
-        // CHECK(cudaStreamEndCapture(q->stream, &g->graph));
-        // CHECK(cudaGraphInstantiate(&g->graph_exec, g->graph, 0));
 
         return g;
     }
 
-    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    void graph_update_recapture(graph & g, const std::function<void(queue&)> & f)
     {
         eslog::error("not supported yet, TODO implement\n");
 

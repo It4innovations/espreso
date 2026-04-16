@@ -137,13 +137,6 @@ namespace mgm {
         return ptr;
     }
 
-    void * memalloc_device_2d(size_t num_chunks, size_t bytes_per_chunk, size_t & pitch)
-    {
-        void * ptr;
-        CHECK(hipMallocPitch(&ptr, &pitch, bytes_per_chunk, num_chunks));
-        return ptr;
-    }
-
     void memfree_device(void * ptr)
     {
         CHECK(hipFree(ptr));
@@ -247,28 +240,34 @@ namespace mgm {
         // hipLaunchHostFunc is still marked as beta in rocm-6.0.0
     }
 
-    graph graph_create_capture(queue & q, const std::function<void(void)> & f)
+    graph graph_create_capture(const std::function<void(queue&)> & f)
     {
         graph g = std::make_shared<_graph>();
 
-        CHECK(hipStreamBeginCapture(q->stream, hipStreamCaptureModeGlobal));
-        q->is_capturing = true;
-        f();
-        q->is_capturing = false;
-        CHECK(hipStreamEndCapture(q->stream, &g->graph));
+        queue q_tmp;
+        queue_create(q_tmp);
+        CHECK(hipStreamBeginCapture(q_tmp->stream, hipStreamCaptureModeGlobal));
+        q_tmp->is_capturing = true;
+        f(q_tmp);
+        q_tmp->is_capturing = false;
+        CHECK(hipStreamEndCapture(q_tmp->stream, &g->graph));
+        queue_destroy(q_tmp);
         CHECK(hipGraphInstantiateWithFlags(&g->graph_exec, g->graph, 0));
 
         return g;
     }
 
-    void graph_update_recapture(queue & q, graph & g, const std::function<void(void)> & f)
+    void graph_update_recapture(graph & g, const std::function<void(queue&)> & f)
     {
         hipGraph_t graph_new;
-        CHECK(hipStreamBeginCapture(q->stream, hipStreamCaptureModeThreadLocal));
-        q->is_capturing = true;
-        f();
-        q->is_capturing = false;
-        CHECK(hipStreamEndCapture(q->stream, &graph_new));
+        queue q_tmp;
+        queue_create(q_tmp);
+        CHECK(hipStreamBeginCapture(q_tmp->stream, hipStreamCaptureModeThreadLocal));
+        q_tmp->is_capturing = true;
+        f(q_tmp);
+        q_tmp->is_capturing = false;
+        CHECK(hipStreamEndCapture(q_tmp->stream, &graph_new));
+        queue_destroy(q_tmp);
         hipGraphExecUpdateResultInfo info;
         CHECK(hipGraphExecUpdate(&g->graph_exec, graph_new, &info));
         if(info != hipGraphExecUpdateSuccess) {
