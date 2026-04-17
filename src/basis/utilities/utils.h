@@ -8,6 +8,7 @@
 #include <complex>
 #include <algorithm>
 #include <numeric>
+#include <cstdint>
 
 namespace espreso {
 namespace utils {

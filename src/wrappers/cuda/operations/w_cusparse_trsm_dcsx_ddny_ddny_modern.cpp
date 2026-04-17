@@ -49,7 +49,7 @@ w_cusparse_trsm_dcsx_ddny_ddny<T,I>::w_cusparse_trsm_dcsx_ddny_ddny()
 template<typename T, typename I>
 w_cusparse_trsm_dcsx_ddny_ddny<T,I>::~w_cusparse_trsm_dcsx_ddny_ddny()
 {
-    if(this->called_setup) {
+    if(this->called_preprocess) {
         data->ator_persistent->free(data->ws_persistent_spsm);
 
         CHECK(cusparseDestroySpMat(data->descr_A));

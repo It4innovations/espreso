@@ -280,7 +280,7 @@ namespace mgm {
 #else
         cudaGraphExecUpdateResultInfo info;
         CHECK(cudaGraphExecUpdate(g->graph_exec, graph_new, &info));
-        if(info != cudaGraphExecUpdateSuccess) {
+        if(info.result != cudaGraphExecUpdateSuccess) {
             eslog::error("graph update failed: %d\n", info);
         }
 #endif
