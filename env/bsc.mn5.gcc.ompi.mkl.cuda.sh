@@ -69,6 +69,7 @@ export CXXFLAGS+=" -DESPRESO_STACKTIMER_ENABLE"
 if [ "${cudaversionname}" = "legacy" ]; then
     export ESPRESO_USE_CUSPARSE_LEGACY="true"
 fi
+export CUDA_SCALE_LAUNCH_QUEUES="4x"
 
 export OMP_PLACES=cores
 export OMP_PROC_BIND=close
