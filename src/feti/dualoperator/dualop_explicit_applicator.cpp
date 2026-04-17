@@ -12,6 +12,8 @@
 #include "gpu/operations/gemm_ddnx_ddny_ddnz.h"
 #include "gpu/operations/hemv_ddnx.h"
 #include "gpu/operations/gemv_ddnx.h"
+#include "gpu/operations/subvector_ddnx_ddnx_noncontig.h"
+#include "gpu/operations/supervector_ddnx_ddnx_noncontig.h"
 #include "basis/utilities/stacktimer.h"
 
 #include <numeric>
@@ -19,6 +21,16 @@
 
 
 namespace espreso {
+
+
+
+template<typename T, typename I>
+dualop_explicit_applicator<T,I>::~dualop_explicit_applicator()
+{
+    if(gpu_graph_constructed) {
+        gpu::mgm::graph_destroy(gpu_graph_apply);
+    }
+}
 
 
 
@@ -40,6 +52,7 @@ void dualop_explicit_applicator<T,I>::set_feti(FETI<T> * feti)
 
     n_dofs_cluster_interface = feti->lambdas.size;
     use_gpu = fetigpu->use_gpu;
+    gpu_use_graph = feti->configuration.gpu_use_graph;
 }
 
 
@@ -203,7 +216,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
 
     VectorDenseView_new<T> * x_cluster_to_use = (need_copy_vectors ? &x_cluster_2 : &x_cluster);
     VectorDenseView_new<T> * y_cluster_to_use = (need_copy_vectors ? &y_cluster_2 : &y_cluster);
-    
+
     if(need_copy_vectors) {
         gpu::mgm::copy_submit(fetigpu->main_q, x_cluster, x_cluster_2);
     }
@@ -257,59 +270,73 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
         }
     }
     if(apply_target == 'G') {
-        // scatter
-        gpu::kernels::DCmap_scatter_new(fetigpu->main_q, *x_cluster_to_use, xs_vec, d_D2C);
+        auto do_apply_gpu = [&](gpu::mgm::queue & q_tmp, bool run_parallel){
+            size_t wss_mv = ator_ws_gpu_tmp.get_remaining_capacity();
+            void * ws_mv = ator_ws_gpu_tmp.alloc(wss_mv);
+            std::vector<AllocatorSinglePointer_new> ators_wss_tmp = allocator_split_uniform(&ator_ws_gpu_tmp, ws_mv, wss_mv, fetigpu->n_queues);
 
-        gpu::mgm::queue_async_barrier({fetigpu->main_q}, fetigpu->queues);
+            // scatter
+            gpu::kernels::DCmap_scatter_new(q_tmp, *x_cluster_to_use, xs_vec, d_D2C);
 
-        size_t wss_mv = ator_ws_gpu_tmp.get_remaining_capacity();
-        void * ws_mv = ator_ws_gpu_tmp.alloc(wss_mv);
-        std::vector<AllocatorSinglePointer_new> ators_wss_tmp = allocator_split_uniform(&ator_ws_gpu_tmp, ws_mv, wss_mv, fetigpu->n_queues);
+            gpu::mgm::queue_async_barrier({q_tmp}, fetigpu->queues);
 
-        // apply
-        #pragma omp parallel for schedule(static,1)
-        for(size_t di = 0; di < n_domains; di++) {
-            size_t qi = di % fetigpu->n_queues;
-            gpu::mgm::queue & q = fetigpu->queues[qi];
-            gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
+            // zerofill y_cluster on device
+            gpu::mgm::memset_submit(q_tmp, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
 
-            MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
-            size_t n_dofs_interface = n_dofs_interfaces[di];
+            // apply
+            #pragma omp parallel for schedule(static,1) if(run_parallel)
+            for(size_t di = 0; di < n_domains; di++) {
+                size_t qi = di % fetigpu->n_queues;
+                gpu::mgm::queue & q = fetigpu->queues[qi];
+                gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
 
-            VectorDenseView_new<T> x_vec;
-            x_vec.set_view(n_dofs_interface, xs_vec.vals + offsets[di]);
+                MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
+                size_t n_dofs_interface = n_dofs_interfaces[di];
 
-            VectorDenseView_new<T> y_vec;
-            y_vec.set_view(n_dofs_interface, ys_vec.vals + offsets[di]);
+                VectorDenseView_new<T> x_vec;
+                x_vec.set_view(n_dofs_interface, xs_vec.vals + offsets[di]);
 
-            if(is_hermitian<T>(F_to_use->prop.symm)) {
-                std::unique_ptr<gpu::operations::hemv_ddnx<T>> op_hemv = gpu::operations::hemv_ddnx<T>::make();
-                op_hemv->set_handles(hd);
-                op_hemv->set_matrix_A(F_to_use);
-                op_hemv->set_vector_x(&x_vec);
-                op_hemv->set_vector_y(&y_vec);
-                op_hemv->set_coefficients(T{1}, T{0});
-                op_hemv->preprocess_submit(q, nullptr, nullptr);
-                op_hemv->perform_submit(q, &ators_wss_tmp[qi]);
-            } else {
-                std::unique_ptr<gpu::operations::gemv_ddnx<T>> op_gemv = gpu::operations::gemv_ddnx<T>::make();
-                op_gemv->set_handles(hd);
-                op_gemv->set_matrix_A(F_to_use);
-                op_gemv->set_vector_x(&x_vec);
-                op_gemv->set_vector_y(&y_vec);
-                op_gemv->set_coefficients(T{1}, T{0});
-                op_gemv->preprocess_submit(q, nullptr, nullptr);
-                op_gemv->perform_submit(q, &ators_wss_tmp[qi]);
+                VectorDenseView_new<T> y_vec;
+                y_vec.set_view(n_dofs_interface, ys_vec.vals + offsets[di]);
+
+                if(is_hermitian<T>(F_to_use->prop.symm)) {
+                    std::unique_ptr<gpu::operations::hemv_ddnx<T>> op_hemv = gpu::operations::hemv_ddnx<T>::make();
+                    op_hemv->set_handles(hd);
+                    op_hemv->set_matrix_A(F_to_use);
+                    op_hemv->set_vector_x(&x_vec);
+                    op_hemv->set_vector_y(&y_vec);
+                    op_hemv->set_coefficients(T{1}, T{0});
+                    op_hemv->preprocess_submit(q, nullptr, nullptr);
+                    op_hemv->perform_submit(q, &ators_wss_tmp[qi]);
+                } else {
+                    std::unique_ptr<gpu::operations::gemv_ddnx<T>> op_gemv = gpu::operations::gemv_ddnx<T>::make();
+                    op_gemv->set_handles(hd);
+                    op_gemv->set_matrix_A(F_to_use);
+                    op_gemv->set_vector_x(&x_vec);
+                    op_gemv->set_vector_y(&y_vec);
+                    op_gemv->set_coefficients(T{1}, T{0});
+                    op_gemv->preprocess_submit(q, nullptr, nullptr);
+                    op_gemv->perform_submit(q, &ators_wss_tmp[qi]);
+                }
             }
+
+            gpu::mgm::queue_async_barrier(fetigpu->queues, {q_tmp});
+
+            // gather
+            gpu::kernels::DCmap_gather_new(q_tmp, *y_cluster_to_use, ys_vec, d_D2C);
+        };
+
+        if(gpu_use_graph) {
+            if(!gpu_graph_constructed) {
+                gpu_graph_apply = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
+                    do_apply_gpu(q_tmp, false);
+                });
+                gpu_graph_constructed = true;
+            }
+            gpu::mgm::graph_submit(fetigpu->main_q, gpu_graph_apply);
+        } else {
+            do_apply_gpu(fetigpu->main_q, true);
         }
-
-        // zerofill y_cluster on device
-        gpu::mgm::memset_submit(fetigpu->main_q, y_cluster_to_use->vals, y_cluster_to_use->size * sizeof(T), 0);
-
-        gpu::mgm::queue_async_barrier(fetigpu->queues, {fetigpu->main_q});
-
-        // gather
-        gpu::kernels::DCmap_gather_new(fetigpu->main_q, *y_cluster_to_use, ys_vec, d_D2C);
     }
 
     if(!timers_inner) stacktimer::enable();

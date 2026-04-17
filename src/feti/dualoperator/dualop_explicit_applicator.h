@@ -25,7 +25,7 @@ public:
     dualop_explicit_applicator(dualop_explicit_applicator &&) = delete;
     dualop_explicit_applicator & operator=(const dualop_explicit_applicator &) = delete;
     dualop_explicit_applicator & operator=(dualop_explicit_applicator &&) = delete;
-    ~dualop_explicit_applicator() = default;
+    ~dualop_explicit_applicator();
 public:
     void set_config(bool wait_intermediate_, bool timers_inner_);
     void set_feti(FETI<T> * feti);
@@ -52,7 +52,10 @@ private:
     std::vector<MatrixDenseData_new<T>> Fs_2;
     MultiVectorDenseData_new<T,I> xs_vec;
     MultiVectorDenseData_new<T,I> ys_vec;
+    gpu::mgm::graph gpu_graph_apply;
     bool use_gpu = false;
+    bool gpu_use_graph = false;
+    bool gpu_graph_constructed = false;
     bool wait_intermediate = false;
     bool timers_inner = false;
     char apply_target = '_';
