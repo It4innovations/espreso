@@ -3,6 +3,7 @@
 #define SRC_WRAPPERS_ROCM_OPERATIONS_W_ROCM_SUBMATRIX_DCSX_DDNY_H
 
 #include "gpu/operations/submatrix_dcsx_ddny.h"
+#include "math/primitives_new/vector_dense_data_new.h"
 
 
 
@@ -33,6 +34,9 @@ protected:
 protected:
     void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
     void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
+private:
+    VectorDenseData_new<I> map_ipi_start;
+    VectorDenseData_new<I> map_ipi_end;
 };
 
 

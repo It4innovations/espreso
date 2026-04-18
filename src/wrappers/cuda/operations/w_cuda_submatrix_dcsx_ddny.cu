@@ -11,34 +11,68 @@ namespace espreso {
 namespace gpu {
 namespace operations {
 
-// TODO: do some preprocessing to find start and end indexes of each row
-//       so I dont have to scan the whole row only to extract a section of it
+
+
+template<typename T, typename I>
+__global__
+static void calc_start_end_ptrs(I * src_ptrs, I * src_idxs, I * start_ptrs, I * end_ptrs, size_t start_primary, size_t start_secdary, size_t end_secdary)
+{
+    I prim_dst = gridDim.x - blockIdx.x - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that cuda executes them first
+    I prim_src = prim_dst + start_primary;
+
+    I start = src_ptrs[prim_src];
+    I end = src_ptrs[prim_src+1];
+    if(threadIdx.x == 0) {
+        start_ptrs[prim_dst] = start;
+        end_ptrs[prim_dst] = end;
+    }
+    __syncthreads();
+    for(I i = start + threadIdx.x; i < end-1; i += blockDim.x) {
+        I secdary_curr = src_idxs[i];
+        I secdary_next = src_idxs[i+1];
+        if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
+            start_ptrs[prim_dst] = i+1;
+        }
+        if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
+            end_ptrs[prim_dst] = i+1;
+        }
+    }
+    __syncthreads();
+    if(threadIdx.x == 0) {
+        if(start != end) {
+            if(end_secdary <= src_idxs[start]) {
+                end_ptrs[prim_dst] = start;
+            }
+            if(start_secdary > src_idxs[end-1]) {
+                start_ptrs[prim_dst] = end;
+            }
+        }
+    }
+}
 
 
 
 template<typename T, typename I, bool SAME_ORDER>
 __global__
-static void submatrix_csx_dny_vals(I * src_ptrs, I * src_idxs, T * src_vals, T * dst_vals, I dst_ld, I src_primary_start, I src_secdary_start, I src_secdary_end)
+static void submatrix_csx_dny_vals(I * start_ptrs, I * end_ptrs, I * src_idxs, T * src_vals, T * dst_vals, I dst_ld, I src_primary_start, I src_secdary_start)
 {
-    I ipd = blockIdx.x;
-    I ips = ipd + src_primary_start;
-    I start = src_ptrs[ips];
-    I end = src_ptrs[ips+1];
+    I ipi = blockIdx.x;
+    I ips = ipi + src_primary_start;
+    I start = start_ptrs[ipi];
+    I end = end_ptrs[ipi];
     for(I i = start + threadIdx.x; i < end; i += blockDim.x) {
         I iss = src_idxs[i];
-        if(iss < src_secdary_start) {
-            continue;
-        }
-        if(iss >= src_secdary_end) {
-            break;
-        }
-        I isd = iss - src_secdary_start;
+        I isi = iss - src_secdary_start;
         T val = src_vals[i];
         if constexpr(SAME_ORDER) {
+            I ipd = ipi;
+            I isd = isi;
             dst_vals[ipd * dst_ld + isd] = val;
         }
         else {
-            dst_vals[isd * dst_ld + ipd] = val;
+            I ipd = isi;
+            I isd = ipi;
+            dst_vals[ipd * dst_ld + isd] = val;
         }
     }
 }
@@ -46,8 +80,19 @@ static void submatrix_csx_dny_vals(I * src_ptrs, I * src_idxs, T * src_vals, T *
 
 
 template<typename T, typename I>
-void w_cuda_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & /*q*/, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_cuda_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
+    size_t size_primary_sub = primary_end - primary_start;
+    size_t size_secdary_sub = secdary_end - secdary_start;
+
+    map_ipi_start.set_and_alloc(size_primary_sub, ator_persistent);
+    map_ipi_end.set_and_alloc(size_primary_sub, ator_persistent);
+
+    if(size_primary_sub != 0) {
+        calc_start_end_ptrs<T,I><<<size_primary_sub,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end);
+        CHECK(cudaPeekAtLastError());
+    }
+
     wss_tmp_perform = 0;
 }
 
@@ -65,11 +110,11 @@ void w_cuda_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & 
     size_t sub_size_primary = primary_end - primary_start;
 
     if(M_src->order == M_dst->order) {
-        submatrix_csx_dny_vals<T,I,true><<<sub_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
+        submatrix_csx_dny_vals<T,I,true><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start);
         CHECK(cudaPeekAtLastError());
     }
     else {
-        submatrix_csx_dny_vals<T,I,false><<<sub_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start, secdary_end);
+        submatrix_csx_dny_vals<T,I,false><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start);
         CHECK(cudaPeekAtLastError());
     }
 }
