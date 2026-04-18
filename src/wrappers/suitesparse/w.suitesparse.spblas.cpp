@@ -190,14 +190,14 @@ void mm(MatrixCsxView_new<T,I> & A, MatrixDenseView_new<T> & B, MatrixDenseView_
     if(stage == 'C') { // Compute
         if(B.order != 'C') {
             MatrixDenseData_new<T> B2;
-            B2.ator_tmp_arena(B.nrows, B.ncols, 'C', AllocatorCPU_new::get_singleton());
+            B2.set_and_alloc(B.nrows, B.ncols, 'C', AllocatorCPU_new::get_singleton());
             math::operations::convert_dnx_dny<T>::do_all(&B, &B2, false);
             mm<T,I>(A, B2, C, alpha, beta, handle, stage);
             return;
         }
         if(C.order != 'C') {
             MatrixDenseData_new<T> C2;
-            C2.ator_tmp_arena(C.nrows, C.ncols, 'C', AllocatorCPU_new::get_singleton());
+            C2.set_and_alloc(C.nrows, C.ncols, 'C', AllocatorCPU_new::get_singleton());
             if(beta != T{0}) math::operations::convert_dnx_dny<T>::do_all(&C, &C2, false);
             mm<T,I>(A, B, C2, alpha, beta, handle, stage);
             math::operations::convert_dnx_dny<T>::do_all(&C2, &C, false);
