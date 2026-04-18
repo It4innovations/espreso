@@ -121,20 +121,36 @@ void gradually_limited_async_gpu_allocator_resource::no_more_allocations_in_queu
 
 size_t gradually_limited_async_gpu_allocator_resource::calc_allowed_nqueues()
 {
+    if(mem_alloced_persistent >= mem_limit_hard) {
+        if(mem_alloced_sum_of_max == 0) {
+            return nqueues;
+        }
+        if(nqueues_only_free == 0) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
     size_t mem_limit_hard_actual = mem_limit_hard - mem_alloced_persistent;
     size_t mem_limit_soft_actual = (mem_limit_hard_actual * mem_limit_soft_percent_of_hard) / 100;
     if(mem_alloced_sum_of_max <= mem_limit_soft_actual) {
         return nqueues;
     }
+    size_t diff_soft_hard_limit = mem_limit_hard_actual - mem_limit_soft_actual;
     size_t mem_over_soft = mem_alloced_sum_of_max - mem_limit_soft_actual;
-    double over_fill_ratio = (double)mem_over_soft / mem_limit_hard_actual;
+    if(mem_over_soft >= diff_soft_hard_limit) {
+        if(nqueues_only_free == 0) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+    double over_fill_ratio = (double)mem_over_soft / diff_soft_hard_limit;
     double over_free_ratio = 1 - over_fill_ratio;
     double allow_nqueues_double = over_free_ratio * nqueues;
     size_t allow_nqueues = (size_t)allow_nqueues_double;
     if(nqueues_only_free == 0) {
         allow_nqueues = std::max(size_t{1}, allow_nqueues);
-    } else {
-        allow_nqueues = std::max(size_t{0}, allow_nqueues);
     }
     return allow_nqueues;
 }
