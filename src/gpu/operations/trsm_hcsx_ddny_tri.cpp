@@ -218,12 +218,12 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
             if(info::mesh->dimension == 2 && cfg.strategy == 'G') chunk_size = 1000; // not tested
             if(info::mesh->dimension == 2 && cfg.strategy == 'F') chunk_size = 1000;
             if(info::mesh->dimension == 2 && cfg.strategy == 'R') chunk_size = 1000; // not tested
-            if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 500; // not tested
+            if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 200;
             if(info::mesh->dimension == 3 && cfg.strategy == 'F') chunk_size = 500;
             if(info::mesh->dimension == 3 && cfg.strategy == 'R') chunk_size = 1000;
         }
 
-        int chunk_count = utils::replace_if_zero(ecf.partition.chunk_count, 1); // not tested
+        int chunk_count = utils::replace_if_zero(ecf.partition.chunk_count, 20); // not tested
 
         if(partition_strategy == 'S') cfg.partition.parameter = -chunk_size;
         if(partition_strategy == 'C') cfg.partition.parameter = chunk_count;

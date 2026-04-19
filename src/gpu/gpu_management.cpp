@@ -153,7 +153,7 @@ namespace mgm {
 
     void submit_host_function(queue & /*q*/, const std::function<void(void)> & /*f*/) {}
 
-    graph graph_create_capture(const std::function<void(queue&)> & /*f*/) {}
+    graph graph_create_capture(const std::function<void(queue&)> & /*f*/) { eslog::error("calling empty GPU wrapper.\n"); }
 
     void graph_update_recapture(graph & /*g*/, const std::function<void(queue&)> & /*f*/) {}
 
@@ -161,7 +161,7 @@ namespace mgm {
 
     void graph_submit(queue & /*q*/, graph & /*g*/) {}
 
-    bool queue_is_graph_capturing(queue & /*q*/) {}
+    bool queue_is_graph_capturing(queue & /*q*/) { eslog::error("calling empty GPU wrapper.\n"); }
 
     template<typename T>
     void copy_submit(queue & /*q*/, T * /*dst*/, T const * /*src*/, size_t /*num_elements*/) {}
