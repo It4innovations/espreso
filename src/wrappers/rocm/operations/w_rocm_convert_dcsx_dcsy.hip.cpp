@@ -87,12 +87,12 @@ struct w_rocm_convert_dcsx_dcsy_data
 
 
 template<typename T, typename I>
-w_rocm_convert_dcsx_dcsy<T,I>::w_rocm_convert_dcsx_dcsy() = default;
+w_rocm_convert_dcsx_dcsy<T,I>::w_rocm_convert_dcsx_dcsy() {}
 
 
 
 template<typename T, typename I>
-w_rocm_convert_dcsx_dcsy<T,I>::~w_rocm_convert_dcsx_dcsy() = default;
+w_rocm_convert_dcsx_dcsy<T,I>::~w_rocm_convert_dcsx_dcsy() {}
 
 
 
@@ -129,7 +129,7 @@ void w_rocm_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & q,
     int gpu_idx = -1;
     CHECK(hipGetDevice(&gpu_idx));
     int smcount = -1;
-    CHECK(hipDeviceGetAttribute(&smcount, hipDevAttrMultiProcessorCount, gpu_idx));
+    CHECK(hipDeviceGetAttribute(&smcount, hipDeviceAttributeMultiprocessorCount, gpu_idx));
 
     {
         VectorDenseView_new<I> & linear = data->tmp_vec_1;

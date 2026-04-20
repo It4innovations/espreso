@@ -46,6 +46,54 @@ public:
         return vals[offsets[idx_outer] + idx_inner];
     }
     // cannot have get_vector_view(i), because offsets might be in GPU memory which is inaccessible, and I need to offsets to get the size of i-th vector
+    void print(const char * name = "", char method = 'A')
+    {
+        if constexpr(utils::is_real<T>()) {
+            eslog::info("MultiVectorDense %s, size %lld, num_vectors %lld\n", name, size, num_vectors);
+            if(method == 'A') {
+                eslog::info("offsets: ");
+                for(size_t i = 0; i <= num_vectors; i++) eslog::info("%lld ", (long long)offsets[i]);
+                eslog::info("\n");
+                eslog::info("vals: ");
+                for(size_t i = 0; i < size; i++) {
+                    if constexpr(std::is_floating_point_v<T>) {
+                        double v = (double)vals[i];
+                        char str[100];
+                        snprintf(str, sizeof(str), "%+11.3e", v);
+                        if(strstr(str, "nan") != nullptr) eslog::info("   nan      ");
+                        else if(strstr(str, "inf") != nullptr) eslog::info("  %cinf      ", v > 0 ? '+' : '-');
+                        else if(v == 0) eslog::info("   0        ");
+                        else eslog::info(" %+11.3e", v);
+                    }
+                if constexpr(std::is_integral_v<T>) {
+                    long long v = (long long)vals[i];
+                    eslog::info(" %+11lld", v);
+                }
+                }
+                eslog::info("\n");
+            }
+            if(method == 'S') {
+                for(size_t i = 0; i < num_vectors; i++) {
+                    I start = offsets[i];
+                    I end = offsets[i+1];
+                    eslog::info("subvector %3zu, %6lld -> %6lld:", i, (long long)start, (long long)end);
+                    for(I j = start; j < end; j++) {
+                        double v = (double)vals[j];
+                        char str[100];
+                        snprintf(str, sizeof(str), "%+11.3e", v);
+                        if(strstr(str, "nan") != nullptr) eslog::info("   nan      ");
+                        else if(strstr(str, "inf") != nullptr) eslog::info("  %cinf      ", v > 0 ? '+' : '-');
+                        else if(v == 0) eslog::info("   0        ");
+                        else eslog::info(" %+11.3e", v);
+                    }
+                    eslog::info("\n");
+                }
+            }
+        }
+        if constexpr(utils::is_complex<T>()) {
+            eslog::error("print not supported for complex types\n");
+        }
+    }
 };
 
 

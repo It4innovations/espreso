@@ -8,6 +8,7 @@
 #include "math/primitives_new/allocator_new.h"
 #include "wrappers/rocm/common_rocm_mgm.h"
 #include "esinfo/eslog.hpp"
+#include "basis/utilities/utils.h"
 
 
 
@@ -47,9 +48,10 @@ namespace dnblas {
 
         size_t wss = 0;
         CHECK(rocblas_set_stream(h->h, q->stream));
-        CHECK(rocblas_start_device_memory_size_query(handle_dnblas->h));
+        CHECK(rocblas_start_device_memory_size_query(h->h));
         f();
-        CHECK(rocblas_stop_device_memory_size_query(handle_dnblas->h, &wss));
+        CHECK(rocblas_stop_device_memory_size_query(h->h, &wss));
+        wss = utils::round_up(wss, gpu::mgm::get_natural_pitch_align());
         return wss;
     }
 

@@ -316,7 +316,7 @@ void submatrix_csx_csy_prune<T,I>::perform_same_order()
     size_t size_primary_pruned = map_ipp_ipi.size;
     size_t secdary_start = ((M_src->order == 'R') ? col_start : row_start);
 
-    auto iss_to_isd = [secdary_start, &map_isi_isp=map_isi_isp](I iss){
+    auto iss_to_isd = [&](I iss){
         I isi = iss - secdary_start;
         I isd;
         if constexpr(PRUNE_SECDARY) {

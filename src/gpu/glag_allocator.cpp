@@ -85,7 +85,7 @@ void gradually_limited_async_gpu_allocator_resource::no_more_allocations_in_queu
         cvs[qid_to_enable].notify_all();
     }
 
-    gpu::mgm::submit_host_function(queues[qid], [&,qid](){
+    gpu::mgm::submit_host_function(queues[qid], [&](){
         size_t qid_to_enable = std::numeric_limits<size_t>::max();
         {
             std::unique_lock<std::mutex> lock(mtx);

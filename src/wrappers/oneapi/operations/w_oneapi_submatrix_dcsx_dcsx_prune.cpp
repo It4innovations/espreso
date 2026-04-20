@@ -438,9 +438,9 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_perform_submit(gpu::mgm::
 {
     gpu::mgm::template copy_submit<I>(q, M_dst->ptrs, dst_ptrs.vals, prn_size_primary + 1);
 
-    if(size_primary_sub > 0) {
+    if(prn_size_primary > 0) {
         size_t group_size = 256;
-        size_t group_count = size_primary_sub;
+        size_t group_count = prn_size_primary;
         sycl::nd_range<1> range(group_count, group_size);
         q->q.parallel_for(range, calc_dst_idxs_vals<T,I>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
     }

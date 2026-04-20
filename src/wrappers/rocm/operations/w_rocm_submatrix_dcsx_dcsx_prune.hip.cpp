@@ -175,10 +175,10 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
     size_t size_secdary_sub = secdary_end - secdary_start;
 
     VectorDenseData_new<I> map_ipi_start;
-    map_ipi_start.ator_tmp_arena(size_primary_sub, ator_tmp_preprocess);
+    map_ipi_start.set_and_alloc(size_primary_sub, ator_tmp_preprocess);
 
     VectorDenseData_new<I> map_ipi_end;
-    map_ipi_end.ator_tmp_arena(size_primary_sub, ator_tmp_preprocess);
+    map_ipi_end.set_and_alloc(size_primary_sub, ator_tmp_preprocess);
 
     if(size_primary_sub > 0) {
         calc_start_end_ptrs<T,I><<<size_primary_sub,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end);
@@ -188,13 +188,13 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
     prn_size_primary = size_primary_sub;
     if(prune_primary) {
         VectorDenseData_new<I> nonempty_interm_primary;
-        nonempty_interm_primary.ator_tmp_arena(size_primary_sub + 1, ator_tmp_preprocess);
+        nonempty_interm_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
         mark_nonempty_primary<I><<<16,256,0,q->stream>>>(size_primary_sub, map_ipi_start.vals, map_ipi_end.vals, nonempty_interm_primary.vals);
         CHECK(hipPeekAtLastError());
 
         VectorDenseData_new<I> preceeding_nonempty_primary;
-        preceeding_nonempty_primary.ator_tmp_arena(size_primary_sub + 1, ator_tmp_preprocess);
+        preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
         {
             size_t wss_tmp_scan = 0;
@@ -209,7 +209,7 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         gpu::mgm::queue_wait(q);
         prn_size_primary = prn_size_primary_tmp;
 
-        map_ipd_ipi.ator_tmp_arena(prn_size_primary, ator_persistent);
+        map_ipd_ipi.set_and_alloc(prn_size_primary, ator_persistent);
 
         calc_map_ixd_ixi<I><<<16,256,0,q->stream>>>(preceeding_nonempty_primary.vals, map_ipd_ipi.vals, nonempty_interm_primary.vals, size_primary_sub);
         CHECK(hipPeekAtLastError());
@@ -217,9 +217,9 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         nonempty_interm_primary.free();
         preceeding_nonempty_primary.free();
 
-        map_ipd_start.ator_tmp_arena(prn_size_primary, ator_persistent);
+        map_ipd_start.set_and_alloc(prn_size_primary, ator_persistent);
 
-        map_ipd_end.ator_tmp_arena(prn_size_primary, ator_persistent);
+        map_ipd_end.set_and_alloc(prn_size_primary, ator_persistent);
 
         do_map<I,I><<<4,256,0,q->stream>>>(map_ipi_start.vals, map_ipd_start.vals, map_ipd_ipi.vals, prn_size_primary);
         CHECK(hipPeekAtLastError());
@@ -230,9 +230,9 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         map_ipi_start.free();
         map_ipi_end.free();
     } else {
-        map_ipd_start.ator_tmp_arena(size_primary_sub, ator_persistent);
+        map_ipd_start.set_and_alloc(size_primary_sub, ator_persistent);
 
-        map_ipd_end.ator_tmp_arena(size_primary_sub, ator_persistent);
+        map_ipd_end.set_and_alloc(size_primary_sub, ator_persistent);
 
         gpu::mgm::copy_submit(q, map_ipi_start, map_ipd_start);
         gpu::mgm::copy_submit(q, map_ipi_end, map_ipd_end);
@@ -244,7 +244,7 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
     prn_size_secdary = size_secdary_sub;
     if(prune_secdary) {
         VectorDenseData_new<I> nonempty_interm_secdary;
-        nonempty_interm_secdary.ator_tmp_arena(size_secdary_sub + 1, ator_tmp_preprocess);
+        nonempty_interm_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
         gpu::mgm::memset_submit(q, nonempty_interm_secdary.vals, nonempty_interm_secdary.size * sizeof(I), 0);
 
@@ -254,7 +254,7 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         }
 
         VectorDenseData_new<I> preceeding_nonempty_secdary;
-        preceeding_nonempty_secdary.ator_tmp_arena(size_secdary_sub + 1, ator_tmp_preprocess);
+        preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
         {
             size_t wss_tmp_scan = 0;
@@ -269,7 +269,7 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         gpu::mgm::queue_wait(q);
         prn_size_secdary = prn_size_secdary_tmp;
 
-        map_isd_isi.ator_tmp_arena(prn_size_secdary, ator_persistent);
+        map_isd_isi.set_and_alloc(prn_size_secdary, ator_persistent);
 
         calc_map_ixd_ixi<I><<<4,256,0,q->stream>>>(preceeding_nonempty_secdary.vals, map_isd_isi.vals, nonempty_interm_secdary.vals, size_secdary_sub);
         CHECK(hipPeekAtLastError());
@@ -277,13 +277,13 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         nonempty_interm_secdary.free();
         preceeding_nonempty_secdary.free();
 
-        map_isi_isd.ator_tmp_arena(size_secdary_sub, ator_persistent);
+        map_isi_isd.set_and_alloc(size_secdary_sub, ator_persistent);
 
         inverse_map<I><<<4,256,0,q->stream>>>(map_isd_isi.vals, map_isi_isd.vals, prn_size_secdary);
         CHECK(hipPeekAtLastError());
     }
 
-    dst_ptrs.ator_tmp_arena(prn_size_primary + 1, ator_persistent);
+    dst_ptrs.set_and_alloc(prn_size_primary + 1, ator_persistent);
 
     calc_nnz_per_prim<I><<<4,256,0,q->stream>>>(map_ipd_start.vals, map_ipd_end.vals, dst_ptrs.vals, prn_size_primary);
     CHECK(hipPeekAtLastError());
@@ -311,8 +311,8 @@ void w_rocm_submatrix_dcsx_dcsx_prune<T,I>::internal_perform_submit(gpu::mgm::qu
 {
     gpu::mgm::template copy_submit<I>(q, M_dst->ptrs, dst_ptrs.vals, prn_size_primary + 1);
 
-    if(size_primary_sub > 0) {
-        calc_dst_idxs_vals<T,I><<<size_primary_sub,256,0,q->stream>>>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
+    if(prn_size_primary > 0) {
+        calc_dst_idxs_vals<T,I><<<prn_size_primary,256,0,q->stream>>>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
         CHECK(hipPeekAtLastError());
     }
 }

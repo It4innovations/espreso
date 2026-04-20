@@ -4,18 +4,10 @@
 
 #include "gpu/gpu_dnblas.h"
 #include "common_rocm_mgm.h"
+#include "common_rocblas.h"
 #include "basis/utilities/utils.h"
 
 #include <rocblas/rocblas.h>
-
-
-
-inline void _check(rocblas_status status, const char *file, int line)
-{
-    if (status != rocblas_status_success && status != rocblas_status_size_unchanged && status != rocblas_status_size_increased) {
-        espreso::eslog::error("ROCBLAS Error %d. In file '%s' on line %d\n", status, file, line);
-    }
-}
 
 
 
@@ -25,11 +17,6 @@ namespace dnblas {
 
     namespace
     {
-        template<typename T> struct cpp_to_rocblas_type { using type = T; };
-        template<> struct cpp_to_rocblas_type<std::complex<float>> { using type = rocblas_float_complex ; };
-        template<> struct cpp_to_rocblas_type<std::complex<double>> { using type = rocblas_double_complex ; };
-        template<typename T> using cpp_to_rocblas_type_t = typename cpp_to_rocblas_type<T>::type;
-
         template<typename T>
         static rocblas_status _my_blas_xtrsv(rocblas_handle handle, rocblas_fill uplo, rocblas_operation transA, rocblas_diagonal diag, rocblas_int m, const T *A, rocblas_int lda, T *x, rocblas_int incx)
         {
@@ -131,11 +118,6 @@ namespace dnblas {
         }
     }
 
-    struct _handle
-    {
-        rocblas_handle h;
-    };
-
     void init_library(mgm::queue & q)
     {
         int size = 100;
@@ -156,6 +138,7 @@ namespace dnblas {
         h = std::make_shared<_handle>();
         CHECK(rocblas_create_handle(&h->h));
         CHECK(rocblas_set_stream(h->h, q->stream));
+        CHECK(rocblas_set_workspace(h->h, nullptr, 0));
     }
 
     void handle_destroy(handle & h)

@@ -78,21 +78,18 @@ struct submatrix_csx_dny_vals
     T * src_vals;
     T * dst_vals;
     I dst_ld;
-    I src_primary_start;
     I src_secdary_start;
-    submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_primary_start_, I src_secdary_start_)
+    submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_secdary_start_)
         : start_ptrs(start_ptrs_)
         , end_ptrs(end_ptrs_)
         , src_idxs(src_idxs_)
         , src_vals(src_vals_)
         , dst_vals(dst_vals_)
         , dst_ld(dst_ld_)
-        , src_primary_start(src_primary_start_)
         , src_secdary_start(src_secdary_start_)
     {}
     void operator()(sycl::nd_item<1> item) const {
         I ipi = item.get_group_linear_id();
-        I ips = ipi + src_primary_start;
         I start = start_ptrs[ipi];
         I end = end_ptrs[ipi];
         for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
@@ -119,7 +116,7 @@ template<typename T, typename I>
 void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
     size_t size_primary_sub = primary_end - primary_start;
-    size_t size_secdary_sub = secdary_end - secdary_start;
+    // size_t size_secdary_sub = secdary_end - secdary_start;
 
     map_ipi_start.set_and_alloc(size_primary_sub, ator_persistent);
     map_ipi_end.set_and_alloc(size_primary_sub, ator_persistent);
@@ -151,10 +148,10 @@ void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue 
     size_t group_count = size_primary_sub;
     sycl::nd_range<1> range(group_count * group_size, group_size);
     if(M_src->order == M_dst->order) {
-        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,true>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start));
+        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,true>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
     }
     else {
-        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,false>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start));
+        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,false>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
     }
 }
 

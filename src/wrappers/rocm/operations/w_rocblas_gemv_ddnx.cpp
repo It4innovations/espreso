@@ -48,14 +48,14 @@ template<typename T>
 void w_rocblas_gemv_ddnx<T>::do_call(gpu::mgm::queue & q, char /*stage*/)
 {
     using U = cpp_to_rocblas_type_t<T>;
-    rocblas_operation_t op_A = ((A->order == 'C') ? rocblas_operation_none : rocblas_operation_transpose);
+    rocblas_operation op_A = ((A->order == 'C') ? rocblas_operation_none : rocblas_operation_transpose);
     size_t m = y->size;
     size_t n = x->size;
 
-    if constexpr(std::is_same_v<T,float>)                CHECK(rocblas_sgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)C->vals, 1));
-    if constexpr(std::is_same_v<T,double>)               CHECK(rocblas_dgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)C->vals, 1));
-    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(rocblas_cgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)C->vals, 1));
-    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(rocblas_zgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)C->vals, 1));
+    if constexpr(std::is_same_v<T,float>)                CHECK(rocblas_sgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,double>)               CHECK(rocblas_dgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(rocblas_cgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(rocblas_zgemv(handle_dnblas->h, op_A, m, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
 }
 
 

@@ -14,10 +14,17 @@ random_choice() {
 
 
 
-seed="$(date +%s)"
-if [ "$#" -ge 1 ]
+if [ "$#" == 0 ]
 then
-    seed="${1}"
+    echo "need to provide machine name as argument"
+    return
+fi
+machine="${1}"
+
+seed="$(date +%s)"
+if [ "$#" -ge 2 ]
+then
+    seed="${2}"
 fi
 echo "Seeding RNG with ${seed}"
 RANDOM="${seed}"
@@ -236,17 +243,30 @@ export ESPRESO_ECF_ELEMENT_TYPE=TETRA4
 export ESPRESO_ECF_DOMAINS_XYZ=4
 export ESPRESO_ECF_ELEMENTS_XYZ=10
 
-export ESPRESO_ECF_TIMERS_OUTER="false"
+export ESPRESO_ECF_TIMERS_OUTER="true"
 export ESPRESO_ECF_TIMERS_INNER="false"
+
+
+
+run_espreso() {
+    if [ "${machine}" == "karolina" ]; then
+        mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
+    elif [ "${machine}" == "lumi" ]; then
+        srun -n 1 ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
+    else
+        echo "wrong machine name" >&2
+        return 1
+    fi
+}
+
+
+
+run_espreso | tee out_run_espreso.txt
 
 
 
 if [ "${ESPRESO_ECF_FETI_PROJECTOR}" == "ORTHOGONAL" ] && [ "${ESPRESO_ECF_DOMAINS_XYZ}" == "4" ] && [ "${ESPRESO_ECF_ELEMENTS_XYZ}" == 10 ] && [ "${ESPRESO_ECF_ELEMENT_TYPE}" == "TETRA4" ]
 then
-    mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf > out2.txt
-
-    cat out2.txt
-
     if [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
         my_expected_iterations=14
     elif [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
@@ -257,11 +277,10 @@ then
         my_expected_iterations="47\|48\|49"
     fi
 
-    grep "ITERATIONS TOTAL" out2.txt | grep "${my_expected_iterations}" >/dev/null
-else
-    mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
+    grep "ITERATIONS TOTAL" out_run_espreso.txt | grep "${my_expected_iterations}" >/dev/null
 fi
 
 
 
-# while ./tests/feti_gpu_fuzzing/random.sh > out.txt; do date; done
+# while ./tests/feti_gpu_fuzzing/random.sh karolina > out.txt; do date; done
+# while ./tests/feti_gpu_fuzzing/random.sh lumi > out.txt; do date; done

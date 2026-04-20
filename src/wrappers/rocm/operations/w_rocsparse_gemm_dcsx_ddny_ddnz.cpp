@@ -35,7 +35,7 @@ w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::w_rocsparse_gemm_dcsx_ddny_ddnz() {}
 template<typename T, typename I>
 w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::~w_rocsparse_gemm_dcsx_ddny_ddnz()
 {
-    if(this->called_setup) {
+    if(this->called_preprocess) {
         data->ator_persistent->free(data->ws_persistent_spmm);
 
         CHECK(rocsparse_destroy_spmat_descr(data->descr_A));

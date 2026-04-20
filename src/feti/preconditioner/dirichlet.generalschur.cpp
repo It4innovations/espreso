@@ -80,7 +80,6 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
 
         stacktimer::info("subdomain %zu", di);
@@ -127,6 +126,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         my.apply_w.set_and_alloc(my.n_dofs_surface, ator_wz);
         my.apply_z.set_and_alloc(my.n_dofs_surface, ator_wz);
         if(assemble_apply_where == 'G') {
+            size_t qi = di % feti.gpu.queues.size();
             my.apply_w_gpu.set_and_alloc(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
             my.apply_z_gpu.set_and_alloc(my.n_dofs_surface, feti.gpu.ators_persistent[qi].get());
         }
@@ -142,9 +142,8 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         }
         std::sort(domain_idxs_sorted_by_sc_size_desc.rbegin(), domain_idxs_sorted_by_sc_size_desc.rend(), [&](size_t dl, size_t dr){ return domain_data[dl].n_dofs_surface < domain_data[dr].n_dofs_surface; });
         for(size_t i = 0; i < n_domains; i++) {
-            size_t qi = i % feti.gpu.queues.size();
-            Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[qi].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
             size_t di = domain_idxs_sorted_by_sc_size_desc[i];
+            Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[di % feti.gpu.queues.size()].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
             size_t di_bigger = domain_idxs_sorted_by_sc_size_desc[(i / 2) * 2];
             size_t allocated_sc_index = i / 2;
             MatrixDenseData_new<T> & sc_allocd = sc_allocated[allocated_sc_index];
@@ -167,8 +166,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
     else {
         sc_allocated.resize(n_domains);
         for(size_t di = 0; di < n_domains; di++) {
-            size_t qi = di % feti.gpu.queues.size();
-            Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[qi].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
+            Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[di % feti.gpu.queues.size()].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
             per_domain_data & my = domain_data[di];
             sc_allocated[di].set_and_alloc(my.n_dofs_surface, my.n_dofs_surface, cfg.order_sc, ator_sc);
             my.sc = sc_allocated[di].get_submatrix_view(0, my.sc.nrows, 0, my.sc.ncols);
@@ -178,7 +176,6 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % feti.gpu.queues.size();
         per_domain_data & my = domain_data[di];
 
         stacktimer::info("subdomain %zu", di);
@@ -192,6 +189,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             my.op_sc->preprocess();
         }
         if(assemble_apply_where == 'G') {
+            size_t qi = di % feti.gpu.queues.size();
             AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
 
             my.op_sc_gpu = gpu::operations::schur_hcsx_ddny<T,I>::make(cfg.schur_impl_gpu);
@@ -202,7 +200,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             my.op_sc_gpu->set_need_solve_A11(false);
             my.op_sc_gpu->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
 
-            if(feti.configuration.gpu_use_graph) {
+            if(feti.configuration.gpu_use_graph && (gpu::mgm::get_implementation() != gpu::mgm::gpu_wrapper_impl::ROCM)) {
                 AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, my.op_sc_gpu->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
                     my.op_sc_gpu_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
                         my.op_sc_gpu->perform_3_submit(q_tmp, &ator);
@@ -230,6 +228,24 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
+    if((assemble_apply_where == 'G') && feti.configuration.gpu_use_graph && (gpu::mgm::get_implementation() == gpu::mgm::gpu_wrapper_impl::ROCM)) {
+        // HIP/ROCm has issues with capturing and hipFreeAsync and hipHostMalloc
+        // so I cannot mix capture with preprocess (because hipHostMalloc) and cannot run in parallel (because hipFreeAsync from another domain's glag)
+        stacktimer::push("graph capture special for ROCm");
+        if(!cfg.inner_timers) stacktimer::disable();
+        for(size_t di = 0; di < n_domains; di++) {
+            size_t qi = di % feti.gpu.n_queues;
+            per_domain_data & my = domain_data[di];
+            AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
+            AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, my.op_sc_gpu->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
+                my.op_sc_gpu_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
+                    my.op_sc_gpu->perform_3_submit(q_tmp, &ator);
+                });
+            });
+        }
+        if(!cfg.inner_timers) stacktimer::enable();
+        stacktimer::pop();
+    }
 
     if(assemble_apply_where == 'G') {
         feti.gpu.glag_resource->end_usage();
@@ -335,7 +351,6 @@ void DirichletGeneralSchur<T,I>::apply(const Vector_Dual<T> &x, Vector_Dual<T> &
     if(!cfg.inner_timers) stacktimer::disable();
     #pragma omp parallel for schedule(static,1)
     for(size_t di = 0; di < n_domains; di++) {
-        size_t qi = di % n_queues_apply;
         per_domain_data & my = domain_data[di];
         std::vector<int> & myD2C = feti.D2C[di];
 
@@ -365,6 +380,7 @@ void DirichletGeneralSchur<T,I>::apply(const Vector_Dual<T> &x, Vector_Dual<T> &
             math::operations::mv_dnx<T>::do_all(&my.sc, &my.apply_w, &my.apply_z, T{1}, T{0});
         }
         if(assemble_apply_where == 'G') {
+            size_t qi = di % n_queues_apply;
             std::unique_lock<std::mutex> lock(gpu_mutexes[qi]);
 
             gpu::mgm::queue & q = feti.gpu.queues[qi];

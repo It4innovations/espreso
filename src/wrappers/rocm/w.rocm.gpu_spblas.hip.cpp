@@ -419,52 +419,54 @@ namespace spblas {
             op_sol = mgm::operation_remove_conj(op_sol);
         }
 #if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
-        if(op_sol == 'N') {
-            if(op_rhs == 'C') {
-                descr_matrix_dense descr_rhs_compl = std::make_shared<_descr_matrix_dense>(rhs->get_complementary());
-                char op_rhs_compl = mgm::operation_combine(op_rhs, 'H');
-                trsm<T,I>(h, op_mat, op_rhs_compl, op_sol, matrix, descr_rhs_compl, sol, descr_trsm, buffers, stage);
-            }
-            else {
-                if(op_mat == 'C') {
-                    descr_matrix_dense descr_matrix_compl = std::make_shared<_descr_matrix_dense>(matrix->get_complementary());
-                    char op_mat_compl = mgm::operation_combine(op_mat, 'H');
-                    trsm<T,I>(h, op_mat_compl, op_rhs, op_sol, descr_matrix_compl, rhs, sol, descr_trsm, buffers, stage);
-                }
-                else {
-                    T one = 1.0;
-                    size_t bfs = buffersizes.tmp_preprocess;
-                    if(stage == 'A') buffersizes.allocsize_internal = ((gpu::mgm::operation_remove_conj(transpose_mat) == 'N') ? (0) : (8 * matrix->nnz));
-                    if(stage == 'B') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_buffer_size, &bfs, buffer_tmp));
-                    if(stage == 'P') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_preprocess,  &bfs, buffer_tmp));
-                    // if(stage == 'U') ; // no update matrix function, hopefully dont need to to anything. otherwise redo preprocessing
-                    if(stage == 'C') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_compute,     &bfs, buffer_tmp));
+        eslog::error("not implemented\n");
+        // if(op_sol == 'N') {
+        //     if(op_rhs == 'C') {
+        //         descr_matrix_dense descr_rhs_compl = std::make_shared<_descr_matrix_dense>(rhs->get_complementary());
+        //         char op_rhs_compl = mgm::operation_combine(op_rhs, 'H');
+        //         trsm<T,I>(h, op_mat, op_rhs_compl, op_sol, matrix, descr_rhs_compl, sol, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
+        //     }
+        //     else {
+        //         if(op_mat == 'C') {
+        //             eslog::error("not implemented\n");
+        //             // descr_matrix_dense descr_matrix_compl = std::make_shared<_descr_matrix_dense>(matrix->get_complementary());
+        //             // char op_mat_compl = mgm::operation_combine(op_mat, 'H');
+        //             // trsm<T,I>(h, op_mat_compl, op_rhs, op_sol, descr_matrix_compl, rhs, sol, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
+        //         }
+        //         else {
+        //             T one = 1.0;
+        //             size_t bfs = buffersizes.tmp_preprocess;
+        //             if(stage == 'A') buffersizes.allocsize_internal = ((gpu::mgm::operation_remove_conj(op_mat) == 'N') ? (0) : (8 * matrix->nnz));
+        //             if(stage == 'B') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_buffer_size, &bfs, buffer_tmp));
+        //             if(stage == 'P') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_preprocess,  &bfs, buffer_tmp));
+        //             // if(stage == 'U') ; // no update matrix function, hopefully dont need to to anything. otherwise redo preprocessing
+        //             if(stage == 'C') CHECK(rocsparse_spsm(h->h, _char_to_operation(op_mat), _char_to_operation(op_rhs), &one, matrix->d, rhs->d, sol->d, _sparse_data_type<T>(), rocsparse_spsm_alg_default, rocsparse_spsm_stage_compute,     &bfs, buffer_tmp));
 
-                    if(stage == 'B') {
-                        buffersizes.persistent = 0;
-                        buffersizes.tmp_preprocess = bfs;
-                        buffersizes.tmp_update = 0;
-                        buffersizes.tmp_compute = bfs;
-                    }
-                }
-            }
-        }
-        else if(op_sol == 'T' || op_sol == 'H') {
-            descr_matrix_dense descr_sol_compl = std::make_shared<_descr_matrix_dense>(sol->get_complementary());
-            char op_sol_compl = mgm::operation_combine(op_sol, 'T');
-            trsm<T,I>(h, op_mat, op_rhs, op_sol_compl, matrix, rhs, descr_sol_compl, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
-        }
-        else if(op_sol == 'C') {
-            char op_mat_compl = mgm::operation_combine(op_mat, 'C');
-            char op_rhs_compl = mgm::operation_combine(op_rhs, 'C');
-            trsm<T,I>(h, op_mat_compl, op_rhs_compl, op_sol, matrix, rhs, sol, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
-        }
-        else {
-            eslog::error("wrong operation on solution matrix '%c'\n", op_sol);
-        }
-        // op_mat == C ???
-        // op_rhs == C ???
-        static_assert(false, "not sure how (not) buggy it is in newer versions, check and redo");
+        //             if(stage == 'B') {
+        //                 buffersizes.persistent = 0;
+        //                 buffersizes.tmp_preprocess = bfs;
+        //                 buffersizes.tmp_update = 0;
+        //                 buffersizes.tmp_compute = bfs;
+        //             }
+        //         }
+        //     }
+        // }
+        // else if(op_sol == 'T' || op_sol == 'H') {
+        //     descr_matrix_dense descr_sol_compl = std::make_shared<_descr_matrix_dense>(sol->get_complementary());
+        //     char op_sol_compl = mgm::operation_combine(op_sol, 'T');
+        //     trsm<T,I>(h, op_mat, op_rhs, op_sol_compl, matrix, rhs, descr_sol_compl, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
+        // }
+        // else if(op_sol == 'C') {
+        //     char op_mat_compl = mgm::operation_combine(op_mat, 'C');
+        //     char op_rhs_compl = mgm::operation_combine(op_rhs, 'C');
+        //     trsm<T,I>(h, op_mat_compl, op_rhs_compl, op_sol, matrix, rhs, sol, descr_trsm, buffersizes, buffer_persistent, buffer_tmp, stage);
+        // }
+        // else {
+        //     eslog::error("wrong operation on solution matrix '%c'\n", op_sol);
+        // }
+        // // op_mat == C ???
+        // // op_rhs == C ???
+        // static_assert(false, "not sure how (not) buggy it is in newer versions, check and redo");
 #else
         // older rocsparse assumes colmajor for both dense matrices
         // older rocsparse mistakenly thinks that trans_B is applied to both B and C

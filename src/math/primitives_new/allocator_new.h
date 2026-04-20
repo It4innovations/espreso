@@ -473,11 +473,11 @@ public:
         glag_res.free_temporary(queue_idx, ptr);
         ptr = nullptr;
     }
-    void fake_alloc(size_t num_bytes)
+    void fake_alloc(size_t num_bytes) override
     {
         glag_res.alloc_temporary_fake(queue_idx, num_bytes);
     }
-    void fake_free(size_t num_bytes)
+    void fake_free(size_t num_bytes) override
     {
         glag_res.free_temporary_fake(queue_idx, num_bytes);
     }
@@ -526,11 +526,11 @@ public:
         glag_res.free_persistent(ptr);
         ptr = nullptr;
     }
-    void fake_alloc(size_t num_bytes)
+    void fake_alloc(size_t num_bytes) override
     {
         glag_res.alloc_persistent_fake(queue_idx, num_bytes);
     }
-    void fake_free(size_t num_bytes)
+    void fake_free(size_t num_bytes) override
     {
         glag_res.free_persistent_fake(num_bytes);
     }

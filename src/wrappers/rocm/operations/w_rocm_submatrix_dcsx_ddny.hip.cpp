@@ -54,10 +54,9 @@ static void calc_start_end_ptrs(I * src_ptrs, I * src_idxs, I * start_ptrs, I * 
 
 template<typename T, typename I, bool SAME_ORDER>
 __global__
-static void submatrix_csx_dny_vals(I * start_ptrs, I * end_ptrs, I * src_idxs, T * src_vals, T * dst_vals, I dst_ld, I src_primary_start, I src_secdary_start)
+static void submatrix_csx_dny_vals(I * start_ptrs, I * end_ptrs, I * src_idxs, T * src_vals, T * dst_vals, I dst_ld, I src_secdary_start)
 {
     I ipi = blockIdx.x;
-    I ips = ipi + src_primary_start;
     I start = start_ptrs[ipi];
     I end = end_ptrs[ipi];
     for(I i = start + threadIdx.x; i < end; i += blockDim.x) {
@@ -79,11 +78,25 @@ static void submatrix_csx_dny_vals(I * start_ptrs, I * end_ptrs, I * src_idxs, T
 
 
 
+template<typename T>
+__global__
+static void do_custom_fill(T * dst, size_t size_primary, size_t size_secdary, size_t ld, T val)
+{
+    for(size_t ip = blockIdx.x; ip < size_primary; ip += gridDim.x) {
+        T * sub = dst + ip * ld;
+        for(size_t is = threadIdx.x; is < size_secdary; is += blockDim.x) {
+            sub[is] = val;
+        }
+    }
+}
+
+
+
 template<typename T, typename I>
 void w_rocm_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
     size_t size_primary_sub = primary_end - primary_start;
-    size_t size_secdary_sub = secdary_end - secdary_start;
+    // size_t size_secdary_sub = secdary_end - secdary_start;
 
     map_ipi_start.set_and_alloc(size_primary_sub, ator_persistent);
     map_ipi_end.set_and_alloc(size_primary_sub, ator_persistent);
@@ -105,16 +118,23 @@ void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & 
         return;
     }
 
-    CHECK(hipMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
+    if(gpu::mgm::queue_is_graph_capturing(q)) {
+        size_t tpb = 256;
+        size_t bpg = M_dst->get_size_primary() / 4 + 1;
+        do_custom_fill<T><<< bpg, tpb, 0, q->stream >>>(M_dst->vals, M_dst->get_size_primary(), M_dst->get_size_secdary(), M_dst->ld, 0);
+        CHECK(hipPeekAtLastError());
+    } else {
+        CHECK(hipMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
+    }
 
     size_t sub_size_primary = primary_end - primary_start;
 
     if(M_src->order == M_dst->order) {
-        submatrix_csx_dny_vals<T,I,true><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start);
+        submatrix_csx_dny_vals<T,I,true><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start);
         CHECK(hipPeekAtLastError());
     }
     else {
-        submatrix_csx_dny_vals<T,I,false><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, primary_start, secdary_start);
+        submatrix_csx_dny_vals<T,I,false><<<sub_size_primary,256,0,q->stream>>>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start);
         CHECK(hipPeekAtLastError());
     }
 }

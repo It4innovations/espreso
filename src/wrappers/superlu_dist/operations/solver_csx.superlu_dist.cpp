@@ -266,7 +266,7 @@ void solver_csx_superlu_dist<T,I>::internal_factorize_symbolic()
     data->need_reorder = !data->need_complete && (A->order != 'C');
 
     if(data->need_complete || data->need_reorder) {
-        data->A_csc_full.ator_tmp_arena(A->nrows, A->ncols, 2 * A->nnz - A->nrows, 'C', AllocatorCPU_new::get_singleton());
+        data->A_csc_full.set_and_alloc(A->nrows, A->ncols, 2 * A->nnz - A->nrows, 'C', AllocatorCPU_new::get_singleton());
         data->A_csc_full.prop = A->prop;
         data->A_csc_full.prop.uplo = 'F';
     }
@@ -285,13 +285,13 @@ void solver_csx_superlu_dist<T,I>::internal_factorize_symbolic()
 
     // because superlu modifies the data I give it, I need to create a copy
     if(data->need_complete || data->need_reorder) {
-        data->A_into_slu.ator_tmp_arena(data->A_csc_full.nrows, data->A_csc_full.ncols, data->A_csc_full.nnz, 'C', AllocatorCPU_new::get_singleton());
+        data->A_into_slu.set_and_alloc(data->A_csc_full.nrows, data->A_csc_full.ncols, data->A_csc_full.nnz, 'C', AllocatorCPU_new::get_singleton());
         data->A_into_slu.prop = data->A_csc_full.prop;
         data->A_into_slu.prop.uplo = 'F';
         data->op_A_copy.set_matrix_src(&data->A_csc_full);
     }
     else {
-        data->A_into_slu.ator_tmp_arena(A->nrows, A->ncols, A->nnz, 'C', AllocatorCPU_new::get_singleton());
+        data->A_into_slu.set_and_alloc(A->nrows, A->ncols, A->nnz, 'C', AllocatorCPU_new::get_singleton());
         data->A_into_slu.prop = A->prop;
         data->A_into_slu.prop.uplo = 'F';
         data->op_A_copy.set_matrix_src(A);
@@ -422,7 +422,7 @@ void solver_csx_superlu_dist<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, 
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_dnx_dny<T>::do_all(&rhs, &tmp, false);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);
@@ -455,7 +455,7 @@ void solver_csx_superlu_dist<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, 
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_csx_dny<T,I>::do_all(&rhs, &tmp);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);

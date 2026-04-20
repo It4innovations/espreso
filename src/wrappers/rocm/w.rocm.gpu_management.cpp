@@ -133,7 +133,10 @@ namespace mgm {
     void * memalloc_device(size_t num_bytes)
     {
         void * ptr;
-        CHECK(hipMalloc(&ptr, num_bytes));
+        // CHECK(hipMalloc(&ptr, num_bytes));
+        CHECK(hipDeviceSynchronize());
+        CHECK(hipMallocAsync(&ptr, num_bytes, 0));
+        CHECK(hipDeviceSynchronize());
         return ptr;
     }
 
@@ -169,9 +172,9 @@ namespace mgm {
     {
         void * ptr = nullptr;
         if(mp == nullptr) {
-            CHECK(hipaMallocAsync(&ptr, num_bytes, q->stream));
+            CHECK(hipMallocAsync(&ptr, num_bytes, q->stream));
         } else {
-            CHECK(hipaMallocFromPoolAsync(&ptr, num_bytes, (*mp)->mp, q->stream));
+            CHECK(hipMallocFromPoolAsync(&ptr, num_bytes, (*mp)->mp, q->stream));
         }
         return ptr;
     }
@@ -268,8 +271,9 @@ namespace mgm {
         q_tmp->is_capturing = false;
         CHECK(hipStreamEndCapture(q_tmp->stream, &graph_new));
         queue_destroy(q_tmp);
-        hipGraphExecUpdateResultInfo info;
-        CHECK(hipGraphExecUpdate(&g->graph_exec, graph_new, &info));
+        hipGraphNode_t error_node;
+        hipGraphExecUpdateResult info;
+        CHECK(hipGraphExecUpdate(g->graph_exec, graph_new, &error_node, &info));
         if(info != hipGraphExecUpdateSuccess) {
             eslog::error("graph update failed: %d\n", info);
         }
@@ -336,29 +340,34 @@ namespace mgm {
     }
 
     template<typename T>
-    void copy_submit(queue & /*q*/, VectorDenseView_new<T> & /*src*/, VectorDenseView_new<T> & /*dst*/)
+    void copy_submit(queue & q, VectorDenseView_new<T> & src, VectorDenseView_new<T> & dst)
     {
-        eslog::error("not supported yet\n");
+        if(src.size != dst.size) eslog::error("copy submit: output vector has wrong dimensions\n");
+        copy_submit(q, dst.vals, src.vals, src.size);
     }
 
     template<typename T, typename I>
     void copy_submit(queue & q, MultiVectorDenseView_new<T,I> & src, MultiVectorDenseView_new<T,I> & dst, bool copy_pattern, bool copy_values)
     {
         if(src.num_vectors != dst.num_vectors || src.size != dst.size) eslog::error("copy submit: incompatible dimensions\n");
-        if(copy_pattern) copy_submit(q, src.offsets, dst.offsets, src.num_vectors + 1);
-        if(copy_values) copy_submit(q, src.vals, dst.vals, src.size);
+        if(copy_pattern) copy_submit(q, dst.offsets, src.offsets, src.num_vectors + 1);
+        if(copy_values) copy_submit(q, dst.vals, src.vals, src.size);
     }
 
     template<typename T>
-    void copy_submit(queue & /*q*/, MatrixDenseView_new<T> & /*src*/, MatrixDenseView_new<T> & /*dst*/)
+    void copy_submit(queue & q, MatrixDenseView_new<T> & src, MatrixDenseView_new<T> & dst)
     {
-        eslog::error("not supported yet\n");
+        if(dst.nrows != src.nrows || dst.ncols != src.ncols || dst.order != src.order) eslog::error("copy submit: matrices dont match\n");
+        CHECK(hipMemcpy2DAsync(dst.vals, dst.ld * sizeof(T), src.vals, src.ld * sizeof(T), src.get_size_secdary() * sizeof(T), src.get_size_primary(), hipMemcpyDefault, q->stream));
     }
 
     template<typename T, typename I>
-    void copy_submit(queue & /*q*/, MatrixCsxView_new<T,I> & /*src*/, MatrixCsxView_new<T,I> & /*dst*/, bool /*copy_pattern*/, bool /*copy_vals*/)
+    void copy_submit(queue & q, MatrixCsxView_new<T,I> & src, MatrixCsxView_new<T,I> & dst, bool copy_pattern, bool copy_vals)
     {
-        eslog::error("not supported yet\n");
+        if(dst.nrows != src.nrows || dst.ncols != src.ncols || dst.nnz != src.nnz || dst.order != src.order) eslog::error("copy submit: matrices dont match\n");
+        if(copy_pattern) copy_submit(q, dst.ptrs, src.ptrs, src.get_size_primary()+1);
+        if(copy_pattern) copy_submit(q, dst.idxs, src.idxs, src.nnz);
+        if(copy_vals)    copy_submit(q, dst.vals, src.vals, src.nnz);
     }
 
     void memset_submit(queue & q, void * ptr, size_t num_bytes, char val)

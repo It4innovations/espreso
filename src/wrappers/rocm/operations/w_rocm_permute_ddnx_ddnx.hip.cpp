@@ -46,7 +46,7 @@ void w_rocm_permute_ddnx_ddnx<T,I>::internal_preprocess_submit(gpu::mgm::queue &
 
 
 template<typename T, typename I>
-void w_rocm_permute_ddnx_ddnx<T,I>::internal_perform_submit(gpu::mgm::queue & /*q*/, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_rocm_permute_ddnx_ddnx<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
     size_t size_primary = M_src->get_size_primary();
     size_t size_secdary = M_src->get_size_secdary();
@@ -55,15 +55,15 @@ void w_rocm_permute_ddnx_ddnx<T,I>::internal_perform_submit(gpu::mgm::queue & /*
         CHECK(hipMemcpy2DAsync(M_dst->vals, M_dst->ld * sizeof(T), M_src->vals, M_src->ld * sizeof(T), M_src->get_size_secdary() * sizeof(T), M_src->get_size_primary(), hipMemcpyDefault, q->stream));
     }
     if(perm_primary == nullptr && perm_secdary != nullptr) {
-        permute_kernel<T,I,false,true ><<<size_primary,256,0,this->q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
+        permute_kernel<T,I,false,true ><<<size_primary,256,0,q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
         CHECK(hipPeekAtLastError());
     }
     if(perm_primary != nullptr && perm_secdary == nullptr) {
-        permute_kernel<T,I,true, false><<<size_primary,256,0,this->q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
+        permute_kernel<T,I,true, false><<<size_primary,256,0,q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
         CHECK(hipPeekAtLastError());
     }
     if(perm_primary != nullptr && perm_secdary != nullptr) {
-        permute_kernel<T,I,true, true ><<<size_primary,256,0,this->q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
+        permute_kernel<T,I,true, true ><<<size_primary,256,0,q->stream>>>(M_src->vals, M_src->ld, M_dst->vals, M_dst->ld, size_secdary, perm_primary->dst_to_src, perm_secdary->dst_to_src);
         CHECK(hipPeekAtLastError());
     }
 }

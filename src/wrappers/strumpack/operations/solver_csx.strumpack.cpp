@@ -57,7 +57,7 @@ void solver_csx_strumpack<T,I>::internal_factorize_symbolic()
 
     data->need_complete = is_uplo(A->prop.uplo);
     if(data->need_complete) {
-        data->A_full.ator_tmp_arena(A->ncols, A->nrows, 2 * A->nnz - A->nrows, A->order, AllocatorCPU_new::get_singleton());
+        data->A_full.set_and_alloc(A->ncols, A->nrows, 2 * A->nnz - A->nrows, A->order, AllocatorCPU_new::get_singleton());
         data->A_full.prop = A->prop;
         data->A_full.prop.uplo = 'F';
         
@@ -167,10 +167,10 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Mat
 {
     if(rhs.order == 'R') { // both must have equal order
         MatrixDenseData_new<T> rhs_colmajor;
-        rhs_colmajor.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
+        rhs_colmajor.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
 
         MatrixDenseData_new<T> sol_colmajor;
-        sol_colmajor.ator_tmp_arena(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
+        sol_colmajor.set_and_alloc(sol.nrows, sol.ncols, 'C', AllocatorCPU_new::get_singleton());
 
         convert_dnx_dny<T>::do_all(&rhs, &rhs_colmajor, false);
         this->internal_solve(rhs_colmajor, sol_colmajor);
@@ -181,7 +181,7 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixDenseView_new<T> & rhs, Mat
     if(&rhs == &sol) {
         // not sure how in-place is supported, better make a copy
         MatrixDenseData_new<T> tmp;
-        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, rhs.order, AllocatorCPU_new::get_singleton());
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, rhs.order, AllocatorCPU_new::get_singleton());
         copy_dnx<T>::do_all(&rhs, &tmp, false);
         this->internal_solve(tmp, sol);
         return;
@@ -202,7 +202,7 @@ void solver_csx_strumpack<T,I>::internal_solve(MatrixCsxView_new<T,I> & rhs, Mat
 {
     if(sol.order == 'R') {
         MatrixDenseData_new<T> tmp;
-        tmp.ator_tmp_arena(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
+        tmp.set_and_alloc(rhs.nrows, rhs.ncols, 'C', AllocatorCPU_new::get_singleton());
         convert_csx_dny<T,I>::do_all(&rhs, &tmp);
         this->internal_solve(tmp, tmp);
         convert_dnx_dny<T>::do_all(&tmp, &sol, false);

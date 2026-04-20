@@ -1,7 +1,7 @@
 
 #ifdef HAVE_ROCM
 
-#include "wrappers/rocm/operations/w_rocblas_gemv_ddnx.h"
+#include "wrappers/rocm/operations/w_rocblas_hemv_ddnx.h"
 
 #include "wrappers/rocm/common_rocblas.h"
 #include "wrappers/rocm/common_rocm_mgm.h"
@@ -15,17 +15,17 @@ namespace operations {
 
 
 template<typename T>
-w_rocblas_gemv_ddnx<T>::w_rocblas_gemv_ddnx() {}
+w_rocblas_hemv_ddnx<T>::w_rocblas_hemv_ddnx() {}
 
 
 
 template<typename T>
-w_rocblas_gemv_ddnx<T>::~w_rocblas_gemv_ddnx() {}
+w_rocblas_hemv_ddnx<T>::~w_rocblas_hemv_ddnx() {}
 
 
 
 template<typename T>
-void w_rocblas_gemv_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
+void w_rocblas_hemv_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
     wss_tmp_perform = rocblas_query(handle_dnblas, q, [&](){
         do_call(q, 'B');
@@ -35,7 +35,7 @@ void w_rocblas_gemv_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & q, All
 
 
 template<typename T>
-void w_rocblas_gemv_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
+void w_rocblas_hemv_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     rocblas_launch(handle_dnblas, q, ator_tmp_perform, [&](){
         do_call(q, 'C');
@@ -45,7 +45,7 @@ void w_rocblas_gemv_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, Alloca
 
 
 template<typename T>
-void w_rocblas_gemv_ddnx<T>::do_call(gpu::mgm::queue & q, char /*stage*/)
+void w_rocblas_hemv_ddnx<T>::do_call(gpu::mgm::queue & q, char /*stage*/)
 {
     using U = cpp_to_rocblas_type_t<T>;
     rocblas_fill uplo = (((A->prop.uplo == 'L') == (A->order == 'C')) ? rocblas_fill_lower : rocblas_fill_upper);
@@ -56,12 +56,10 @@ void w_rocblas_gemv_ddnx<T>::do_call(gpu::mgm::queue & q, char /*stage*/)
         eslog::error("not implemented, todo\n");
         // todo: create new vector x_copy, conjugate it, do hemv, then conjugate y
     }
-    cublas_launch(handle_dnblas, q, ator_tmp_perform, [&](){
-        if constexpr(std::is_same_v<T,float>)                CHECK(rocblas_ssymv(handle_dnblas->h, op_A, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
-        if constexpr(std::is_same_v<T,double>)               CHECK(rocblas_dsymv(handle_dnblas->h, op_A, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
-        if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(rocblas_chemv(handle_dnblas->h, op_A, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
-        if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(rocblas_zhemv(handle_dnblas->h, op_A, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
-    });
+    if constexpr(std::is_same_v<T,float>)                CHECK(rocblas_ssymv(handle_dnblas->h, uplo, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,double>)               CHECK(rocblas_dsymv(handle_dnblas->h, uplo, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,std::complex<float>>)  CHECK(rocblas_chemv(handle_dnblas->h, uplo, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
+    if constexpr(std::is_same_v<T,std::complex<double>>) CHECK(rocblas_zhemv(handle_dnblas->h, uplo, n, (U*)&alpha, (U*)A->vals, A->ld, (U*)x->vals, 1, (U*)&beta, (U*)y->vals, 1));
     if(need_conj) {
         // todo
     }
@@ -70,7 +68,7 @@ void w_rocblas_gemv_ddnx<T>::do_call(gpu::mgm::queue & q, char /*stage*/)
 
 
 #define INSTANTIATE_T(T) \
-template class w_rocblas_gemv_ddnx<T>;
+template class w_rocblas_hemv_ddnx<T>;
 
     #define INSTANTIATE \
     /* INSTANTIATE_T(float) */ \

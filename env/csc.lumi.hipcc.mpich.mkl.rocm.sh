@@ -12,16 +12,17 @@ fi
 
 
 
-module load LUMI/24.03
+module load LUMI/25.09
 module load partition/G
-module load rocm/6.0.3
+module load rocm/6.4.4
+module load lumi-CrayPath
 
-if [ ! -d "dependencies/oneAPI-2024.2.0/install" ]
+if [ ! -d "dependencies/oneAPI-2025.3.1/install" ]
 then
     echo "intel toolkit not installed in dependencies, please install it manually"
     return 1
 fi
-source dependencies/oneAPI-2024.2.0/install/setvars.sh
+source dependencies/oneAPI-2025.3.1/install/mkl/latest/env/vars.sh
 
 
 
@@ -37,7 +38,7 @@ source dependencies/oneAPI-2024.2.0/install/setvars.sh
 
 
 
-export LD_LIBRARY_PATH="/opt/rocm-6.0.3/lib/llvm/bin/../lib:${LD_LIBRARY_PATH}" # workaround
+# export LD_LIBRARY_PATH="/opt/rocm-6.3.4/lib/llvm/bin/../lib:${LD_LIBRARY_PATH}" # workaround
 
 export LIBRARIES=mpich
 export CPATH="${CRAY_MPICH_DIR}/include:${CPATH}"
@@ -46,6 +47,7 @@ export LD_LIBRARY_PATH="${CRAY_MPICH_DIR}/lib:${LD_LIBRARY_PATH}"
 
 export CXX=hipcc
 export CXXFLAGS+=" -ferror-limit=1"
+export CXXFLAGS+=" -DESPRESO_STACKTIMER_ENABLE"
 
 export OMP_PLACES=cores
 export OMP_PROC_BIND=close

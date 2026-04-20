@@ -82,9 +82,9 @@ void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue
 {
     size_t dst_size_primary = primary_end - primary_start;
 
-    src_start_ptrs.ator_tmp_arena(dst_size_primary, ator_persistent);
-    src_end_ptrs.ator_tmp_arena(dst_size_primary, ator_persistent);
-    dst_ptrs.ator_tmp_arena(dst_size_primary + 1, ator_persistent);
+    src_start_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    src_end_ptrs.set_and_alloc(dst_size_primary, ator_persistent);
+    dst_ptrs.set_and_alloc(dst_size_primary + 1, ator_persistent);
 
     if(dst_size_primary > 0) {
         calc_start_end_ptrs_and_nnzperprim<T,I><<<dst_size_primary,256,0,q->stream>>>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end);
@@ -114,10 +114,10 @@ void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(gpu::mgm::queue & 
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
-    CHECK(hipMemcpyAsync(M_dst->ptrs, dst_ptrs, (dst_size_primary + 1) * sizeof(I), hipMemcpyDefault, q->stream));
+    CHECK(hipMemcpyAsync(M_dst->ptrs, dst_ptrs.vals, (dst_size_primary + 1) * sizeof(I), hipMemcpyDefault, q->stream));
 
     if(dst_size_primary > 0) {
-        calc_dst_idxs_vals<T,I><<<dst_size_primary,256,0,q->stream>>>(src_start_ptrs, src_end_ptrs, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
+        calc_dst_idxs_vals<T,I><<<dst_size_primary,256,0,q->stream>>>(src_start_ptrs.vals, src_end_ptrs.vals, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start);
         CHECK(hipPeekAtLastError());
     }
 }
