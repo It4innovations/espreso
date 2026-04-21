@@ -181,42 +181,90 @@ void gradually_limited_async_gpu_allocator_resource::end_usage()
 
 void * gradually_limited_async_gpu_allocator_resource::alloc_temporary_internal(size_t qid, size_t size, bool fake)
 {
-    std::unique_lock<std::mutex> lock(mtx);
+    {
+        std::unique_lock<std::mutex> lock(mtx);
 
-    if(only_free[qid]) {
-        eslog::error("trying to alloc in queue %d marked as only_free\n", qid);
-    }
+        if(only_free[qid]) {
+            eslog::error("trying to alloc in queue %d marked as only_free\n", qid);
+        }
 
-    curr_mem_per_queue_sync[qid] += size;
+        curr_mem_per_queue_sync[qid] += size;
 
-    size_t orig_max_in_queue = max_in_queue[qid][0];
+        size_t orig_max_in_queue = max_in_queue[qid][0];
 
-    max_in_queue[qid].push_back(curr_mem_per_queue_sync[qid]);
-    while(max_in_queue[qid].size() > 1) {
-        auto curr = max_in_queue[qid].end() - 1;
-        auto prev = curr - 1;
-        if(*curr > *prev) {
-            max_in_queue[qid].erase(prev);
-        } else {
-            break;
+        max_in_queue[qid].push_back(curr_mem_per_queue_sync[qid]);
+        while(max_in_queue[qid].size() > 1) {
+            auto curr = max_in_queue[qid].end() - 1;
+            auto prev = curr - 1;
+            if(*curr > *prev) {
+                max_in_queue[qid].erase(prev);
+            } else {
+                break;
+            }
+        }
+
+        size_t curr_max_in_queue = max_in_queue[qid][0];
+        size_t delta_max_in_queue = curr_max_in_queue - orig_max_in_queue;
+
+        if(delta_max_in_queue > 0) {
+            for(size_t i = 1; i < nqueues; i++) {
+                if(max_in_queue[qids_sorted_by_mem[i-1]][0] > max_in_queue[qids_sorted_by_mem[i]][0]) {
+                    std::swap(qids_sorted_by_mem[i-1], qids_sorted_by_mem[i]);
+                }
+            }
+
+            cvs[qid].wait(lock, [&](){
+                return allowed_qids[qid];
+            });
+
+            mem_alloced_sum_of_max += delta_max_in_queue;
+
+            size_t new_allowed_nqueues = calc_allowed_nqueues();
+            if(curr_allowed_nqueues > new_allowed_nqueues) {
+                size_t nqueues_to_deactivate = curr_allowed_nqueues - new_allowed_nqueues;
+                for(size_t i = 0; (nqueues_to_deactivate > 0) && (i < nqueues); i++) {
+                    size_t that_qid = qids_sorted_by_mem[i];
+                    if(allowed_qids[that_qid]) {
+                        allowed_qids[that_qid] = false;
+                        nqueues_to_deactivate--;
+                    }
+                }
+                curr_allowed_nqueues = new_allowed_nqueues;
+            }
         }
     }
 
-    size_t curr_max_in_queue = max_in_queue[qid][0];
-    size_t delta_max_in_queue = curr_max_in_queue - orig_max_in_queue;
+    void * ptr = nullptr;
+    if(!fake) {
+        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, nullptr);
+    }
 
-    if(delta_max_in_queue > 0) {
-        for(size_t i = 1; i < nqueues; i++) {
-            if(max_in_queue[qids_sorted_by_mem[i-1]][0] > max_in_queue[qids_sorted_by_mem[i]][0]) {
-                std::swap(qids_sorted_by_mem[i-1], qids_sorted_by_mem[i]);
-            }
+    if(!fake) {
+        std::lock_guard<std::mutex> lock(mtx);
+        allocation_sizes[qid].insert({ptr,size});
+    }
+
+    return ptr;
+}
+
+
+
+
+
+void * gradually_limited_async_gpu_allocator_resource::alloc_persistent_internal(size_t qid, size_t size, bool fake)
+{
+    {
+        std::unique_lock<std::mutex> lock(mtx);
+
+        if(only_free[qid]) {
+            eslog::error("trying to alloc in queue %d marked as only_free\n", qid);
         }
 
         cvs[qid].wait(lock, [&](){
             return allowed_qids[qid];
         });
 
-        mem_alloced_sum_of_max += delta_max_in_queue;
+        mem_alloced_persistent += size;
 
         size_t new_allowed_nqueues = calc_allowed_nqueues();
         if(curr_allowed_nqueues > new_allowed_nqueues) {
@@ -230,47 +278,6 @@ void * gradually_limited_async_gpu_allocator_resource::alloc_temporary_internal(
             }
             curr_allowed_nqueues = new_allowed_nqueues;
         }
-    }
-
-    void * ptr = nullptr;
-    if(!fake) {
-        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, nullptr);
-
-        allocation_sizes[qid].insert({ptr,size});
-    }
-
-    return ptr;
-}
-
-
-
-
-
-void * gradually_limited_async_gpu_allocator_resource::alloc_persistent_internal(size_t qid, size_t size, bool fake)
-{
-    std::unique_lock<std::mutex> lock(mtx);
-
-    if(only_free[qid]) {
-        eslog::error("trying to alloc in queue %d marked as only_free\n", qid);
-    }
-
-    cvs[qid].wait(lock, [&](){
-        return allowed_qids[qid];
-    });
-
-    mem_alloced_persistent += size;
-
-    size_t new_allowed_nqueues = calc_allowed_nqueues();
-    if(curr_allowed_nqueues > new_allowed_nqueues) {
-        size_t nqueues_to_deactivate = curr_allowed_nqueues - new_allowed_nqueues;
-        for(size_t i = 0; (nqueues_to_deactivate > 0) && (i < nqueues); i++) {
-            size_t that_qid = qids_sorted_by_mem[i];
-            if(allowed_qids[that_qid]) {
-                allowed_qids[that_qid] = false;
-                nqueues_to_deactivate--;
-            }
-        }
-        curr_allowed_nqueues = new_allowed_nqueues;
     }
 
     void * ptr = nullptr;
