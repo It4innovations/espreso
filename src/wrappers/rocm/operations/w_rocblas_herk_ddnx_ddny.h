@@ -16,6 +16,7 @@ namespace operations {
 
 
 
+template<typename T>
 struct w_rocblas_herk_ddnx_ddny_data;
 
 template<typename T>
@@ -38,7 +39,7 @@ protected:
 private:
     void do_call(gpu::mgm::queue & q, char stage);
 private:
-    std::unique_ptr<w_rocblas_herk_ddnx_ddny_data> data;
+    std::unique_ptr<w_rocblas_herk_ddnx_ddny_data<T>> data;
 };
 
 
