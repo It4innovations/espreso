@@ -23,6 +23,7 @@ public:
     virtual ~AllocatorCPU_new() {}
     void * alloc(size_t num_bytes) override
     {
+        num_bytes = utils::round_up(num_bytes, align);
         return aligned_alloc(align, num_bytes);
     }
     void free(void * & ptr) override

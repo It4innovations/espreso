@@ -136,8 +136,7 @@ namespace utils {
     I round_up(I num, I align)
     {
         static_assert(std::is_integral_v<I>);
-        if constexpr(std::is_signed_v<I>) if(num == 0) return 0;
-        return ((num - 1) / align + 1) * align;
+        return ((num + align - 1) / align) * align;
     }
     
     template<typename I>

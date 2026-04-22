@@ -5,6 +5,8 @@
 #include <memory>
 #include <cstdlib>
 
+#include "basis/utilities/utils.h"
+
 namespace espreso {
 
 // allocator that allows to mimic new[] behavior
@@ -39,6 +41,7 @@ public:
 public:
     void * allocate(size_t num_bytes, size_t alignment)
     {
+        num_bytes = utils::round_up(num_bytes, alignment);
         return aligned_alloc(alignment, num_bytes);
     }
     void * allocate(size_t num_bytes)
