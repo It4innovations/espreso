@@ -243,7 +243,7 @@ export ESPRESO_ECF_ELEMENT_TYPE=TETRA4
 export ESPRESO_ECF_DOMAINS_XYZ=4
 export ESPRESO_ECF_ELEMENTS_XYZ=10
 
-export ESPRESO_ECF_TIMERS_OUTER="true"
+export ESPRESO_ECF_TIMERS_OUTER="false"
 export ESPRESO_ECF_TIMERS_INNER="false"
 
 
@@ -262,9 +262,11 @@ run_espreso() {
 
 
 run_espreso | tee out_run_espreso.txt
+exitcode_espreso=${PIPESTATUS[0]}
 
 
 
+exitcode_grep=0
 if [ "${ESPRESO_ECF_FETI_PROJECTOR}" == "ORTHOGONAL" ] && [ "${ESPRESO_ECF_DOMAINS_XYZ}" == "4" ] && [ "${ESPRESO_ECF_ELEMENTS_XYZ}" == 10 ] && [ "${ESPRESO_ECF_ELEMENT_TYPE}" == "TETRA4" ]
 then
     if [ "${ESPRESO_ECF_FETI_METHOD}" == "TOTAL_FETI" ] && ! [ "${ESPRESO_ECF_FETI_PRECONDITIONER}" == "NONE" ]; then
@@ -278,6 +280,20 @@ then
     fi
 
     grep "ITERATIONS TOTAL" out_run_espreso.txt | grep "${my_expected_iterations}" >/dev/null
+    exitcode_grep=$?
+fi
+
+
+
+if [ "${exitcode_espreso}" != 0 ]
+then
+    echo "failed by espreso: ${exitcode_espreso}"
+    exit ${exitcode_espreso}
+fi
+if [ "${exitcode_grep}" != 0 ]
+then
+    echo "failed by grep: ${exitcode_grep}"
+    exit ${exitcode_grep}
 fi
 
 
