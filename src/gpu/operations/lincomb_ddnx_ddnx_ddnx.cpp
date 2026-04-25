@@ -64,23 +64,17 @@ void lincomb_ddnx_ddnx_ddnx<T>::set_matrix_B(MatrixDenseView_new<T> * B_)
 template<typename T>
 void lincomb_ddnx_ddnx_ddnx<T>::set_coefficients(T alpha_, T beta_)
 {
-    if(called_set_coefficients) eslog::error("coefficients are already set\n");
-
     alpha = alpha_;
     beta = beta_;
-
-    called_set_coefficients = true;
 }
 
 
 
 template<typename T>
-void lincomb_ddnx_ddnx_ddnx<T>::preprocess_submit(gpu::mgm::queue & q)
+void lincomb_ddnx_ddnx_ddnx<T>::perform_submit(gpu::mgm::queue & q)
 {
-    stacktimer::push("lincomb_ddnx_ddnx_ddnx::preprocess_submit");
+    stacktimer::push("lincomb_ddnx_ddnx_ddnx::perform_submit");
 
-    if(called_preprocess) eslog::error("preprocess was already called\n");
-    if(!called_set_coefficients) eslog::error("coefficients are not set\n");
     if(X == nullptr) eslog::error("matrix X is not set");
     if(A == nullptr && alpha != T{0}) eslog::error("A can be nullptr only if alpha is zero\n");
     if(B == nullptr && beta != T{0}) eslog::error("B can be nullptr only if beta is zero\n");
@@ -91,9 +85,7 @@ void lincomb_ddnx_ddnx_ddnx<T>::preprocess_submit(gpu::mgm::queue & q)
     if(A != nullptr && A->prop.uplo != X->prop.uplo) eslog::error("uplo of A does not match X\n");
     if(B != nullptr && B->prop.uplo != X->prop.uplo) eslog::error("uplo of B does not match X\n");
 
-    this->internal_preprocess_submit(q);
-
-    called_preprocess = true;
+    this->internal_perform_submit(q);
 
     stacktimer::pop();
 }
@@ -101,28 +93,15 @@ void lincomb_ddnx_ddnx_ddnx<T>::preprocess_submit(gpu::mgm::queue & q)
 
 
 template<typename T>
-size_t lincomb_ddnx_ddnx_ddnx<T>::get_wss_tmp_perform()
+void lincomb_ddnx_ddnx_ddnx<T>::submit_all(gpu::mgm::queue & q, MatrixDenseView_new<T> * X, T alpha, MatrixDenseView_new<T> * A, T beta, MatrixDenseView_new<T> * B)
 {
-    if(!called_preprocess) eslog::error("preprocess was not called\n");
-
-    return wss_tmp_perform;
+    std::unique_ptr<lincomb_ddnx_ddnx_ddnx<T>> instance = lincomb_ddnx_ddnx_ddnx<T>::make();
+    instance->set_matrix_X(X);
+    instance->set_matrix_A(A);
+    instance->set_matrix_B(B);
+    instance->set_coefficients(alpha, beta);
+    instance->perform_submit(q);
 }
-
-
-
-template<typename T>
-void lincomb_ddnx_ddnx_ddnx<T>::perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
-{
-    stacktimer::push("lincomb_ddnx_ddnx_ddnx::perform_submit");
-
-    if(!called_preprocess) eslog::error("preprocess was not called\n");
-    if(ator_tmp_perform->get_capacity() < wss_tmp_perform) eslog::error("insufficient tmp allocator capacity\n");
-
-    this->internal_perform_submit(q, ator_tmp_perform);
-
-    stacktimer::pop();
-}
-
 
 
 

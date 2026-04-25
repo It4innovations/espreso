@@ -28,7 +28,6 @@ struct w_rocblas_herk_ddnx_ddny_data
     size_t wss_tmp_perform_overlap;
     size_t n;
     size_t k;
-    std::unique_ptr<lincomb_ddnx_ddnx_ddnx<T>> op_lincomb;
 };
 
 
@@ -46,6 +45,11 @@ w_rocblas_herk_ddnx_ddny<T>::~w_rocblas_herk_ddnx_ddny() {}
 template<typename T>
 void w_rocblas_herk_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * /*ator_tmp_preprocess*/)
 {
+#if HIP_VERSION_MAJOR >= 7
+    #warning "no need for C_tmp workaround anymore in ROCm >= 7"
+    // https://github.com/ROCm/rocm-libraries/issues/6671
+#endif
+
     data = std::make_unique<w_rocblas_herk_ddnx_ddny_data<T>>();
 
     data->uplo_C = (((C->prop.uplo == 'L') == (C->order == 'C')) ? rocblas_fill_lower : rocblas_fill_upper);
@@ -65,14 +69,6 @@ void w_rocblas_herk_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & q
     });
     data->wss_tmp_perform_overlap = std::max(data->wss_tmp_perform_overlap, wss_syrk);
 
-    data->op_lincomb = lincomb_ddnx_ddnx_ddnx<T>::make();
-    data->op_lincomb->set_matrix_X(C);
-    data->op_lincomb->set_matrix_A(C);
-    data->op_lincomb->set_matrix_B(&data->C_tmp);
-    data->op_lincomb->set_coefficients(beta, T{1});
-    data->op_lincomb->preprocess_submit(q);
-    data->wss_tmp_perform_overlap = std::max(data->wss_tmp_perform_overlap, data->op_lincomb->get_wss_tmp_perform());
-
     wss_tmp_perform = data->wss_tmp_perform_linear + data->wss_tmp_perform_overlap;
 }
 
@@ -89,7 +85,7 @@ void w_rocblas_herk_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, A
             do_call(q, 'C');
         });
 
-        data->op_lincomb->perform_submit(q, &ator_tmp_perform_overlap);
+        lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, beta, C, T{1}, &data->C_tmp);
 
         data->C_tmp.free();
     });

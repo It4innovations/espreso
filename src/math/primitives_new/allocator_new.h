@@ -238,6 +238,10 @@ public:
     {
         return utils::round_down(capacity - curr_used, align_B);
     }
+    void * get_base_pointer() const
+    {
+        return start_ptr;
+    }
     template<typename F>
     static void alloc_from_with_scope(Allocator_new * origin_ator, size_t num_bytes, F f)
     {

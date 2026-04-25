@@ -4,7 +4,7 @@
 
 #include "gpu/gpu_management.h"
 #include "common_rocm_mgm.h"
-#include "basis/utilities/cbmb_allocator.h"
+#include "math/primitives_new/allocator_new.h"
 
 #include <omp.h>
 #include <complex>
@@ -156,8 +156,34 @@ namespace mgm {
         CHECK(hipMalloc(&memory, memory_size_B));
     }
 
+    struct small_host_alloc_manager
+    {
+        // persistent allocations, will not be deleted to save bookkeeping overheads
+        static constexpr size_t arena_size = size_t{32} << 20;
+        static constexpr size_t small_limit = 8192;
+        std::vector<AllocatorArena_new> arenas;
+        std::mutex mtx;
+        small_host_alloc_manager() = default;
+        ~small_host_alloc_manager() {
+            for(auto & arena : arenas) {
+                CHECK(hipHostFree(arena.get_base_pointer()));
+            }
+        }
+    };
+    small_host_alloc_manager sham;
+
     void * memalloc_hostpinned(size_t num_bytes)
     {
+        if(num_bytes < small_host_alloc_manager::small_limit) {
+            std::lock_guard<std::mutex> lock(sham.mtx);
+            if(sham.arenas.size() == 0 || sham.arenas.back().get_remaining_capacity() < num_bytes) {
+                void * ptr_arena = nullptr;
+                CHECK(hipHostMalloc(&ptr_arena, small_host_alloc_manager::arena_size));
+                sham.arenas.emplace_back(AllocatorHostPinned_new::get_singleton(), ptr_arena, small_host_alloc_manager::arena_size);
+            }
+            void * ptr = sham.arenas.back().alloc(num_bytes);
+            return ptr;
+        }
         void * ptr;
         CHECK(hipHostMalloc(&ptr, num_bytes));
         return ptr;
@@ -165,6 +191,15 @@ namespace mgm {
 
     void memfree_hostpinned(void * ptr)
     {
+        {
+            std::lock_guard<std::mutex> lock(sham.mtx);
+            for(auto & arena : sham.arenas) {
+                if(ptr >= arena.get_base_pointer() && ptr < utils::pointer_advance(arena.get_base_pointer(), sham.arena_size)) {
+                    return;
+                }
+            }
+        }
+
         CHECK(hipHostFree(ptr));
     }
 

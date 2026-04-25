@@ -31,7 +31,7 @@ w_rocsparse_convert_dcsx_ddny<T,I>::w_rocsparse_convert_dcsx_ddny() {}
 template<typename T, typename I>
 w_rocsparse_convert_dcsx_ddny<T,I>::~w_rocsparse_convert_dcsx_ddny()
 {
-    if(this->called_preprocess) {
+    if(data) {
         CHECK(rocsparse_destroy_spmat_descr(data->descr_M_src));
         CHECK(rocsparse_destroy_dnmat_descr(data->descr_M_dst));
     }
@@ -42,6 +42,10 @@ w_rocsparse_convert_dcsx_ddny<T,I>::~w_rocsparse_convert_dcsx_ddny()
 template<typename T, typename I>
 void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
+    if(M_src->nrows == 0 || M_src->ncols == 0) {
+        return;
+    }
+
     data = std::make_unique<w_rocsparse_convert_dcsx_ddny_data>();
 
     T * dummyptr_T = (T*)(sizeof(T));
@@ -65,6 +69,10 @@ void w_rocsparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::qu
 template<typename T, typename I>
 void w_rocsparse_convert_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
+    if(M_src->nrows == 0 || M_src->ncols == 0) {
+        return;
+    }
+
     if(M_src->order == 'R') CHECK(rocsparse_csr_set_pointers(data->descr_M_src, M_src->ptrs, M_src->idxs, M_src->vals));
     if(M_src->order == 'C') CHECK(rocsparse_csc_set_pointers(data->descr_M_src, M_src->ptrs, M_src->idxs, M_src->vals));
     CHECK(rocsparse_dnmat_set_values(data->descr_M_dst, M_dst->vals));

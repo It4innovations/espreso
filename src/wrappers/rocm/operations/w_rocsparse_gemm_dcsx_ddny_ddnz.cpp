@@ -4,6 +4,7 @@
 #include "wrappers/rocm/operations/w_rocsparse_gemm_dcsx_ddny_ddnz.h"
 
 #include "wrappers/rocm/common_rocsparse.h"
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
 
 
 
@@ -35,7 +36,7 @@ w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::w_rocsparse_gemm_dcsx_ddny_ddnz() {}
 template<typename T, typename I>
 w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::~w_rocsparse_gemm_dcsx_ddny_ddnz()
 {
-    if(this->called_preprocess) {
+    if(data) {
         data->ator_persistent->free(data->ws_persistent_spmm);
 
         CHECK(rocsparse_destroy_spmat_descr(data->descr_A));
@@ -49,6 +50,10 @@ w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::~w_rocsparse_gemm_dcsx_ddny_ddnz()
 template<typename T, typename I>
 void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
 {
+    if(A->ncols == 0 || A->nrows == 0 || C->ncols == 0) {
+        return;
+    }
+
     data = std::make_unique<w_rocsparse_gemm_dcsx_ddny_ddnz_data<T,I>>();
 
     data->ator_persistent = ator_persistent;
@@ -79,6 +84,14 @@ void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::
 template<typename T, typename I>
 void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
+    if(A->ncols == 0) {
+        lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, beta, C, T{0}, nullptr);
+        return;
+    }
+    if(C->nrows == 0 || C->ncols == 0) {
+        return;
+    }
+
     if(A->order == 'R') CHECK(rocsparse_csr_set_pointers(data->descr_A, A->ptrs, A->idxs, A->vals));
     if(A->order == 'C') CHECK(rocsparse_csc_set_pointers(data->descr_A, A->ptrs, A->idxs, A->vals));
     CHECK(rocsparse_dnmat_set_values(data->descr_B, B->vals));

@@ -103,17 +103,8 @@ void do_run_by_uplo_cast(T * X, size_t ld_X, T alpha, T * A, size_t ld_A, T beta
 
 
 
-
 template<typename T>
-void w_cuda_lincomb_ddnx_ddnx_ddnx<T>::internal_preprocess_submit(gpu::mgm::queue & /*q*/)
-{
-    wss_tmp_perform = 0;
-}
-
-
-
-template<typename T>
-void w_cuda_lincomb_ddnx_ddnx_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_cuda_lincomb_ddnx_ddnx_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q)
 {
     int tpb = 256;
     int bpg = std::min(size_t{1000}, X->get_size_primary() / 4 + 1);

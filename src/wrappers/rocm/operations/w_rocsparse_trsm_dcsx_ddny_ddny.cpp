@@ -35,7 +35,7 @@ w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::w_rocsparse_trsm_dcsx_ddny_ddny() {}
 template<typename T, typename I>
 w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::~w_rocsparse_trsm_dcsx_ddny_ddny()
 {
-    if(this->called_preprocess) {
+    if(data) {
         CHECK(rocsparse_destroy_spmat_descr(data->descr_A));
         CHECK(rocsparse_destroy_dnmat_descr(data->descr_X));
         CHECK(rocsparse_destroy_dnmat_descr(data->descr_B));
@@ -55,6 +55,10 @@ char w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_get_native_place()
 template<typename T, typename I>
 void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
+    if(A->nrows == 0 || X->ncols == 0) {
+        return;
+    }
+
     data = std::make_unique<w_rocsparse_trsm_dcsx_ddny_ddny_data>();
 
 #if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
@@ -151,6 +155,10 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::
 template<typename T, typename I>
 void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
+    if(A->nrows == 0 || X->ncols == 0) {
+        return;
+    }
+
 #if HIP_VERSION_MAJOR > 6 || (HIP_VERSION_MAJOR == 6 && HIP_VERSION_MINOR >= 2)
     CHECK(rocsparse_csr_set_pointers(data->descr_A, A->ptrs, A->idxs, A->vals));
     CHECK(rocsparse_dnmat_set_values(data->descr_B, B->vals));

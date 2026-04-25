@@ -28,10 +28,8 @@ protected:
     using lincomb_ddnx_ddnx_ddnx<T>::B;
     using lincomb_ddnx_ddnx_ddnx<T>::alpha;
     using lincomb_ddnx_ddnx_ddnx<T>::beta;
-    using lincomb_ddnx_ddnx_ddnx<T>::wss_tmp_perform;
 protected:
-    void internal_preprocess_submit(gpu::mgm::queue & q) override;
-    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_perform_submit(gpu::mgm::queue & q) override;
 };
 
 
