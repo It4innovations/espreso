@@ -25,6 +25,8 @@ struct w_rocsparse_trsm_dcsx_ddny_ddny_data
     size_t wss_tmp_spsm = 0;
 };
 
+static std::mutex global_rocsparse_trsm_perform_mutex;
+
 
 
 template<typename T, typename I>
@@ -167,6 +169,11 @@ void w_rocsparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::que
     // no update of internal matrix structure numerical values needed
 
     ator_tmp_perform->scope(data->wss_tmp_spsm, [&](void * ws_tmp_spsm){
+        // don't ask why the mutex is needed here, I don't know either
+        // ./tests/feti_gpu_fuzzing/random.sh lumi 1776951876
+        // tried to debug / pinpoint the issue for 3 days and failed. This helped and does not hurt too much.
+        // dirichlet gpu splitrhs sparsefactor is problematic. for the above config sometimes fails, for other config fails every time. completely separate workspace for each domain did not help. different rocsparse handle for each domain did not help. for some setting wrong result in 3/64 domains in a single (but different) chunk - always the same domains and same chunks - wrong RHS/X values in same positions every run. But running the whole update again, I get differently wrong values in different places. Singlethreaded works. Single queue works. Chunk size >4 worked. removing or adding other unrelated kernels helped.
+        std::lock_guard<std::mutex> lock(global_rocsparse_trsm_perform_mutex);
         rocsparse_launch(handle_spblas, q, [&](){
             T alpha = T{1};
             CHECK(rocsparse_spsm(handle_spblas->h, data->op_A, data->op_B, &alpha, data->descr_A, data->descr_B, data->descr_X, get_rocsparse_data_type<T>(), data->alg, rocsparse_spsm_stage_compute, &data->wss_tmp_spsm, ws_tmp_spsm));
