@@ -169,7 +169,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             Allocator_new * ator_sc = ((assemble_apply_where == 'G') ? (Allocator_new*)feti.gpu.ators_persistent[di % feti.gpu.queues.size()].get() : (Allocator_new*)AllocatorCPU_new::get_singleton());
             per_domain_data & my = domain_data[di];
             sc_allocated[di].set_and_alloc(my.n_dofs_surface, my.n_dofs_surface, cfg.order_sc, ator_sc);
-            my.sc = sc_allocated[di].get_submatrix_view(0, my.sc.nrows, 0, my.sc.ncols);
+            my.sc = sc_allocated[di];
         }
     }
 
