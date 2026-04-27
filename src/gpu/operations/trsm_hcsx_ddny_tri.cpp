@@ -185,7 +185,7 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
     const ecf_config & ecf = info::ecf->operations.gpu_trsm_hcsx_ddny_tria;
 
     switch(ecf.strategy) {
-        case ecf_config::TRSM_TRIA_STRATEGY::AUTO:             cfg.strategy = 'F'; break;
+        case ecf_config::TRSM_TRIA_STRATEGY::AUTO:             cfg.strategy = 'G'; break;
         case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_RHS:        cfg.strategy = 'R'; break;
         case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_FACTOR:     cfg.strategy = 'F'; break;
         case ecf_config::TRSM_TRIA_STRATEGY::SPLIT_FACTOR_NEW: cfg.strategy = 'G'; break;
@@ -215,12 +215,23 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
 
         int chunk_size = ecf.partition.chunk_size;
         if(chunk_size == 0) {
-            if(info::mesh->dimension == 2 && cfg.strategy == 'G') chunk_size = 1000; // not tested
-            if(info::mesh->dimension == 2 && cfg.strategy == 'F') chunk_size = 1000;
-            if(info::mesh->dimension == 2 && cfg.strategy == 'R') chunk_size = 1000; // not tested
-            if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 200;
-            if(info::mesh->dimension == 3 && cfg.strategy == 'F') chunk_size = 500;
-            if(info::mesh->dimension == 3 && cfg.strategy == 'R') chunk_size = 1000;
+            switch(mgm::get_implementation()) {
+                case mgm::gpu_wrapper_impl::ROCM:
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'G') chunk_size = 1000; // not tested
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'F') chunk_size = 1000; // not tested
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'R') chunk_size = 1000; // not tested
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 500;
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'F') chunk_size = 500; // not tested
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'R') chunk_size = 1000; // not tested
+                case mgm::gpu_wrapper_impl::CUDA:
+                default:
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'G') chunk_size = 1000; // not tested
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'F') chunk_size = 1000;
+                    if(info::mesh->dimension == 2 && cfg.strategy == 'R') chunk_size = 1000; // not tested
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'G') chunk_size = 200;
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'F') chunk_size = 500;
+                    if(info::mesh->dimension == 3 && cfg.strategy == 'R') chunk_size = 1000;
+            }
         }
 
         int chunk_count = utils::replace_if_zero(ecf.partition.chunk_count, 20); // not tested
@@ -270,7 +281,11 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
 
         switch(ecf.split_factor_config.trsm_factor_spdn) {
             case ecf_config::SPDN::AUTO:
-                cfg.splitfactor.trsm_factor_spdn = ((info::mesh->dimension == 2) ? 'S' : 'D');
+                if(mgm::get_implementation() == mgm::gpu_wrapper_impl::CUDA) {
+                    cfg.splitfactor.trsm_factor_spdn = ((info::mesh->dimension == 2) ? 'S' : 'D');
+                } else {
+                    cfg.splitfactor.trsm_factor_spdn = 'D';
+                }
                 break;
             case ecf_config::SPDN::SPARSE: cfg.splitfactor.trsm_factor_spdn = 'S'; break;
             case ecf_config::SPDN::DENSE:  cfg.splitfactor.trsm_factor_spdn = 'D'; break;
