@@ -21,9 +21,6 @@ struct w_rocsparse_gemm_dcsx_ddny_ddnz_data
     rocsparse_dnmat_descr descr_B;
     rocsparse_dnmat_descr descr_C;
     rocsparse_spmm_alg alg;
-    Allocator_new * ator_persistent = nullptr;
-    size_t wss_persistent_spmm = 0;
-    void * ws_persistent_spmm = nullptr;
 };
 
 
@@ -37,8 +34,6 @@ template<typename T, typename I>
 w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::~w_rocsparse_gemm_dcsx_ddny_ddnz()
 {
     if(data) {
-        data->ator_persistent->free(data->ws_persistent_spmm);
-
         CHECK(rocsparse_destroy_spmat_descr(data->descr_A));
         CHECK(rocsparse_destroy_dnmat_descr(data->descr_B));
         CHECK(rocsparse_destroy_dnmat_descr(data->descr_C));
@@ -48,15 +43,13 @@ w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::~w_rocsparse_gemm_dcsx_ddny_ddnz()
 
 
 template<typename T, typename I>
-void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * /*ator_tmp_preprocess*/)
+void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * /*ator_persistent*/, Allocator_new * ator_tmp_preprocess)
 {
     if(A->ncols == 0 || A->nrows == 0 || C->ncols == 0) {
         return;
     }
 
     data = std::make_unique<w_rocsparse_gemm_dcsx_ddny_ddnz_data<T,I>>();
-
-    data->ator_persistent = ator_persistent;
 
     T * dummyptr_T = (T*)(sizeof(T));
     if(A->order == 'R') CHECK(rocsparse_create_csr_descr(&data->descr_A, A->nrows, A->ncols, A->nnz, A->ptrs, A->idxs, A->vals, get_rocsparse_index_type<I>(), get_rocsparse_index_type<I>(), rocsparse_index_base_zero, get_rocsparse_data_type<T>()));
@@ -67,22 +60,20 @@ void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_preprocess_submit(gpu::mgm::
     data->alg = rocsparse_spmm_alg_default;
 
     rocsparse_launch(handle_spblas, q, [&](){
-        CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_buffer_size, &data->wss_persistent_spmm, nullptr));
+        CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_buffer_size, &wss_tmp_perform, nullptr));
     });
 
-    data->ws_persistent_spmm = data->ator_persistent->alloc(data->wss_persistent_spmm);
-
-    rocsparse_launch(handle_spblas, q, [&](){
-        CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_preprocess, &data->wss_persistent_spmm, data->ws_persistent_spmm));
+    ator_tmp_preprocess->scope(wss_tmp_perform, [&](void * ws_tmp_perform){
+        rocsparse_launch(handle_spblas, q, [&](){
+            CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_preprocess, &wss_tmp_perform, ws_tmp_perform));
+        });
     });
-
-    wss_tmp_perform = 0;
 }
 
 
 
 template<typename T, typename I>
-void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
+void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform)
 {
     if(A->ncols == 0) {
         lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, beta, C, T{0}, nullptr);
@@ -97,8 +88,10 @@ void w_rocsparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::que
     CHECK(rocsparse_dnmat_set_values(data->descr_B, B->vals));
     CHECK(rocsparse_dnmat_set_values(data->descr_C, C->vals));
 
-    rocsparse_launch(handle_spblas, q, [&](){
-        CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_compute, &data->wss_persistent_spmm, data->ws_persistent_spmm));
+    ator_tmp_perform->scope(wss_tmp_perform, [&](void * ws_tmp_perform){
+        rocsparse_launch(handle_spblas, q, [&](){
+            CHECK(rocsparse_spmm(handle_spblas->h, rocsparse_operation_none, rocsparse_operation_none, &alpha, data->descr_A, data->descr_B, &beta, data->descr_C, get_rocsparse_data_type<T>(), data->alg, rocsparse_spmm_stage_compute, &wss_tmp_perform, ws_tmp_perform));
+        });
     });
 }
 
