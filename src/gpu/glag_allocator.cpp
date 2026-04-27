@@ -32,14 +32,14 @@ gradually_limited_async_gpu_allocator_resource::gradually_limited_async_gpu_allo
     for(auto & deq : max_in_queue) deq.push_back(0);
     for(size_t i = 0; i < nqueues; i++) qids_sorted_by_mem[i] = i;
 
-    gpu::mgm::mempool_create(mempool_persistent);
+    gpu::mgm::mempool_create(mempool_temporary);
 }
 
 
 
 gradually_limited_async_gpu_allocator_resource::~gradually_limited_async_gpu_allocator_resource()
 {
-    gpu::mgm::mempool_destroy(mempool_persistent);
+    gpu::mgm::mempool_destroy(mempool_temporary);
 }
 
 
@@ -162,7 +162,7 @@ size_t gradually_limited_async_gpu_allocator_resource::calc_allowed_nqueues()
 void gradually_limited_async_gpu_allocator_resource::begin_usage()
 {
     gpu::mgm::memalloc_device_async_mempool_grow(nullptr);
-    gpu::mgm::memalloc_device_async_mempool_grow(&mempool_persistent);
+    gpu::mgm::memalloc_device_async_mempool_grow(&mempool_temporary);
 }
 
 
@@ -172,7 +172,7 @@ void gradually_limited_async_gpu_allocator_resource::begin_usage()
 void gradually_limited_async_gpu_allocator_resource::end_usage()
 {
     gpu::mgm::memalloc_device_async_mempool_shrink(nullptr);
-    gpu::mgm::memalloc_device_async_mempool_shrink(&mempool_persistent);
+    gpu::mgm::memalloc_device_async_mempool_shrink(&mempool_temporary);
 }
 
 
@@ -236,7 +236,7 @@ void * gradually_limited_async_gpu_allocator_resource::alloc_temporary_internal(
 
     void * ptr = nullptr;
     if(!fake) {
-        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, nullptr);
+        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, &mempool_temporary);
     }
 
     if(!fake) {
@@ -282,7 +282,7 @@ void * gradually_limited_async_gpu_allocator_resource::alloc_persistent_internal
 
     void * ptr = nullptr;
     if(!fake) {
-        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, &mempool_persistent);
+        ptr = gpu::mgm::memalloc_device_async(queues[qid], size, nullptr);
     }
 
     return ptr;

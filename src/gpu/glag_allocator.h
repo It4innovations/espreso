@@ -34,7 +34,7 @@ private:
     std::vector<std::unordered_map<void*,size_t>> allocation_sizes; // pointer -> size map
     size_t nqueues_only_free = 0; // nqueues that have finished allocating but still have enqueued free
     std::vector<bool> only_free; // nqueues that have finished allocating but still have enqueued free
-    gpu::mgm::mempool mempool_persistent; // persistent allocations from here, temporary from default. To avoid fragmentation of a single mempool
+    gpu::mgm::mempool mempool_temporary; // temporary allocations from here, persistent from default. To avoid fragmentation of a single mempool
 public:
     gradually_limited_async_gpu_allocator_resource(size_t mem_limit_hard_, int mem_limit_soft_percent_of_hard_, std::vector<gpu::mgm::queue> & queues_);
     gradually_limited_async_gpu_allocator_resource(const gradually_limited_async_gpu_allocator_resource &) = delete;
