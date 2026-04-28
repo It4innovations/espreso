@@ -28,10 +28,10 @@ internal_install()
     make -j$(nproc)
     make install
     if [ -e "${install_dir}/lib/libGKlib.so.0" ]; then
-        ln -s ${install_dir}/lib/libGKlib.so.0 ${install_dir}/lib/libGKlib.so
+        ln -sf ${install_dir}/lib/libGKlib.so.0 ${install_dir}/lib/libGKlib.so
     fi
     if [ -e "${install_dir}/lib64/libGKlib.so.0" ]; then
-        ln -s ${install_dir}/lib64/libGKlib.so.0 ${install_dir}/lib64/libGKlib.so
+        ln -sf ${install_dir}/lib64/libGKlib.so.0 ${install_dir}/lib64/libGKlib.so
     fi
 }
 
