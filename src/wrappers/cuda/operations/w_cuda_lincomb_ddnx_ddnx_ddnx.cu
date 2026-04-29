@@ -15,6 +15,17 @@ namespace operations {
 
 
 
+__device__ cuDoubleComplex operator*(cuDoubleComplex l, cuDoubleComplex r)
+{
+    return cuCmul(l, r);
+}
+__device__ cuDoubleComplex operator+(cuDoubleComplex l, cuDoubleComplex r)
+{
+    return cuCadd(l, r);
+}
+
+
+
 template<typename U, bool doA, bool doB>
 __global__
 static void do_tria_popullatedfirst(U * X, size_t ld_X, U alpha, U * A, size_t ld_A, U beta, U * B, size_t ld_B, size_t size_primary, size_t size_secdary)
@@ -98,7 +109,9 @@ template<typename T, bool doA, bool doB>
 void do_run_by_uplo_cast(T * X, size_t ld_X, T alpha, T * A, size_t ld_A, T beta, T * B, size_t ld_B, size_t size_primary, size_t size_secdary, char uplo, char order, int tpb, int bpg, cudaStream_t stream)
 {
     using U = cpp_to_cuda_type_t<T>;
-    do_run_by_uplo<U,doA,doB>((U*)X, ld_X, (U)alpha, (U*)A, ld_A, (U)beta, (U*)B, ld_B, size_primary, size_secdary, uplo, order, tpb, bpg, stream);
+    U alphaU = *reinterpret_cast<U*>(&alpha);
+    U betaU = *reinterpret_cast<U*>(&beta);
+    do_run_by_uplo<U,doA,doB>((U*)X, ld_X, alphaU, (U*)A, ld_A, betaU, (U*)B, ld_B, size_primary, size_secdary, uplo, order, tpb, bpg, stream);
 }
 
 
