@@ -1,0 +1,309 @@
+# ESPRESO Configuration File
+
+#BENCHMARK ARG0 [ TETRA4, TETRA10, PYRAMID5, PYRAMID13, PRISMA6, PRISMA15, HEXA8, HEXA20 ]
+#BENCHMARK ARG10 [ TOTAL_FETI, HYBRID_FETI ]
+
+DEFAULT_ARGS {
+  0       TETRA4;
+
+  1           1;
+  2           1;
+  3           1;
+
+  4           ${ECF_DOMAINS_X};
+  5           ${ECF_DOMAINS_Y};
+  6           ${ECF_DOMAINS_Z};
+
+  7           ${ECF_ELEMENTS_X};
+  8           ${ECF_ELEMENTS_Y};
+  9           ${ECF_ELEMENTS_Z};
+}
+
+OPERATIONS {
+  SCHUR_CSX_DNY_PASTIX {
+    USE_GPU     false;
+  }
+  SOLVER_CSX_PASTIX {
+    USE_GPU     FALSE;
+  }
+  SOLVER_CSX_SUPERLU_DIST {
+    USE_GPU     FALSE;
+  }
+  SCHUR_CSX_DNY_SPSOLVER {
+    ORDER_X             AUTO;
+    SPARSE_SOLVER_IMPL  AUTO;
+  }
+  SCHUR_CSX_DNY_MANUAL_SIMPLE {
+    ORDER_X             AUTO;
+    ORDER_L             AUTO;
+    SPARSE_SOLVER_IMPL  AUTO;
+  }
+  SCHUR_CSX_DNY_TRIA {
+    ORDER_X             AUTO;
+    ORDER_L             AUTO;
+    SPARSE_SOLVER_IMPL  AUTO;
+  }
+  TRSM_CSX_DNY_TRIA {
+    STRATEGY         AUTO;
+    PARTITION {
+      ALGORITHM      AUTO;
+      STRATEGY       AUTO;
+      CHUNK_SIZE     0;
+      CHUNK_COUNT    0;
+    }
+    SPLIT_RHS_CONFIG {
+      FACTOR_ORDER_SP    AUTO;
+      FACTOR_ORDER_DN    AUTO;
+      SPDN_CRITERIA      AUTO;
+    }
+    SPLIT_FACTOR_CONFIG {
+      TRSM_FACTOR_SPDN     AUTO;
+      TRSM_FACTOR_ORDER    AUTO;
+      GEMM_FACTOR_PRUNING  AUTO;
+      GEMM_FACTOR_ORDER_SP AUTO;
+      GEMM_FACTOR_ORDER_DN AUTO;
+      GEMM_SPDN_CRITERIA   AUTO;
+    }
+  }
+  HERK_DNX_DNY_TRIA {
+    STRATEGY     AUTO;
+    PARTITION {
+      ALGORITHM   AUTO;
+      STRATEGY    AUTO;
+      CHUNK_SIZE  0;
+      CHUNK_COUNT 0;
+    }
+  }
+
+  GPU_SCHUR_HCSX_DDNY_MANUAL_SIMPLE {
+    ORDER_X             AUTO;
+    ORDER_L             AUTO;
+    TRSM_FACTOR_SPDN    AUTO;
+    SPARSE_SOLVER_IMPL  AUTO;
+  }
+  GPU_SCHUR_HCSX_DDNY_TRIA {
+    ORDER_X             AUTO;
+    ORDER_L             AUTO;
+    SPARSE_SOLVER_IMPL  AUTO;
+  }
+  GPU_TRSM_HCSX_DDNY_TRIA {
+    STRATEGY         ${ECF_TRSM_STRATEGY};
+    PARTITION {
+      ALGORITHM      AUTO;
+      STRATEGY       AUTO;
+      CHUNK_SIZE     0;
+      CHUNK_COUNT    0;
+    }
+    SPLIT_RHS_CONFIG {
+      FACTOR_ORDER_SP    AUTO;
+      FACTOR_ORDER_DN    AUTO;
+      SPDN_CRITERIA      AUTO;
+    }
+    SPLIT_FACTOR_CONFIG {
+      GPU_FACTOR_ORDER     AUTO;
+      TRSM_FACTOR_SPDN     AUTO;
+      TRSM_FACTOR_ORDER    AUTO;
+      GEMM_FACTOR_PRUNING  AUTO;
+      GEMM_FACTOR_ORDER_SP AUTO;
+      GEMM_FACTOR_ORDER_DN AUTO;
+      GEMM_SPDN_CRITERIA   AUTO;
+    }
+  }
+  GPU_HERK_DDNX_DDNY_TRIA {
+    STRATEGY     AUTO;
+    PARTITION {
+      ALGORITHM   AUTO;
+      STRATEGY    AUTO;
+      CHUNK_SIZE  0;
+      CHUNK_COUNT 0;
+    }
+  }
+}
+
+INPUT_TYPE            GENERATOR;
+PHYSICS        HEAT_TRANSFER;
+
+GENERATOR {
+  SHAPE   GRID;
+
+  UNIFORM_CLUSTERS  TRUE;
+  UNIFORM_DOMAINS  TRUE;
+
+  GRID {
+    LENGTH_X                   1;
+    LENGTH_Y                   1;
+    LENGTH_Z                   1;
+
+    NODES {
+      LEFT     <0 , 0> <0 , 1> <0 , 1>;
+      RIGHT    <1 , 1> <0 , 1> <0 , 1>;
+      BOTTOM   <0 , 1> <0 , 0> <0 , 1>;
+      TOP      <0 , 1> <1 , 1> <0 , 1>;
+      FRONT    <0 , 1> <0 , 1> <0 , 0>;
+      BACK     <0 , 1> <0 , 1> <1 , 1>;
+    }
+
+    ELEMENT_TYPE          [ARG0];
+
+    BLOCKS_X                   1;
+    BLOCKS_Y                   1;
+    BLOCKS_Z                   1;
+
+    CLUSTERS_X            [ARG1];
+    CLUSTERS_Y            [ARG2];
+    CLUSTERS_Z            [ARG3];
+
+    DOMAINS_X             [ARG4];
+    DOMAINS_Y             [ARG5];
+    DOMAINS_Z             [ARG6];
+
+    ELEMENTS_X            [ARG7];
+    ELEMENTS_Y            [ARG8];
+    ELEMENTS_Z            [ARG9];
+  }
+}
+
+HEAT_TRANSFER {
+  LOAD_STEPS        1;
+
+  MATERIALS {
+    1 {
+      THERMAL_CONDUCTIVITY {
+        MODEL   ISOTROPIC;
+
+        KXX            5;
+      }
+    }
+  }
+
+  MATERIAL_SET {
+    ALL_ELEMENTS   1;
+  }
+
+  INITIAL_TEMPERATURE {
+    ALL_ELEMENTS   200;
+  }
+
+  STABILIZATION   CAU;
+  SIGMA             0;
+
+  LOAD_STEPS_SETTINGS {
+    1 {
+      DURATION_TIME     1;
+      TYPE   STEADY_STATE;
+      MODE         LINEAR;
+      SOLVER         FETI;
+
+      FETI {
+        METHOD          TOTAL_FETI;
+        DUAL_OPERATOR     EXPLICIT_GENERALSCHUR_GPU;
+        PRECONDITIONER   DIRICHLET_GENERALSCHUR_GPU;
+        PROJECTOR               ORTHOGONAL;
+        PRECISION            1E-08;
+        ITERATIVE_SOLVER       PCG;
+        REGULARIZATION    ANALYTIC;
+        MAX_ITERATIONS          1000;
+        EXIT_ON_NONCONVERGENCE FALSE;
+        # PRINT_GPU_MEM_INFO      TRUE;
+        GPU_NUM_QUEUES             ${ECF_GPU_NUM_QUEUES};
+        GPU_USE_GRAPH             ${ECF_USE_GRAPH};
+
+        DUALOP_TOTALFETI_IMPLICIT_GENERALSPARSESOLVER_CPU_CONFIG {
+          TIMERS_OUTER        false;
+          TIMERS_INNER        FALSE;
+          PRINT_CONFIG        FALSE;
+          SPARSE_SOLVER_IMPL  mklpardiso;
+        }
+
+        DUALOP_TOTALFETI_EXPLICIT_GENERALSCHUR_CPU_CONFIG {
+          MAINLOOP_UPDATE_SPLIT  AUTO;
+          TIMERS_OUTER           false;
+          TIMERS_INNER           false;
+          PRINT_CONFIG           false;
+          ORDER_F                AUTO;
+          SCHUR_IMPL             triangular;
+          APPLY_WHERE            AUTO;
+        }
+        
+        DUALOP_TOTALFETI_EXPLICIT_GENERALSCHUR_GPU_CONFIG {
+          MAINLOOP_UPDATE_SPLIT              combined;
+          SYNCHRONIZE_AFTER_UPDATE_MAINLOOP  false;
+          TIMERS_OUTER                       true;
+          TIMERS_INNER                       false;
+          PRINT_CONFIG                       true;
+          ORDER_F                            AUTO;
+          SCHUR_IMPL                         ${ECF_SCHUR_IMPL};
+          APPLY_WHERE                        AUTO;
+        }
+        
+        DUALOP_HYBRIDFETI_EXPLICIT_GENERALSCHUR_GPU_CONFIG {
+          MAINLOOP_UPDATE_SPLIT              combined;
+          SYNCHRONIZE_AFTER_UPDATE_MAINLOOP  false;
+          TIMERS_OUTER                       false;
+          TIMERS_INNER                       false;
+          PRINT_CONFIG                       FALSE;
+          ORDER_F                            AUTO;
+          SCHUR_IMPL                         triangular;
+          APPLY_WHERE                        AUTO;
+        }
+
+        DIRICHLET_GENERALSCHUR_CONFIG {
+          TIMERS_OUTER                       true;
+          TIMERS_INNER                       false;
+          PRINT_CONFIG                       FALSE;
+          ORDER_SC                           AUTO;
+          SCHUR_IMPL_CPU                     mklpardiso;
+          SCHUR_IMPL_GPU                     ${ECF_SCHUR_IMPL};
+        }
+      }
+
+      HYPRE {
+        SOLVER_TYPE   PCG;
+
+        PCG {
+          RELATIVE_CONV_TOL       1E-09;
+          ABSOLUTE_CONV_TOL           0;
+          RESIDUAL_CONV_TOL       1E-09;
+          MAX_ITERATIONS           1000;
+          PRECONDITIONER           NONE;
+        }
+      }
+
+      TEMPERATURE {
+        TOP      100;
+        BOTTOM   300;
+       # LEFT     200;
+       # RIGHT    200;
+       # FRONT    200;
+       # BACK     200;
+      }
+    }
+  }
+}
+
+OUTPUT {
+  PRINT_MATRICES             0;
+  MODE            SYNC;
+  RESULTS_STORE_FREQUENCY    NEVER;
+  MONITORS_STORE_FREQUENCY   EVERY_SUBSTEP;
+
+  MONITORING {
+    1 {
+      REGION            TOP;
+      STATISTICS        MAX;
+      PROPERTY  TEMPERATURE;
+    }
+
+    2 {
+      REGION         BOTTOM;
+      STATISTICS        MIN;
+      PROPERTY  TEMPERATURE;
+    }
+
+    5 {
+      REGION   ALL_ELEMENTS;
+      STATISTICS        AVG;
+      PROPERTY  TEMPERATURE;
+    }
+  }
+}
