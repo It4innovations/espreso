@@ -9,7 +9,7 @@ then
     ln -s "${build_dir_name}" build
 fi
 
-
+export LAPACK_LIBRARIES="lapack lapacke"
 
 ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
