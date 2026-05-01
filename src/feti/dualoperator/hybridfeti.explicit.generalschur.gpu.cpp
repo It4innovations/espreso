@@ -187,20 +187,22 @@ void HybridFETIExplicitGeneralSchurGpu<T,I>::set(const step::Step &step)
     if(feti.configuration.gpu_use_graph && (gpu::mgm::get_implementation() == gpu::mgm::gpu_wrapper_impl::ROCM)) {
         // HIP/ROCm has issues with capturing and hipFreeAsync and hipHostMalloc
         // so I cannot mix capture with preprocess (because hipHostMalloc) and cannot run in parallel (because hipFreeAsync from another domain's glag)
+        // the tmp workspace pointer does not matter here, it should only be a properly allocated device pointer
         stacktimer::push("graph capture special for ROCm");
+        size_t max_wss_tmp_perform = utils::transform_max(domain_data.begin(), domain_data.end(), [](auto & data){ return data.op_sc->get_wss_tmp_perform(); });
+        void * tmp_ptr = feti.gpu.glag_resource->alloc_temporary(0, max_wss_tmp_perform);
         if(!cfg.inner_timers) stacktimer::disable();
+        #pragma omp parallel for schedule(static,1)
         for(size_t di = 0; di < n_domains; di++) {
-            size_t qi = di % feti.gpu.n_queues;
             per_domain_stuff & data = domain_data[di];
-            AllocatorGLAGtemporary_new ator_tmp_glag(*feti.gpu.glag_resource, qi);
-            AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, data.op_sc->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
-                data.op_sc_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
-                    data.op_sc->perform_3_submit(q_tmp, &ator);
-                });
+            AllocatorSinglePointer_new ator_tmp(AllocatorGPU_new::get_singleton(), tmp_ptr, max_wss_tmp_perform);
+            data.op_sc_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
+                data.op_sc->perform_3_submit(q_tmp, &ator_tmp);
             });
         }
         if(!cfg.inner_timers) stacktimer::enable();
         stacktimer::pop();
+        feti.gpu.glag_resource->free_temporary(0, tmp_ptr);
     }
     feti.gpu.glag_resource->end_usage();
     gpu::mgm::device_wait();

@@ -176,6 +176,12 @@ namespace utils {
         std::exclusive_scan(begin_in, begin_in + n, begin_out, init);
     }
 
+    template<typename ITER_IN, typename F>
+    inline auto transform_max(ITER_IN begin, ITER_IN end, F f)
+    {
+        return f(*std::max_element(begin, end, [&f](auto & l, auto & r){ return f(l) < f(r); }));
+    }
+
     template<typename T>
     inline T replace_if_zero(T curr_val, T new_val)
     {

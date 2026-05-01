@@ -160,7 +160,7 @@ namespace mgm {
     {
         // persistent allocations, will not be deleted to save bookkeeping overheads
         static constexpr size_t arena_size = size_t{32} << 20;
-        static constexpr size_t small_limit = 8192;
+        static constexpr size_t small_limit = size_t{1} << 20;
         std::vector<AllocatorArena_new> arenas;
         std::mutex mtx;
         small_host_alloc_manager() = default;
@@ -177,8 +177,7 @@ namespace mgm {
         if(num_bytes < small_host_alloc_manager::small_limit) {
             std::lock_guard<std::mutex> lock(sham.mtx);
             if(sham.arenas.size() == 0 || sham.arenas.back().get_remaining_capacity() < num_bytes) {
-                void * ptr_arena = nullptr;
-                CHECK(hipHostMalloc(&ptr_arena, small_host_alloc_manager::arena_size));
+                void * ptr_arena = memalloc_hostpinned(small_host_alloc_manager::arena_size);
                 sham.arenas.emplace_back(AllocatorHostPinned_new::get_singleton(), ptr_arena, small_host_alloc_manager::arena_size);
             }
             void * ptr = sham.arenas.back().alloc(num_bytes);
