@@ -124,12 +124,43 @@ struct functor_permutation
 
 
 
+struct comparator_zip_first
+{
+    template<typename L, typename R>
+    bool operator()(const L & l, const R & r) const
+    {
+        return std::get<0>(l) < std::get<0>(r);
+    }
+};
+
+
+
 template<typename I>
 struct w_oneapi_convert_dcsx_dcsy_data
 {
     VectorDenseData_new<I> dst_idxs_sorted;
     VectorDenseData_new<I> permutation;
     VectorDenseData_new<I> src_idxs_sorted;
+    using onedpl_sort_zip_iter_t =
+        decltype(dpl::make_zip_iterator(
+            std::declval<I*>(),
+            std::declval<I*>()));
+    using onedpl_sort_future_t =
+        decltype(
+            onedpl::experimental::sort_async(
+                std::declval<
+                    decltype(
+                        onedpl::execution::make_device_policy(
+                            std::declval<sycl::queue&>()
+                        )
+                    )
+                >(),
+                std::declval<onedpl_sort_zip_iter_t>(),
+                std::declval<onedpl_sort_zip_iter_t>(),
+                comparator_zip_first{}
+            )
+        );
+    std::optional<onedpl_sort_future_t> sort_future;
 };
 
 
@@ -140,7 +171,12 @@ w_oneapi_convert_dcsx_dcsy<T,I>::w_oneapi_convert_dcsx_dcsy() = default;
 
 
 template<typename T, typename I>
-w_oneapi_convert_dcsx_dcsy<T,I>::~w_oneapi_convert_dcsx_dcsy() = default;
+w_oneapi_convert_dcsx_dcsy<T,I>::~w_oneapi_convert_dcsx_dcsy()
+{
+    if(data && data->sort_future.has_value()) {
+        data->sort_future->wait();
+    }
+}
 
 
 
@@ -180,10 +216,18 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
     }
 
     gpu::mgm::copy_submit<I>(q, data->src_idxs_sorted.vals, M_src->idxs, M_src->nnz);
-    
-    auto zip_iter_begin = dpl::make_zip_iterator(data->src_idxs_sorted.vals, data->permutation.vals);
-    auto zip_iter_end = zip_iter_begin + M_src->nnz;
-    onedpl::experimental::sort_async(onedpl::execution::make_device_policy(q->q), zip_iter_begin, zip_iter_end, [](auto l, auto r){ return (std::get<0>(l) < std::get<0>(r)); });
+
+    if(M_src->nnz > 1) {
+        auto zip_iter_begin = dpl::make_zip_iterator(data->src_idxs_sorted.vals, data->permutation.vals);
+        auto zip_iter_end = zip_iter_begin + M_src->nnz;
+        
+        // wait for the previous sort to finish before starting the next one. It will be finished, but for correctness, make sure.
+        if(data->sort_future.has_value()) {
+            data->sort_future.value().wait();
+        }
+        // for some reason, this still sometimes synchronizes...
+        data->sort_future = onedpl::experimental::sort_async(onedpl::execution::make_device_policy(q->q), zip_iter_begin, zip_iter_end, comparator_zip_first());
+    }
 
     {
         size_t group_size = 256;
@@ -213,7 +257,7 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
         q->q.parallel_for(range, functor_permutation<T,I>(M_dst->vals, M_src->vals, data->permutation.vals, M_src->nnz));
     }
 
-    {
+    if(M_dst->nnz > 0) {
         onesparse::matrix_handle_t mat_handle;
         onesparse::init_matrix_handle(&mat_handle);
         onesparse::set_csr_data(q->q, mat_handle, M_dst->get_size_primary(), M_dst->get_size_secdary(), M_dst->nnz, onemkl::index_base::zero, M_dst->ptrs, M_dst->idxs, M_dst->vals);

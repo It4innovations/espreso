@@ -4,6 +4,7 @@
 #include "wrappers/oneapi/operations/w_onesparse_gemm_dcsx_ddny_ddnz.h"
 
 #include "wrappers/oneapi/common_onesparse.h"
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
 
 
 
@@ -45,6 +46,14 @@ void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::que
     // I need new values in the sparse matrix with every call
     // no update_matrix function, so optimize before every call
     // so it makes no sense to optimize at all
+
+    if(C->nrows == 0 || C->ncols == 0) {
+        return;
+    }
+    if(A->ncols == 0) {
+        gpu::operations::lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, T{beta}, C, T{0}, nullptr);
+        return;
+    }
 
     onesparse::matrix_handle_t handle_A;
 

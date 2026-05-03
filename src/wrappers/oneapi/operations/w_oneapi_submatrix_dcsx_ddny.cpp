@@ -6,6 +6,8 @@
 #include "wrappers/oneapi/common_oneapi_mgm.h"
 #include "wrappers/oneapi/common_oneblas.h"
 
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
+
 
 
 namespace espreso {
@@ -141,7 +143,10 @@ void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue 
         return;
     }
 
-    oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
+    // my implementation is ~10% faster and async
+    // I should really create a fill_dnx operation
+    lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, M_dst, T{0}, nullptr, T{0}, nullptr);
+    // oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
 
     size_t sub_size_primary = primary_end - primary_start;
 

@@ -290,7 +290,7 @@ namespace spblas {
             const I * input_ijv_colidxs = (I*)input->colidxs;
 
             auto counting_begin = onedpl::counting_iterator<I>(0);
-            onedpl::experimental::copy_async(exec_pol, counting_begin, counting_begin + input->nnz, map);
+            auto future_object_1 = onedpl::experimental::copy_async(exec_pol, counting_begin, counting_begin + input->nnz, map);
 
             {
                 I * csr_rowptrs = (I*)input->rowptrs;
@@ -314,7 +314,7 @@ namespace spblas {
 
             // cant use stable_sort_by_key or sort_by_key, because asynchronicity is not specified
             auto zip_iter = onedpl::make_zip_iterator(output_ijv_rowidxs, output_ijv_colidxs, map);
-            onedpl::experimental::sort_async(exec_pol, zip_iter, zip_iter + input->nnz, [](auto l, auto r){
+            auto future_object_2 = onedpl::experimental::sort_async(exec_pol, zip_iter, zip_iter + input->nnz, [](auto l, auto r){
                 // if(onedpl::get<0>(l) == onedpl::get<0>(r)) {
                 //     return onedpl::get<1>(l) < onedpl::get<1>(r);
                 // }
@@ -352,16 +352,22 @@ namespace spblas {
                     }
                 );
             }
+
+            onedpl::experimental::wait_for_all(future_object_1, future_object_2);
         }
         if(stage == 'C') {
             I * map = (I*)buffer;
             auto perm_iter = onedpl::make_permutation_iterator((T*)input->vals, map);
             if(utils::is_complex<T>() && conjugate) {
+                // I could probably use just a custom kernel
                 auto perm_conj_iter = onedpl::make_transform_iterator(perm_iter, [](T x){ if constexpr(utils::is_complex<T>()){ utils::imag_ref(x) *= -1; } return x; });
-                onedpl::experimental::copy_async(exec_pol, perm_conj_iter, perm_conj_iter + output->nnz, (T*)output->vals);
+                auto future_object = onedpl::experimental::copy_async(exec_pol, perm_conj_iter, perm_conj_iter + output->nnz, (T*)output->vals);
+                future_object.wait();
             }
             else {
-                onedpl::experimental::copy_async(exec_pol, perm_iter, perm_iter + output->nnz, (T*)output->vals);
+                // I could probably use just a custom kernel
+                auto future_object = onedpl::experimental::copy_async(exec_pol, perm_iter, perm_iter + output->nnz, (T*)output->vals);
+                future_object.wait();
             }
         }
     }

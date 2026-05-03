@@ -101,7 +101,7 @@ struct functor_calc_nnz_per_prim
 
 
 
-template<typename T, typename I>
+template<typename T, typename I, bool PRUNE_SECDARY>
 struct functor_calc_dst_idxs_vals
 {
     I * map_ipd_start;
@@ -139,7 +139,9 @@ struct functor_calc_dst_idxs_vals
             I i_src = src_start + i;
             I iss = src_idxs[i_src];
             I isi = iss - start_secdary;
-            I isd = ((map_isi_isd == nullptr) ? isi : map_isi_isd[isi]);
+            I isd;
+            if constexpr(PRUNE_SECDARY) isd = map_isi_isd[isi];
+            else isd = isi;
             T val = src_vals[i_src];
             dst_idxs[i_dst] = isd;
             dst_vals[i_dst] = val;
@@ -195,7 +197,7 @@ struct functor_mark_nonempty_secdary
 
         I start = start_ptrs[ip];
         I end = end_ptrs[ip];
-        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_group_range().size()) {
+        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
             I iss = src_idxs[i];
             I isi = iss - start_secdary;
             marks[isi] = 1;
@@ -314,7 +316,8 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
         VectorDenseData_new<I> preceeding_nonempty_primary;
         preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
-        onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_primary.vals, nonempty_interm_primary.vals + size_primary_sub + 1, preceeding_nonempty_primary.vals, I{0}, std::plus<I>());
+        auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_primary.vals, nonempty_interm_primary.vals + size_primary_sub + 1, preceeding_nonempty_primary.vals, I{0}, std::plus<I>());
+        // future_object.wait(); // no need, there is q.wait() later anyway
 
         I prn_size_primary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_primary_tmp, &preceeding_nonempty_primary.vals[size_primary_sub], 1);
@@ -382,7 +385,8 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
         VectorDenseData_new<I> preceeding_nonempty_secdary;
         preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
-        onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_secdary.vals, nonempty_interm_secdary.vals + size_secdary_sub + 1, preceeding_nonempty_secdary.vals, I{0}, std::plus<I>());
+        auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_secdary.vals, nonempty_interm_secdary.vals + size_secdary_sub + 1, preceeding_nonempty_secdary.vals, I{0}, std::plus<I>());
+        // future_object.wait(); // no need, there is q.wait() later anyway
 
         I prn_size_secdary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_secdary_tmp, &preceeding_nonempty_secdary.vals[size_secdary_sub], 1);
@@ -420,7 +424,8 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
         q->q.parallel_for(range, functor_calc_nnz_per_prim<I>(map_ipd_start.vals, map_ipd_end.vals, dst_ptrs.vals, prn_size_primary));
     }
 
-    onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + prn_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+    auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + prn_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+    // future_object.wait(); // no need, there is q.wait() later anyway
 
     I dst_nnz_tmp;
     gpu::mgm::template copy_submit<I>(q, &dst_nnz_tmp, &dst_ptrs.vals[prn_size_primary], 1);
@@ -440,8 +445,9 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_perform_submit(gpu::mgm::
     if(prn_size_primary > 0) {
         size_t group_size = 256;
         size_t group_count = prn_size_primary;
-        sycl::nd_range<1> range(group_count, group_size);
-        q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+        sycl::nd_range<1> range(group_count * group_size, group_size);
+        if( prune_secdary) q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I, true>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+        if(!prune_secdary) q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I,false>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
     }
 }
 

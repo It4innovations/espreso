@@ -35,6 +35,10 @@ void w_oneblas_trsm_ddnx_ddny<T>::internal_preprocess_submit(gpu::mgm::queue & /
 template<typename T>
 void w_oneblas_trsm_ddnx_ddny<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
+    if(X->nrows == 0 || X->ncols == 0) {
+        return;
+    }
+
     onemkl::uplo uplo = (((A->order == X->order) == (A->prop.uplo == 'L')) ? onemkl::uplo::lower : onemkl::uplo::upper);
     onemkl::transpose op = ((A->order == X->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);
     onemkl::diag diag = ((A->prop.diag == 'U') ? onemkl::diag::unit : onemkl::diag::nonunit);

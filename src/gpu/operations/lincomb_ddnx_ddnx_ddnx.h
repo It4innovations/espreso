@@ -21,6 +21,7 @@ class lincomb_ddnx_ddnx_ddnx
     // respects uplo; for full matrices might be better some blas call
     // supports in-place
     // coef==0 and matrix==nullptr allowed
+    // if alpha=beta=0 and A=B=nullptr, fills X with zeros
 protected:
     lincomb_ddnx_ddnx_ddnx() = default;
 public:

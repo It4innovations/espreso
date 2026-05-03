@@ -141,7 +141,8 @@ void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::que
         q->q.parallel_for(range, functor_calc_start_end_ptrs_and_nnzperprim<T,I>(M_src->ptrs, M_src->idxs, src_start_ptrs.vals, src_end_ptrs.vals, dst_ptrs.vals, primary_start, secdary_start, secdary_end));
     }
 
-    onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + dst_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+    auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + dst_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
+    // future_object.wait(); // no need, there is q.wait() later anyway
 
     I dst_nnz_tmp;
     q->q.template copy<I>(&dst_ptrs.vals[dst_size_primary], &dst_nnz_tmp, 1);

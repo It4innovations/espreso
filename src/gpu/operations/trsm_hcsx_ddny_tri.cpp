@@ -274,7 +274,13 @@ void trsm_hcsx_ddny_tri<T,I>::setup_config()
 
     {
         switch(ecf.split_factor_config.gpu_factor_order) {
-            case ecf_config::MATRIX_ORDER::AUTO:      cfg.splitfactor.gpu_factor_order = 'R'; break;
+            case ecf_config::MATRIX_ORDER::AUTO:
+                if(mgm::get_implementation() == mgm::gpu_wrapper_impl::ONEAPI) {
+                    cfg.splitfactor.gpu_factor_order = 'C';
+                } else {
+                    cfg.splitfactor.gpu_factor_order = 'R';
+                }
+                break;
             case ecf_config::MATRIX_ORDER::ROW_MAJOR: cfg.splitfactor.gpu_factor_order = 'R'; break;
             case ecf_config::MATRIX_ORDER::COL_MAJOR: cfg.splitfactor.gpu_factor_order = 'C'; break;
         }

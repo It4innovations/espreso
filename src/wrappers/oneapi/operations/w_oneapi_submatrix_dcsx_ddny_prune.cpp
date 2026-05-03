@@ -14,6 +14,8 @@ namespace onedpl = oneapi::dpl;
 #include "wrappers/oneapi/common_oneapi_mgm.h"
 #include "wrappers/oneapi/common_oneblas.h"
 
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
+
 
 
 namespace espreso {
@@ -173,7 +175,7 @@ struct functor_mark_nonempty_secdary
 
         I start = start_ptrs[ip];
         I end = end_ptrs[ip];
-        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_group_range().size()) {
+        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
             I iss = src_idxs[i];
             I isi = iss - start_secdary;
             marks[isi] = 1;
@@ -292,7 +294,8 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         VectorDenseData_new<I> preceeding_nonempty_primary;
         preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
-        onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_primary.vals, nonempty_interm_primary.vals + size_primary_sub + 1, preceeding_nonempty_primary.vals, I{0}, std::plus<I>());
+        auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_primary.vals, nonempty_interm_primary.vals + size_primary_sub + 1, preceeding_nonempty_primary.vals, I{0}, std::plus<I>());
+        // future_object.wait(); // no need, there is q.wait() later anyway
 
         I prn_size_primary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_primary_tmp, &preceeding_nonempty_primary.vals[size_primary_sub], 1);
@@ -360,7 +363,8 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mg
         VectorDenseData_new<I> preceeding_nonempty_secdary;
         preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
-        onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_secdary.vals, nonempty_interm_secdary.vals + size_secdary_sub + 1, preceeding_nonempty_secdary.vals, I{0}, std::plus<I>());
+        auto future_object = onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), nonempty_interm_secdary.vals, nonempty_interm_secdary.vals + size_secdary_sub + 1, preceeding_nonempty_secdary.vals, I{0}, std::plus<I>());
+        // future_object.wait(); // no need, there is q.wait() later anyway
 
         I prn_size_secdary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_secdary_tmp, &preceeding_nonempty_secdary.vals[size_secdary_sub], 1);
@@ -401,7 +405,9 @@ void w_oneapi_submatrix_dcsx_ddny_prune<T,I>::internal_perform_submit(gpu::mgm::
         return;
     }
 
-    oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
+    // my implementation is ~10% faster and async
+    lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, M_dst, T{0}, nullptr, T{0}, nullptr);
+    // oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
 
     if(prn_size_primary > 0) {
         size_t group_size = 256;

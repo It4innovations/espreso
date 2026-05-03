@@ -126,7 +126,7 @@ random_choice ESPRESO_ECF_FETI_PROJECTOR ___ ORTHOGONAL CONJUGATE
 
 random_choice ESPRESO_ECF_FETI_GPU_NUM_QUEUES ___ 1 2 3 4 5 8 10 13 16 19 32
 
-random_choice ESPRESO_ECF_FETI_GPU_USE_GRAPH ___ TRUE FALSE
+random_choice ESPRESO_ECF_FETI_GPU_USE_GRAPH ___ AUTO TRUE FALSE
 
 # for both total and hybrid feti
 random_choice ESPRESO_ECF_FETI_DUALOPERATOR_IMPLICIT_CPU_SPSOLVER_IMPL ___ MKLPARDISO SUITESPARSE PASTIX # "MKLPARDISO SUITESPARSE MUMPS STRUMPACK PASTIX SUPERLU_DIST"
@@ -143,7 +143,7 @@ random_choice ESPRESO_ECF_FETI_PRECONDITIONER_EXPLICIT_CPU_SCHUR_IMPL ___ MANUAL
 random_choice ESPRESO_ECF_FETI_PRECONDITIONER_EXPLICIT_GPU_SCHUR_IMPL ___ MANUAL_SIMPLE TRIANGULAR
 random_choice ESPRESO_ECF_FETI_PRECONDITIONER_EXPLICIT_ORDER_SC ___ ROW_MAJOR COL_MAJOR
 
-if [ "${ESPRESO_ECF_GPU_TRSM_HCSX_DDNY_TRIA_STRATEGY}" == "SPLIT_FACTOR" ]
+if [ "${machine}" == "aurora" ] || [ "${ESPRESO_ECF_GPU_TRSM_HCSX_DDNY_TRIA_STRATEGY}" == "SPLIT_FACTOR" ]
 then
     export ESPRESO_ECF_FETI_GPU_USE_GRAPH="FALSE"
 fi
@@ -249,10 +249,13 @@ export ESPRESO_ECF_TIMERS_INNER="false"
 
 
 run_espreso() {
+    ecf_file="tests/feti_gpu_fuzzing/heat_3d_envvar.ecf"
     if [ "${machine}" == "karolina" ]; then
-        mpirun -n 1 --bind-to numa ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
+        mpirun -n 1 --bind-to numa ./build/espreso -c "${ecf_file}"
     elif [ "${machine}" == "lumi" ]; then
-        srun -n 1 ./build/espreso -c tests/feti_gpu_fuzzing/heat_3d_envvar.ecf
+        srun -n 1 ./build/espreso -c "${ecf_file}"
+    elif [ "${machine}" == "aurora" ]; then
+        mpirun ${CPU_BIND_SCHEME_12ppn} -ppn 12 -n 1 ./build/espreso -c "${ecf_file}"
     else
         echo "wrong machine name" >&2
         return 1
@@ -300,3 +303,4 @@ fi
 
 # while ./tests/feti_gpu_fuzzing/random.sh karolina > out.txt; do date; done
 # while ./tests/feti_gpu_fuzzing/random.sh lumi > out.txt; do date; done
+# while ./tests/feti_gpu_fuzzing/random.sh aurora > out.txt; do date; done

@@ -5,11 +5,6 @@
 #include "gpu/gpu_management.h"
 #include "common_oneapi_mgm.h"
 #include "basis/utilities/cbmb_allocator.h"
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wall"
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-#include <dpct/dpct.hpp>
-#pragma clang diagnostic pop
 
 namespace espreso {
 namespace gpu {
@@ -96,6 +91,10 @@ namespace mgm {
 
     void device_wait()
     {
+        if(!default_device) {
+            eslog::error("gpu code not initialized\n");
+        }
+
         for(queue & q : default_device->qs) {
             queue_wait(q);
         }
@@ -113,9 +112,9 @@ namespace mgm {
         // return default_device->d.get_info<sycl::ext::intel::info::device::free_memory>();
 
         size_t capacity = get_device_memory_capacity();
-        size_t capacity_with_margin = (capacity * 95) / 100;
+        size_t capacity_with_margin = (capacity * 90) / 100;
         size_t allocated = default_device->mem_allocated;
-        size_t allocated_with_margin = (allocated * 110) / 100;
+        size_t allocated_with_margin = (allocated * 120) / 100;
         if(capacity_with_margin > allocated_with_margin) {
             return capacity_with_margin - allocated_with_margin;
         }
@@ -183,6 +182,8 @@ namespace mgm {
 
     void memfree_hostpinned(void * ptr)
     {
+        if(ptr == nullptr) return;
+
         // sycl::free(ptr, default_device->c);
 
         sycl::ext::oneapi::experimental::release_from_device_copy(ptr, default_device->c);
@@ -261,13 +262,17 @@ namespace mgm {
 
     bool queue_is_graph_capturing(queue & q)
     {
-        eslog::error("graps are not supported in SYCL\n");
+        return false;
     }
 
     template<typename T>
     void copy_submit(queue & q, T * dst, T const * src, size_t num_elements)
     {
-        q->q.copy<T>(src, dst, num_elements);
+        // sometimes segfaults when called from multiple threads
+        #pragma omp critical(espreso_oneapi_copy_3614bhv13dt4h)
+        {
+            q->q.copy<T>(src, dst, num_elements);
+        }
     }
 
     template<typename T, typename I, typename Ao, typename Ai>
@@ -281,11 +286,8 @@ namespace mgm {
     void copy_submit(queue & q, Matrix_Dense<T,I,Ao> & output, const Matrix_Dense<T,I,Ai> & input)
     {
         if(output.nrows != input.nrows || output.ncols != input.ncols) eslog::error("copy submit: output matrix has wrong dimensions\n");
-        if(output.get_ld() == input.get_ld()) {
-            copy_submit(q, output.vals, input.vals, input.nrows * input.get_ld());
-        }
-        else {
-            dpct::async_dpct_memcpy(output.vals, output.get_ld() * sizeof(T), input.vals, input.get_ld() * sizeof(T), input.ncols * sizeof(T), input.nrows, dpct::memcpy_direction::automatic, q->q);
+        for(size_t r = 0; r < input.nrows; r++) {
+            copy_submit<T>(q, output.vals + r * output.get_ld(), input.vals + r * input.get_ld(), input.ncols * sizeof(T));
         }
     }
     
@@ -311,7 +313,7 @@ namespace mgm {
     {
         if(src.size != dst.size) eslog::error("copy submit: incompatible sizes\n");
 
-        q->q.template copy<T>(src.vals, dst.vals, dst.size);
+        copy_submit<T>(q, dst.vals, src.vals, dst.size);
     }
 
     template<typename T, typename I>
@@ -319,8 +321,8 @@ namespace mgm {
     {
         if(src.num_vectors != dst.num_vectors || src.size != dst.size) eslog::error("copy submit: incompatible dimensions\n");
 
-        if(copy_pattern) q->q.template copy<I>(src.offsets, dst.offsets, src.num_vectors + 1);
-        if(copy_values) q->q.template copy<T>(src.vals, dst.vals, src.size);
+        if(copy_pattern) copy_submit<I>(q, dst.offsets, src.offsets, src.num_vectors + 1);
+        if(copy_values) copy_submit<T>(q, dst.vals, src.vals, src.size);
     }
 
     template<typename T>
@@ -329,7 +331,13 @@ namespace mgm {
         if(src.order != dst.order) eslog::error("copy submit: orders must match\n");
         if(src.nrows != dst.nrows || src.ncols != dst.ncols) eslog::error("copy submit: incompatible matrix dimensions\n");
 
-        dpct::async_dpct_memcpy(dst.vals, dst.ld * sizeof(T), src.vals, src.ld * sizeof(T), dst.get_size_secdary() * sizeof(T), dst.get_size_primary(), dpct::memcpy_direction::automatic, q->q);
+        // async_dpct_memcpy is slow, and can crash (linear_stream.h line 78)
+        // dpct::async_dpct_memcpy(dst.vals, dst.ld * sizeof(T), src.vals, src.ld * sizeof(T), dst.get_size_secdary() * sizeof(T), dst.get_size_primary(), dpct::memcpy_direction::automatic, q->q);
+        size_t size_primary = src.get_size_primary();
+        size_t size_secdary = src.get_size_secdary();
+        for(size_t ip = 0; ip < size_primary; ip++) {
+            copy_submit<T>(q, dst.vals + ip * dst.ld, src.vals + ip * src.ld, size_secdary);
+        }
     }
 
     template<typename T, typename I>
@@ -338,9 +346,9 @@ namespace mgm {
         if(src.order != dst.order) eslog::error("copy submit: orders must match\n");
         if(src.nrows != dst.nrows || src.ncols != dst.ncols || src.nnz != dst.nnz) eslog::error("copy submit: incompatible matrix dimensions\n");
 
-        if(copy_pattern) q->q.template copy<I>(src.ptrs, dst.ptrs, dst.get_size_primary() + 1);
-        if(copy_pattern) q->q.template copy<I>(src.idxs, dst.idxs, dst.nnz);
-        if(copy_vals) q->q.template copy<T>(src.vals, dst.vals, dst.nnz);
+        if(copy_pattern) copy_submit<I>(q, dst.ptrs, src.ptrs, dst.get_size_primary() + 1);
+        if(copy_pattern) copy_submit<I>(q, dst.idxs, src.idxs, dst.nnz);
+        if(copy_vals) copy_submit<T>(q, dst.vals, src.vals, dst.nnz);
     }
 
     void memset_submit(queue & q, void * ptr, size_t num_bytes, char val)

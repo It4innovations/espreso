@@ -6,6 +6,8 @@
 #include "wrappers/oneapi/common_oneblas.h"
 #include "wrappers/oneapi/common_oneapi_mgm.h"
 
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
+
 
 
 namespace espreso {
@@ -35,6 +37,18 @@ void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_preprocess_submit(gpu::mgm::queu
 template<typename T>
 void w_oneblas_gemm_ddnx_ddny_ddnz<T>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
+    if(C->nrows == 0 || C->ncols == 0) {
+        return;
+    }
+    if(A->ncols == 0) {
+        if(beta == T{0}) {
+            gpu::operations::lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, T{0}, nullptr, T{0}, nullptr);
+        } else if(beta != T{1}) {
+            gpu::operations::lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, C, beta, C, T{0}, nullptr);
+        }
+        return;
+    }
+
     onemkl::transpose op_A = ((A->order == C->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);
     onemkl::transpose op_B = ((B->order == C->order) ? onemkl::transpose::nontrans : onemkl::transpose::trans);
 

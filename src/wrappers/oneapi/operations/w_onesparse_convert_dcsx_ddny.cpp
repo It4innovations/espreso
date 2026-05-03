@@ -5,6 +5,8 @@
 
 #include "wrappers/oneapi/common_oneblas.h"
 
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
+
 
 
 namespace espreso {
@@ -65,7 +67,9 @@ void w_onesparse_convert_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::qu
 template<typename T, typename I>
 void w_onesparse_convert_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * /*ator_tmp_perform*/)
 {
-    oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
+    // my implementation is ~10% faster and async
+    lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, M_dst, T{0}, nullptr, T{0}, nullptr);
+    // oneblas::row_major::imatcopy(q->q, onemkl::transpose::nontrans, M_dst->get_size_primary(), M_dst->get_size_secdary(), T{0}, M_dst->vals, M_dst->ld, M_dst->ld);
 
     int workitems_in_workgroup = 64;
     sycl::nd_range<1> range(sycl::range<1>(M_src->get_size_primary() * workitems_in_workgroup), sycl::range<1>(workitems_in_workgroup));

@@ -6,6 +6,7 @@
 
 #include "math/primitives_new/matrix_dense_data_new.h"
 #include "math/primitives_new/allocator_new.h"
+#include "gpu/operations/convert_dcsx_dcsy.h"
 
 
 
@@ -38,6 +39,8 @@ protected:
     void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     MatrixDenseData_new<T> B_tmp;
+    std::unique_ptr<convert_dcsx_dcsy<T,I>> op_reorder_A;
+    MatrixCsxData_new<T,I> A_tmp;
 };
 
 
