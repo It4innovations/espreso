@@ -26,7 +26,7 @@ array_size=${#array_elements_x_3d[@]}
 
 strategies_ecf=(SPLIT_FACTOR SPLIT_FACTOR_NEW AUTO)
 strategies_names=(old new none)
-use_graph=(FALSE TRUE FALSE)
+use_graph=(FALSE AUTO FALSE)
 schur_impls_ecf=(TRIANGULAR TRIANGULAR MANUAL_SIMPLE)
 schur_impls_names=(tria tria manual)
 

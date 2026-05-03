@@ -75,7 +75,7 @@ for row in csv_data:
     tp.add_line(mytikzplot.line(xs_eg, ys_eg, "green", "-", None, "Explicit GPU"))
     tp.add_text(mytikzplot.textbox(ndofs + " DOFs", xs[-1] * 1.1, ys_eg[-1] if len(ys_eg) > 0 else ys_ic[-1]))
 
-tp.set_bounds(0.5, 2000, 0.5 * miny, 2 * maxy)
+tp.set_bounds(0.5, 5 * niters_max, 0.5 * miny, 2 * maxy)
 tp.logx = 10
 tp.logy = 10
 tp.xlabel = "Number of iterations"

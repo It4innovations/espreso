@@ -65,7 +65,7 @@ for idx in range(3):
         domain_count_str = domain_count_line[30:42].replace(" ", "")
         domain_count = float(domain_count_str)
         update_time_lines = [l for l in lines if "finishd 'TotalFETIExplicitGeneralSchurGpu::update'" in l]
-        update_time_str = update_time_lines[-1][100:-3].replace(" ", "")
+        update_time_str = update_time_lines[-1][100:-3].replace(" ", "") if (len(update_time_lines) > 1) else "nan"
         update_time = float(update_time_str)
         update_time_per_subdomain = update_time / domain_count
         output.write(";" + str(update_time_per_subdomain))
