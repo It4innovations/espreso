@@ -37,12 +37,12 @@ namespace mgm {
 
     struct _mempool
     {
-        // todo
+        // empty
     };
 
     struct _graph
     {
-        // todo
+        // not supported, empty
     };
 
 }

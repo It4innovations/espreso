@@ -20,13 +20,13 @@ struct functor_do_supervector
     T * src;
     T * dst;
     I * map;
-    I dst_size;
+    I src_size;
     OP op;
-    do_supervector(T * src_, T * dst_, I * map_, I dst_size_, OP op_)
+    functor_do_supervector(T * src_, T * dst_, I * map_, I src_size_, OP op_)
         : src(src_)
         , dst(dst_)
         , map(map_)
-        , dst_size(dst_size_)
+        , src_size(src_size_)
         , op(op_)
     {}
     void operator()(sycl::nd_item<1> item) const {
@@ -37,7 +37,7 @@ struct functor_do_supervector
             op(dst[i_dst], src[i_src]);
         }
     }
-}
+};
 
 
 
@@ -49,7 +49,7 @@ void w_oneapi_supervector_ddnx_ddnx_noncontig<T,I>::internal_perform_submit(gpu:
     }
 
     if(d_map == nullptr) {
-        CHECK(cudaMemcpyAsync(d_vec_dst->vals, d_vec_src->vals, d_vec_src->size * sizeof(T), cudaMemcpyDefault, q->stream));
+        q->q.template copy<T>(d_vec_src->vals, d_vec_dst->vals, d_vec_src->size);
     }
     if(d_map != nullptr) {
         int group_size = 256;
@@ -60,17 +60,17 @@ void w_oneapi_supervector_ddnx_ddnx_noncontig<T,I>::internal_perform_submit(gpu:
         switch(mode_val) {
             case mode::assign: {
                 auto op = [] (T & dst, T src){ dst = src; };
-                q->q.parallel_for(range, functor_do_supervector<T,I>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
+                q->q.parallel_for(range, functor_do_supervector<T,I,decltype(op)>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
                 break;
             }
             case mode::accumulate: {
                 auto op = [] (T & dst, T src){ dst += src; };
-                q->q.parallel_for(range, functor_do_supervector<T,I>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
+                q->q.parallel_for(range, functor_do_supervector<T,I,decltype(op)>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
                 break;
             }
             case mode::accumulate_atomic: {
                 auto op = [] (T & dst, T src){ my_atomicadd(&dst, src); };
-                q->q.parallel_for(range, functor_do_supervector<T,I>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
+                q->q.parallel_for(range, functor_do_supervector<T,I,decltype(op)>(d_vec_src->vals, d_vec_dst->vals, d_map->vals, d_vec_src->size, op));
                 break;
             }
             default: {

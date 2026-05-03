@@ -44,7 +44,7 @@ namespace mgm {
             }
         }
 
-        int my_gpu_idx = gpu::mgm::_internal_get_local_gpu_idx(device_count);
+        int my_gpu_idx = gpu::mgm::_internal_get_local_gpu_idx(gpus_levelzero.size());
 
         sycl::device & selected_dev = gpus_levelzero[my_gpu_idx];
         sycl::device d = sycl::device(selected_dev);
@@ -189,34 +189,37 @@ namespace mgm {
         free(ptr);
     }
 
-    void * memalloc_device_async(queue & q, size_t num_bytes, mempool * mp)
+    void * memalloc_device_async(queue & /*q*/, size_t num_bytes, mempool * /*mp*/)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // just use normal gpu memory for now
+        return memalloc_device(num_bytes);
     }
 
     void memfree_device_async(queue & q, void * ptr)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // jut use normal gpu memory for now
+        q->q.wait();
+        memfree_device(ptr);
     }
 
     void memalloc_device_async_mempool_grow(mempool * mp)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // no-op
     }
 
     void memalloc_device_async_mempool_shrink(mempool * mp)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // no-op
     }
 
     void mempool_create(mempool & mp)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // no-op
     }
 
     void mempool_destroy(mempool & mp)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        // no-op
     }
 
     void submit_host_function(queue & q, const std::function<void(void)> & f)
@@ -232,36 +235,33 @@ namespace mgm {
     {
         graph g = std::make_shared<_graph>();
 
-        eslog::error("not supported yet, TODO implement\n");
+        eslog::error("graps are not supported in SYCL\n");
 
         return g;
     }
 
     void graph_update_recapture(graph & g, const std::function<void(queue&)> & f)
     {
-        eslog::error("not supported yet, TODO implement\n");
+        eslog::error("graps are not supported in SYCL\n");
 
         // f();
     }
 
     void graph_destroy(graph & g)
     {
-        eslog::error("not supported yet, TODO implement\n");
-        // CHECK(cudaGraphExecDestroy(graph_exec));
-        // CHECK(cudaGraphDestroy(gigraph));
+        eslog::error("graps are not supported in SYCL\n");
+
         g.reset();
     }
 
     void graph_submit(queue & q, graph & g)
     {
-        eslog::error("not supported yet, TODO implement\n");
-        // CHECK(cudaGraphLaunch(g->graph_exec, q->stream));
+        eslog::error("graps are not supported in SYCL\n");
     }
 
     bool queue_is_graph_capturing(queue & q)
     {
-        eslog::error("not supported yet, TODO implement\n");
-        // return q->is_capturing;
+        eslog::error("graps are not supported in SYCL\n");
     }
 
     template<typename T>

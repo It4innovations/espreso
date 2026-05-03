@@ -4,6 +4,7 @@
 #include "wrappers/oneapi/operations/w_oneapi_submatrix_dcsx_ddny.h"
 
 #include "wrappers/oneapi/common_oneapi_mgm.h"
+#include "wrappers/oneapi/common_oneblas.h"
 
 
 
@@ -70,7 +71,7 @@ struct functor_calc_start_end_ptrs
 
 
 template<typename T, typename I, bool SAME_ORDER>
-struct submatrix_csx_dny_vals
+struct functor_submatrix_csx_dny_vals
 {
     I * start_ptrs;
     I * end_ptrs;
@@ -79,7 +80,7 @@ struct submatrix_csx_dny_vals
     T * dst_vals;
     I dst_ld;
     I src_secdary_start;
-    submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_secdary_start_)
+    functor_submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_secdary_start_)
         : start_ptrs(start_ptrs_)
         , end_ptrs(end_ptrs_)
         , src_idxs(src_idxs_)
@@ -125,7 +126,7 @@ void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_preprocess_submit(gpu::mgm::que
         size_t group_size = 256;
         size_t group_count = size_primary_sub;
         sycl::nd_range<1> range(group_count * group_size, group_size);
-        q->q.parallel_for(range, calc_start_end_ptrs<T,I>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end));
+        q->q.parallel_for(range, functor_calc_start_end_ptrs<T,I>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end));
     }
 
     wss_tmp_perform = 0;
@@ -145,13 +146,13 @@ void w_oneapi_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue 
     size_t sub_size_primary = primary_end - primary_start;
 
     size_t group_size = 256;
-    size_t group_count = size_primary_sub;
+    size_t group_count = sub_size_primary;
     sycl::nd_range<1> range(group_count * group_size, group_size);
     if(M_src->order == M_dst->order) {
-        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,true>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
+        q->q.parallel_for(range, functor_submatrix_csx_dny_vals<T,I,true>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
     }
     else {
-        q->q.parallel_for(range, submatrix_csx_dny_vals<T,I,false>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
+        q->q.parallel_for(range, functor_submatrix_csx_dny_vals<T,I,false>(map_ipi_start.vals, map_ipi_end.vals, M_src->idxs, M_src->vals, M_dst->vals, M_dst->ld, secdary_start));
     }
 }
 

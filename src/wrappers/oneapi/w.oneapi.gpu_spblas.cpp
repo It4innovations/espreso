@@ -164,7 +164,7 @@ namespace spblas {
     template<typename T, typename I>
     void descr_matrix_csr_link_data_internal(handle & h, descr_matrix_csr & descr, I * rowptrs, I * colidxs, T * vals)
     {
-        onesparse::set_csr_data(h->qq, descr->d, descr->nrows, descr->ncols, onemkl::index_base::zero, rowptrs, colidxs, vals);
+        onesparse::set_csr_data(h->qq, descr->d, descr->nrows, descr->ncols, descr->nnz, onemkl::index_base::zero, rowptrs, colidxs, vals);
         descr->rowptrs = rowptrs;
         descr->colidxs = colidxs;
         descr->vals = vals;

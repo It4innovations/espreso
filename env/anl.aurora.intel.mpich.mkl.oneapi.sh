@@ -17,22 +17,9 @@ fi
 
 module purge
 
-module load oneapi/release/2025.0.5
-module load mpich/opt/develop-git.6037a7a
-module load cray-pals/1.4.0
-
-if [ ! -d "dependencies/oneAPI-2025.2.1" ]
-then
-    echo "intel toolkit not installed in dependencies, please install it manually. DO NOT install mpi"
-    return 3
-fi
-
-setvars_config=$(mktemp)
-echo "mpi=exclude" > "${setvars_config}"
-source dependencies/oneAPI-2025.2.1/setvars.sh --config="${setvars_config}"
-rm -f "${setvars_config}"
-
-export CPATH="${PWD}/dependencies/oneAPI-2025.2.1/2025.2/include:${CPATH}"
+module load oneapi/release/2025.3.1
+module load mpich/opt/5.0.0.aurora_test.3c70a61
+module load cray-pals/1.8.0
 
 export MPICH_CC=icx
 export MPICH_CXX=icpx
@@ -65,7 +52,6 @@ export CPU_BIND_SCHEME_12ppn="--cpu-bind=list:1-8:9-16:17-24:25-32:33-40:41-48:5
 # export ESPRESO_MAP_LOCALRANK_TO_GPU="$(seq -s' ' 0 11)"
 
 export ZE_FLAT_DEVICE_HIERARCHY="FLAT" # two stacks on a GPU card appear each as a single GPU device
-export ZES_ENABLE_SYSMAN="1" # to make free_memory device info available, enabled by default since 2025.something
 
 export ESPRESO_SYCL_TARGETS="spir64_gen"
 export ESPRESO_SYCL_BACKEND_OPTIONS="-device pvc"

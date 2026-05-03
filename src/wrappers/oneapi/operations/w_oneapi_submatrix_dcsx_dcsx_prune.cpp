@@ -71,7 +71,6 @@ struct functor_calc_start_end_ptrs
                     start_ptrs[prim_dst] = end;
                 }
             }
-            nnz_per_prim[prim_dst] = end_ptrs[prim_dst] - start_ptrs[prim_dst];
         }
     }
 };
@@ -103,7 +102,7 @@ struct functor_calc_nnz_per_prim
 
 
 template<typename T, typename I>
-class functor_calc_dst_idxs_vals
+struct functor_calc_dst_idxs_vals
 {
     I * map_ipd_start;
     I * map_ipd_end;
@@ -297,7 +296,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
         size_t group_size = 256;
         size_t group_count = size_primary_sub;
         sycl::nd_range<1> range(group_count * group_size, group_size);
-        q->q.parallel_for(range, calc_start_end_ptrs<T,I>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end));
+        q->q.parallel_for(range, functor_calc_start_end_ptrs<T,I>(M_src->ptrs, M_src->idxs, map_ipi_start.vals, map_ipi_end.vals, primary_start, secdary_start, secdary_end));
     }
 
     prn_size_primary = size_primary_sub;
@@ -309,7 +308,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = 16;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, mark_nonempty_primary<I>(size_primary_sub, map_ipi_start.vals, map_ipi_end.vals, nonempty_interm_primary.vals));
+            q->q.parallel_for(range, functor_mark_nonempty_primary<I>(size_primary_sub, map_ipi_start.vals, map_ipi_end.vals, nonempty_interm_primary.vals));
         }
 
         VectorDenseData_new<I> preceeding_nonempty_primary;
@@ -328,7 +327,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = 16;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, calc_map_ixd_ixi<I>(preceeding_nonempty_primary.vals, map_ipd_ipi.vals, nonempty_interm_primary.vals, size_primary_sub));
+            q->q.parallel_for(range, functor_calc_map_ixd_ixi<I>(preceeding_nonempty_primary.vals, map_ipd_ipi.vals, nonempty_interm_primary.vals, size_primary_sub));
         }
 
         nonempty_interm_primary.free();
@@ -342,14 +341,14 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = 4;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, do_map<I,I>(map_ipi_start.vals, map_ipd_start.vals, map_ipd_ipi.vals, prn_size_primary));
+            q->q.parallel_for(range, functor_do_map<I,I>(map_ipi_start.vals, map_ipd_start.vals, map_ipd_ipi.vals, prn_size_primary));
         }
 
         {
             size_t group_size = 256;
             size_t group_count = 4;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, do_map<I,I>(map_ipi_end.vals, map_ipd_end.vals, map_ipd_ipi.vals, prn_size_primary));
+            q->q.parallel_for(range, functor_do_map<I,I>(map_ipi_end.vals, map_ipd_end.vals, map_ipd_ipi.vals, prn_size_primary));
         }
 
         map_ipi_start.free();
@@ -377,7 +376,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = prn_size_primary;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, mark_nonempty_secdary<I>(map_ipd_start.vals, map_ipd_end.vals, M_src->idxs, nonempty_interm_secdary.vals, secdary_start));
+            q->q.parallel_for(range, functor_mark_nonempty_secdary<I>(map_ipd_start.vals, map_ipd_end.vals, M_src->idxs, nonempty_interm_secdary.vals, secdary_start));
         }
 
         VectorDenseData_new<I> preceeding_nonempty_secdary;
@@ -396,7 +395,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = 4;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, calc_map_ixd_ixi<I>(preceeding_nonempty_secdary.vals, map_isd_isi.vals, nonempty_interm_secdary.vals, size_secdary_sub));
+            q->q.parallel_for(range, functor_calc_map_ixd_ixi<I>(preceeding_nonempty_secdary.vals, map_isd_isi.vals, nonempty_interm_secdary.vals, size_secdary_sub));
         }
 
         nonempty_interm_secdary.free();
@@ -408,7 +407,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
             size_t group_size = 256;
             size_t group_count = 4;
             sycl::nd_range<1> range(group_count * group_size, group_size);
-            q->q.parallel_for(range, inverse_map<I>(map_isd_isi.vals, map_isi_isd.vals, prn_size_secdary));
+            q->q.parallel_for(range, functor_inverse_map<I>(map_isd_isi.vals, map_isi_isd.vals, prn_size_secdary));
         }
     }
 
@@ -418,7 +417,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mg
         size_t group_size = 256;
         size_t group_count = 4;
         sycl::nd_range<1> range(group_count * group_size, group_size);
-        q->q.parallel_for(range, calc_nnz_per_prim<I>(map_ipd_start.vals, map_ipd_end.vals, dst_ptrs.vals, prn_size_primary));
+        q->q.parallel_for(range, functor_calc_nnz_per_prim<I>(map_ipd_start.vals, map_ipd_end.vals, dst_ptrs.vals, prn_size_primary));
     }
 
     onedpl::experimental::exclusive_scan_async(onedpl::execution::make_device_policy(q->q), dst_ptrs.vals, dst_ptrs.vals + prn_size_primary + 1, dst_ptrs.vals, I{0}, std::plus<I>());
@@ -442,7 +441,7 @@ void w_oneapi_submatrix_dcsx_dcsx_prune<T,I>::internal_perform_submit(gpu::mgm::
         size_t group_size = 256;
         size_t group_count = prn_size_primary;
         sycl::nd_range<1> range(group_count, group_size);
-        q->q.parallel_for(range, calc_dst_idxs_vals<T,I>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+        q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(map_ipd_start.vals, map_ipd_end.vals, prune_secdary ? map_isi_isd.vals : nullptr, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
     }
 }
 

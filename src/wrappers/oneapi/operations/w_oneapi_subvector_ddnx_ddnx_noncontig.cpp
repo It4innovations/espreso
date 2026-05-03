@@ -20,7 +20,7 @@ struct functor_do_subvector
     T * dst;
     I * map;
     I dst_size;
-    do_subvector(T * src_, T * dst_, I * map_, I dst_size_)
+    functor_do_subvector(T * src_, T * dst_, I * map_, I dst_size_)
         : src(src_)
         , dst(dst_)
         , map(map_)
@@ -34,7 +34,7 @@ struct functor_do_subvector
             dst[i_dst] = src[i_src];
         }
     }
-}
+};
 
 
 
@@ -46,7 +46,7 @@ void w_oneapi_subvector_ddnx_ddnx_noncontig<T,I>::internal_perform_submit(gpu::m
     }
 
     if(d_map == nullptr) {
-        CHECK(cudaMemcpyAsync(d_vec_dst->vals, d_vec_src->vals, d_vec_dst->size * sizeof(T), cudaMemcpyDefault, q->stream));
+        q->q.template copy<T>(d_vec_src->vals, d_vec_dst->vals, d_vec_dst->size);
     }
     if(d_map != nullptr) {
         int group_size = 256;

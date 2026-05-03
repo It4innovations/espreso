@@ -158,13 +158,13 @@ void w_oneapi_submatrix_dcsx_dcsx<T,I>::internal_perform_submit(gpu::mgm::queue 
 {
     size_t dst_size_primary = M_dst->get_size_primary();
 
-    q->q.template copy<I>(dst_ptrs, M_dst->ptrs, dst_size_primary + 1);
+    q->q.template copy<I>(dst_ptrs.vals, M_dst->ptrs, dst_size_primary + 1);
 
     if(dst_size_primary > 0) {
         size_t group_size = 256;
         size_t group_count = dst_size_primary;
         sycl::nd_range<1> range(group_count * group_size, group_size);
-        q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(src_start_ptrs, src_end_ptrs, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
+        q->q.parallel_for(range, functor_calc_dst_idxs_vals<T,I>(src_start_ptrs.vals, src_end_ptrs.vals, M_src->idxs, M_src->vals, M_dst->ptrs, M_dst->idxs, M_dst->vals, primary_start, secdary_start));
     }
 }
 

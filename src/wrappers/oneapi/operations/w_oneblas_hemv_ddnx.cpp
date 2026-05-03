@@ -38,11 +38,11 @@ void w_oneblas_hemv_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, Alloca
     onemkl::uplo uplo = ((A->prop.uplo == 'L') ? onemkl::uplo::lower : onemkl::uplo::upper);
 
     if constexpr(utils::is_complex<T>()) {
-        if(C->order == 'R') oneblas::row_major   ::hemv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
-        if(C->order == 'C') oneblas::column_major::hemv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
-    } else {uplo
-        if(C->order == 'R') oneblas::row_major   ::symv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
-        if(C->order == 'C') oneblas::column_major::symv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+        if(A->order == 'R') oneblas::row_major   ::hemv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+        if(A->order == 'C') oneblas::column_major::hemv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+    } else {
+        if(A->order == 'R') oneblas::row_major   ::symv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+        if(A->order == 'C') oneblas::column_major::symv(q->q, uplo, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
     }
 }
 

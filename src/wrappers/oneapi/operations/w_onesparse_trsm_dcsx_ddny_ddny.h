@@ -34,8 +34,8 @@ protected:
     using trsm_dcsx_ddny_ddny<T,I>::place;
 protected:
     char internal_get_native_place() override;
-    void internal_preprocess_setup(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
-    void internal_perform_setup(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
+    void internal_preprocess_submit(gpu::mgm::queue & q, Allocator_new * ator_persistent, Allocator_new * ator_tmp_preprocess) override;
+    void internal_perform_submit(gpu::mgm::queue & q, AllocatorSinglePointer_new * ator_tmp_perform) override;
 private:
     MatrixDenseData_new<T> B_tmp;
 };

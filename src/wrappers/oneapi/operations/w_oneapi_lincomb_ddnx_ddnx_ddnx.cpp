@@ -86,6 +86,7 @@ struct functor_do_tria_emptyfirst
             U * sub_X = X + ld_X * ip;
             U * sub_A = A + ld_A * ip;
             U * sub_B = B + ld_B * ip;
+            size_t warpSize = item.get_sub_group().get_max_local_range()[0];
             size_t start = (ip / warpSize) * warpSize;
             for(size_t is = start + item.get_local_linear_id(); is < size_secdary; is += item.get_local_range().size()) {
                 if(is >= ip) {

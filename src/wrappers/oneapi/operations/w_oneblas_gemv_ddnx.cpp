@@ -37,8 +37,8 @@ void w_oneblas_gemv_ddnx<T>::internal_perform_submit(gpu::mgm::queue & q, Alloca
 {
     onemkl::transpose op_A = onemkl::transpose::nontrans;
 
-    if(C->order == 'R') oneblas::row_major   ::gemv(q->q, op_A, y->size, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
-    if(C->order == 'C') oneblas::column_major::gemv(q->q, op_A, y->size, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+    if(A->order == 'R') oneblas::row_major   ::gemv(q->q, op_A, y->size, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
+    if(A->order == 'C') oneblas::column_major::gemv(q->q, op_A, y->size, x->size, alpha, A->vals, A->ld, x->vals, 1, beta, y->vals, 1);
 }
 
 

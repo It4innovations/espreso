@@ -42,7 +42,7 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_preprocess_submit(gpu::mgm::
         B_tmp.set(B->nrows, B->ncols, B->order, gpu::mgm::get_natural_pitch_align());
     }
 
-    wss_tmp_perform = ((place == 'I') ? B_tmp.get_memory_impact() : 0)
+    wss_tmp_perform = ((place == 'I') ? B_tmp.get_memory_impact() : 0);
 }
 
 
@@ -70,7 +70,7 @@ void w_onesparse_trsm_dcsx_ddny_ddny<T,I>::internal_perform_submit(gpu::mgm::que
 
     onesparse::matrix_handle_t handle_A;
     onesparse::init_matrix_handle(&handle_A);
-    onesparse::set_csr_data(q->q, handle_A, A->get_size_primary(), A->get_size_secdary(), oneapi::mkl::index_base::zero, A->ptrs, A->idxs, A->vals);
+    onesparse::set_csr_data(q->q, handle_A, A->get_size_primary(), A->get_size_secdary(), A->nnz, oneapi::mkl::index_base::zero, A->ptrs, A->idxs, A->vals);
 
     auto layout = ((X->order == 'R') ? onemkl::layout::row_major : onemkl::layout::col_major);
     auto uplo = ((A->prop.uplo == 'L') ? onemkl::uplo::lower : onemkl::uplo::upper);

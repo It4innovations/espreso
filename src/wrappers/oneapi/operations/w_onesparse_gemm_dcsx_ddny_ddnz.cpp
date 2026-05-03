@@ -49,7 +49,7 @@ void w_onesparse_gemm_dcsx_ddny_ddnz<T,I>::internal_perform_submit(gpu::mgm::que
     onesparse::matrix_handle_t handle_A;
 
     onesparse::init_matrix_handle(&handle_A);
-    onesparse::set_csr_data(q->q, handle_A, A->get_size_primary(), A->get_size_secdary(), oneapi::mkl::index_base::zero, A->ptrs, A->idxs, A->vals);
+    onesparse::set_csr_data(q->q, handle_A, A->get_size_primary(), A->get_size_secdary(), A->nnz, oneapi::mkl::index_base::zero, A->ptrs, A->idxs, A->vals);
 
     auto layout = ((C->order == 'R') ? onemkl::layout::row_major : onemkl::layout::col_major);
     auto op_A = ((A->order == 'R') ? onemkl::transpose::nontrans : onemkl::transpose::trans);

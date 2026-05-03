@@ -75,7 +75,7 @@ struct functor_sorted_src_idxs_to_dst_ptrs
             }
         }
     }
-}
+};
 
 
 
@@ -96,7 +96,7 @@ struct functor_src_ptrs_to_sorted_dst_idxs
             sorted_idxs[i] = ip;
         }
     }
-}
+};
 
 
 
@@ -108,10 +108,10 @@ struct functor_permutation
     I const * map;
     I count;
     functor_permutation(T * output_, T const * input_, I const * map_, I count_)
-        : output(output_);
-        , input(input_);
-        , map(map_);
-        , count(count_);
+        : output(output_)
+        , input(input_)
+        , map(map_)
+        , count(count_)
     {}
     void operator()(sycl::nd_item<1> item) const {
         I idx = item.get_global_linear_id();
@@ -120,7 +120,7 @@ struct functor_permutation
             output[i] = input[map[i]];
         }
     }
-}
+};
 
 
 
@@ -170,7 +170,7 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
     data->permutation.alloc(&ator_tmp_arena);
     data->src_idxs_sorted.alloc(&ator_tmp_arena);
 
-    int cucount = q->d.get_info<sycl::info::device::max_compute_units>();
+    int cucount = q->d->d.get_info<sycl::info::device::max_compute_units>();
 
     {
         size_t group_size = 256;
@@ -183,7 +183,7 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
     
     auto zip_iter_begin = dpl::make_zip_iterator(data->src_idxs_sorted.vals, data->permutation.vals);
     auto zip_iter_end = zip_iter_begin + M_src->nnz;
-    onedpl::experimental::sort_async(onedpl::execution::make_device_policy(q->q), zip_iter_begin, zip_iter_end, [](auto l, auto r){ return (get<0>(l) < get<0>(r)); });
+    onedpl::experimental::sort_async(onedpl::execution::make_device_policy(q->q), zip_iter_begin, zip_iter_end, [](auto l, auto r){ return (std::get<0>(l) < std::get<0>(r)); });
 
     {
         size_t group_size = 256;
@@ -216,9 +216,9 @@ void w_oneapi_convert_dcsx_dcsy<T,I>::internal_perform_submit(gpu::mgm::queue & 
     {
         onesparse::matrix_handle_t mat_handle;
         onesparse::init_matrix_handle(&mat_handle);
-        onesparse::set_csr_data(q->q, mat_handle, M_dst->get_size_primary(), M_dst->get_size_secdary(), onemkl::indes_base::zero, M_dst->ptrs, M_dst->idxs, M_dst->vals);
+        onesparse::set_csr_data(q->q, mat_handle, M_dst->get_size_primary(), M_dst->get_size_secdary(), M_dst->nnz, onemkl::index_base::zero, M_dst->ptrs, M_dst->idxs, M_dst->vals);
         onesparse::sort_matrix(q->q, mat_handle);
-        onesparse::release_matrix_handle(&mat_handle);
+        onesparse::release_matrix_handle(q->q, &mat_handle);
     }
 
     data->dst_idxs_sorted.free();
