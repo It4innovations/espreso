@@ -52,7 +52,6 @@ void dualop_explicit_applicator<T,I>::set_feti(FETI<T> * feti)
 
     n_dofs_cluster_interface = feti->lambdas.size;
     use_gpu = fetigpu->use_gpu;
-    gpu_use_graph = feti->configuration.gpu_use_graph;
 }
 
 
@@ -326,7 +325,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
             gpu::kernels::DCmap_gather_new(q_tmp, *y_cluster_to_use, ys_vec, d_D2C);
         };
 
-        if(gpu_use_graph) {
+        if(fetigpu->use_graph) {
             if(!gpu_graph_constructed) {
                 gpu_graph_apply = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
                     do_apply_gpu(q_tmp, false);

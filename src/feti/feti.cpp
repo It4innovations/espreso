@@ -43,6 +43,19 @@ FETI<T>::FETI(FETIConfiguration &configuration)
 
         gpu::dnblas::init_library(gpu.main_q);
         gpu::mgm::queue_wait(gpu.main_q);
+
+        if(configuration.gpu_use_graph == FETIConfiguration::AUTOBOOL::AUTO) {
+            switch(gpu::mgm::get_implementation()) {
+                case gpu::mgm::gpu_wrapper_impl::CUDA:
+                    gpu.use_graph = true;
+                    break;
+                case gpu::mgm::gpu_wrapper_impl::ROCM:
+                case gpu::mgm::gpu_wrapper_impl::ONEAPI:
+                default:
+                    gpu.use_graph = false;
+                    break;
+            }
+        }
     }
 }
 

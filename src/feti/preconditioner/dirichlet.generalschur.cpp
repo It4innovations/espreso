@@ -26,7 +26,7 @@ DirichletGeneralSchur<T,I>::DirichletGeneralSchur(FETI<T> &feti, char assemble_a
 template<typename T, typename I>
 DirichletGeneralSchur<T,I>::~DirichletGeneralSchur()
 {
-    if(assemble_apply_where == 'G' && feti.configuration.gpu_use_graph && called_update) {
+    if(assemble_apply_where == 'G' && feti.gpu.use_graph && called_update) {
         for(auto & data : domain_data) {
             gpu::mgm::graph_destroy(data.op_sc_gpu_graph);
         }
@@ -200,7 +200,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
             my.op_sc_gpu->set_need_solve_A11(false);
             my.op_sc_gpu->preprocess_submit(feti.gpu.queues[qi], feti.gpu.ators_persistent[qi].get(), &ator_tmp_glag);
 
-            if(feti.configuration.gpu_use_graph && (gpu::mgm::get_implementation() != gpu::mgm::gpu_wrapper_impl::ROCM)) {
+            if(feti.gpu.use_graph && (gpu::mgm::get_implementation() != gpu::mgm::gpu_wrapper_impl::ROCM)) {
                 AllocatorSinglePointer_new::alloc_from_with_scope(&ator_tmp_glag, my.op_sc_gpu->get_wss_tmp_perform(), [&](AllocatorSinglePointer_new & ator){
                     my.op_sc_gpu_graph = gpu::mgm::graph_create_capture([&](gpu::mgm::queue & q_tmp){
                         my.op_sc_gpu->perform_3_submit(q_tmp, &ator);
@@ -228,7 +228,7 @@ void DirichletGeneralSchur<T,I>::set(const step::Step &/*step*/)
         }
     }
     if(!cfg.inner_timers) stacktimer::enable();
-    if((assemble_apply_where == 'G') && feti.configuration.gpu_use_graph && (gpu::mgm::get_implementation() == gpu::mgm::gpu_wrapper_impl::ROCM)) {
+    if((assemble_apply_where == 'G') && feti.gpu.use_graph && (gpu::mgm::get_implementation() == gpu::mgm::gpu_wrapper_impl::ROCM)) {
         // HIP/ROCm has issues with capturing and hipFreeAsync and hipHostMalloc
         // so I cannot mix capture with preprocess (because hipHostMalloc) and cannot run in parallel (because hipFreeAsync from another domain's glag)
         // the tmp workspace pointer does not matter here, it should only be a properly allocated device pointer
@@ -298,7 +298,7 @@ void DirichletGeneralSchur<T,I>::update(const step::Step &/*step*/)
             my.op_sc_gpu->perform_2();
             {
                 std::unique_lock<std::mutex> lock(queue_mutexes[qi]);
-                if(feti.configuration.gpu_use_graph) {
+                if(feti.gpu.use_graph) {
                     if(!called_update) {
                         gpu::mgm::graph_update_recapture(my.op_sc_gpu_graph, [&](gpu::mgm::queue & q_tmp){
                             my.op_sc_gpu->perform_3_submit(q_tmp, &ators_gpu_tmp[qi]);

@@ -76,6 +76,7 @@ struct FETI {
 
     struct gpustruct {
         bool use_gpu = false;
+        bool use_graph = false;
         size_t n_queues = 0;
         gpu::mgm::device device;
         gpu::mgm::queue main_q;
