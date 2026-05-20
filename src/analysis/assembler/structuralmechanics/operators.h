@@ -24,6 +24,7 @@
 #include "analysis/assembler/structuralmechanics/op.matrix.elasticity.h"
 #include "analysis/assembler/structuralmechanics/op.matrix.corotation.h"
 #include "analysis/assembler/structuralmechanics/op.normalpressure.h"
+#include "analysis/assembler/structuralmechanics/op.nodestress.h"
 #include "analysis/assembler/structuralmechanics/op.pressure.h"
 #include "analysis/assembler/structuralmechanics/op.force.h"
 #include "analysis/assembler/structuralmechanics/op.harmonicforce.h"
@@ -88,6 +89,7 @@ struct StructuralMechanicsFaceOperators {
     Force force;
     Pressure pressure;
     NormalPressure normalPressure;
+    NodeStress nodeStress;
 
     DataFiller reRHSfiller, imRHSfiller;
 

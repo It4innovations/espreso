@@ -378,6 +378,7 @@ bool StructuralMechanics::analyze(const step::Step &step)
             if (StringCompare::caseInsensitiveEq(region->data[i]->name, "PRESSURE")) {
                 eslog::info("  %s%*s \n", region->name.c_str(), 91 - region->name.size(), "");
                 eslog::info("   %25s:  %62s \n", "PRESSURE", "EXTERNAL");
+                correct = false; // not implemented
             }
             if (StringCompare::caseInsensitiveEq(region->data[i]->name, "STRESS")) {
                 eslog::info("  %s%*s \n", region->name.c_str(), 91 - region->name.size(), "");
@@ -458,9 +459,9 @@ bool StructuralMechanics::analyze(const step::Step &step)
             if (StringCompare::caseInsensitiveEq(region->data[i]->name, "FORCE")) {
                 externalForce = region->data[i];
             }
-            if (StringCompare::caseInsensitiveEq(region->data[i]->name, "PRESSURE")) {
-                externalPressure = region->data[i];
-            }
+            // if (StringCompare::caseInsensitiveEq(region->data[i]->name, "PRESSURE")) {
+            //     externalPressure = region->data[i];
+            // }
             if (StringCompare::caseInsensitiveEq(region->data[i]->name, "STRESS")) {
                 externalStress = region->data[i];
             }
@@ -475,10 +476,10 @@ bool StructuralMechanics::analyze(const step::Step &step)
                     faceKernels[r][i].pressure.activate(pressure->second.pressure, pressure->second.direction, settings.element_behaviour);
                 }
                 if (externalPressure) {
-                    faceKernels[r][i].normalPressure.activate(externalPressure->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
+                    // faceKernels[r][i].normalPressure.activate(externalPressure->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
                 }
                 if (externalStress) {
-                    faceKernels[r][i].pressure.activate(externalStress->data.data(), region->eintervals[i].begin, region->eintervals[i].end);
+                    faceKernels[r][i].nodeStress.activate(externalStress->data.data(), region->elements->cbegin() + region->eintervals[i].begin, region->elements->cbegin() + region->eintervals[i].end, settings.element_behaviour);
                 }
             }
         }

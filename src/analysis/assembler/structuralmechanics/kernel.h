@@ -571,9 +571,10 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     ThicknessToGp<nodes, ndim> thicknessToGPs(operators.thickness);
     IntegrationKernel<nodes, ndim, edim> integration(operators.integration);
     NormalPressureSetter<nodes> normalPressureSetter(operators.normalPressure);
+    NodeStressSetter<nodes, ndim> nodeStressSetter(operators.nodeStress);
     NormalKernel<nodes, ndim, edim> normal(operators.normal);
     NormalPressureKernel<nodes, ndim> normalPressure(operators.normalPressure);
-    PressureSetter<ndim> pressureSetter(operators.pressure);
+    NodeStressKernel<nodes, ndim> nodeStress(operators.nodeStress);
     PressureKernel<nodes, ndim> pressure(operators.pressure);
     RHSFillerKernel<nodes> outReRHS(operators.reRHSfiller);
     RHSFillerKernel<nodes> outImRHS(operators.imRHSfiller);
@@ -594,8 +595,9 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
     displacement.setActiveness(action);
     normal.setActiveness(action);
     normalPressureSetter.setActiveness(action);
+    nodeStressSetter.setActiveness(action);
     normalPressure.setActiveness(action);
-    pressureSetter.setActiveness(action);
+    nodeStress.setActiveness(action);
     pressure.setActiveness(action);
     outReRHS.setActiveness(action);
     outImRHS.setActiveness(action);
@@ -614,8 +616,8 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
         if (normalPressureSetter.isactive) {
             normalPressureSetter.simd(element);
         }
-        if (pressureSetter.isactive) {
-            pressureSetter.simd(element);
+        if (nodeStressSetter.isactive) {
+            nodeStressSetter.simd(element);
         }
 
         for (size_t gp = 0; gp < gps; ++gp) {
@@ -639,6 +641,9 @@ void runBoundaryKernel(const StructuralMechanicsFaceOperators &operators, SubKer
 
             if (normalPressure.isactive) {
                 normalPressure.simd(element, gp);
+            }
+            if (nodeStress.isactive) {
+                nodeStress.simd(element, gp);
             }
             if (pressure.isactive) {
                 pressure.simd(element, gp);
