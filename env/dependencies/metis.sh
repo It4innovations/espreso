@@ -42,8 +42,8 @@ internal_install()
 internal_source()
 {
     prepend_to_CPATH="${install_dir}/include"
-    prepend_to_LIBRARY_PATH="${install_dir}/lib"
-    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib"
+    prepend_to_LIBRARY_PATH="${install_dir}/lib64"
+    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib64"
     export CPATH="${prepend_to_CPATH}:${CPATH}"
     export LIBRARY_PATH="${prepend_to_LIBRARY_PATH}:${LIBRARY_PATH}"
     export LD_LIBRARY_PATH="${prepend_to_LD_LIBRARY_PATH}:${LD_LIBRARY_PATH}"
