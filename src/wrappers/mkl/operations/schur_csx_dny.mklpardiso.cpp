@@ -69,7 +69,8 @@ template<typename T, typename I>
 schur_csx_dny_mklpardiso<T,I>::~schur_csx_dny_mklpardiso()
 {
     MKL_INT phase = -1;
-    pardiso(data->pt, nullptr, nullptr, &data->mtype, &phase, &data->size_matrix_mklint, nullptr, nullptr, nullptr, nullptr, nullptr, data->iparm, &data->msglvl, nullptr, nullptr, &data->error);
+    MKL_INT one = 1;
+    pardiso(data->pt, &one, &one, &data->mtype, &phase, &data->size_matrix_mklint, nullptr, nullptr, nullptr, nullptr, nullptr, data->iparm, &data->msglvl, nullptr, nullptr, &data->error);
     if(data->error != 0) {
         eslog::error("pardiso error %d\n", (int)data->error);
     }
