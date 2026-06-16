@@ -80,14 +80,14 @@ void do_run_by_uplo(T * X, size_t ld_X, T alpha, T * A, size_t ld_A, T beta, T *
     if(uplo != 'L' && uplo != 'U') {
         do_full<T,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
         CHECK(hipPeekAtLastError());
-    }
-
-    if((order == 'R') == (uplo == 'L')) {
-        do_tria_popullatedfirst<T,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
-        CHECK(hipPeekAtLastError());
     } else {
-        do_tria_emptyfirst<T,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
-        CHECK(hipPeekAtLastError());
+        if((order == 'R') == (uplo == 'L')) {
+            do_tria_popullatedfirst<T,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
+            CHECK(hipPeekAtLastError());
+        } else {
+            do_tria_emptyfirst<T,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
+            CHECK(hipPeekAtLastError());
+        }
     }
 }
 

@@ -149,12 +149,12 @@ void do_run_by_uplo(T * X, size_t ld_X, T alpha, T * A, size_t ld_A, T beta, T *
 {
     if(uplo != 'L' && uplo != 'U') {
         q.parallel_for(range, functor_do_full<T,doA,doB>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary));
-    }
-
-    if((order == 'R') == (uplo == 'L')) {
-        q.parallel_for(range, functor_do_tria_popullatedfirst<T,doA,doB>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary));
     } else {
-        q.parallel_for(range, functor_do_tria_emptyfirst<T,doA,doB>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary));
+        if((order == 'R') == (uplo == 'L')) {
+            q.parallel_for(range, functor_do_tria_popullatedfirst<T,doA,doB>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary));
+        } else {
+            q.parallel_for(range, functor_do_tria_emptyfirst<T,doA,doB>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary));
+        }
     }
 }
 

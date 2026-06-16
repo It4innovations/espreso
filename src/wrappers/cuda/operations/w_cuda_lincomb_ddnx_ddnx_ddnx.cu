@@ -92,14 +92,14 @@ void do_run_by_uplo(U * X, size_t ld_X, U alpha, U * A, size_t ld_A, U beta, U *
     if(uplo != 'L' && uplo != 'U') {
         do_full<U,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
         CHECK(cudaPeekAtLastError());
-    }
-
-    if((order == 'R') == (uplo == 'L')) {
-        do_tria_popullatedfirst<U,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
-        CHECK(cudaPeekAtLastError());
     } else {
-        do_tria_emptyfirst<U,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
-        CHECK(cudaPeekAtLastError());
+        if((order == 'R') == (uplo == 'L')) {
+            do_tria_popullatedfirst<U,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
+            CHECK(cudaPeekAtLastError());
+        } else {
+            do_tria_emptyfirst<U,doA,doB><<< bpg, tpb, 0, stream >>>(X, ld_X, alpha, A, ld_A, beta, B, ld_B, size_primary, size_secdary);
+            CHECK(cudaPeekAtLastError());
+        }
     }
 }
 
