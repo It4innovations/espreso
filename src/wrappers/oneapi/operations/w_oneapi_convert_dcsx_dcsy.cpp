@@ -22,116 +22,118 @@ namespace operations {
 
 
 
-template<typename I>
-struct functor_init_linear
-{
-    I * data;
-    I count;
-    functor_init_linear(I * data_, I count_)
-        : data(data_)
-        , count(count_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i = idx; i < count; i += stride) {
-            data[i] = i;
-        }
-    }
-};
-
-
-
-template<typename I>
-struct functor_sorted_src_idxs_to_dst_ptrs
-{
-    I * csr_rowptrs;
-    I * ijv_rowidxs_sorted;
-    I nrows;
-    I nnz;
-    functor_sorted_src_idxs_to_dst_ptrs(I * csr_rowptrs_, I * ijv_rowidxs_sorted_, I nrows_, I nnz_)
-        : csr_rowptrs(csr_rowptrs_)
-        , ijv_rowidxs_sorted(ijv_rowidxs_sorted_)
-        , nrows(nrows_)
-        , nnz(nnz_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i = idx; i < nnz-1; i += stride) {
-            I curr_row = ijv_rowidxs_sorted[i];
-            I next_row = ijv_rowidxs_sorted[i+1];
-            for(I r = curr_row; r < next_row; r++) csr_rowptrs[r+1] = i+1;
-        }
-        if(idx == stride-1) {
-            if(nnz > 0) {
-                I lastrow = ijv_rowidxs_sorted[nnz-1];
-                for(I r = lastrow; r < nrows; r++) csr_rowptrs[r+1] = nnz;
-
-                I firstrow = ijv_rowidxs_sorted[0];
-                for(I r = 0; r <= firstrow; r++) csr_rowptrs[r] = 0;
-            } else {
-                csr_rowptrs[0] = 0;
+namespace {
+    template<typename I>
+    struct functor_init_linear
+    {
+        I * data;
+        I count;
+        functor_init_linear(I * data_, I count_)
+            : data(data_)
+            , count(count_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i = idx; i < count; i += stride) {
+                data[i] = i;
             }
         }
-    }
-};
+    };
 
 
 
-template<typename I>
-struct functor_src_ptrs_to_sorted_dst_idxs
-{
-    I * ptrs;
-    I * sorted_idxs;
-    functor_src_ptrs_to_sorted_dst_idxs(I * ptrs_, I * sorted_idxs_)
-        : ptrs(ptrs_)
-        , sorted_idxs(sorted_idxs_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I ip = item.get_group_linear_id();
-        I start = ptrs[ip] + item.get_local_linear_id();
-        I end = ptrs[ip+1];
-        for(I i = start; i < end; i += item.get_local_range().size()) {
-            sorted_idxs[i] = ip;
-        }
-    }
-};
-
-
-
-template<typename T, typename I>
-struct functor_permutation
-{
-    T * output;
-    T const * input;
-    I const * map;
-    I count;
-    functor_permutation(T * output_, T const * input_, I const * map_, I count_)
-        : output(output_)
-        , input(input_)
-        , map(map_)
-        , count(count_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i = idx; i < count; i += stride) {
-            output[i] = input[map[i]];
-        }
-    }
-};
-
-
-
-struct comparator_zip_first
-{
-    template<typename L, typename R>
-    bool operator()(const L & l, const R & r) const
+    template<typename I>
+    struct functor_sorted_src_idxs_to_dst_ptrs
     {
-        return std::get<0>(l) < std::get<0>(r);
-    }
-};
+        I * csr_rowptrs;
+        I * ijv_rowidxs_sorted;
+        I nrows;
+        I nnz;
+        functor_sorted_src_idxs_to_dst_ptrs(I * csr_rowptrs_, I * ijv_rowidxs_sorted_, I nrows_, I nnz_)
+            : csr_rowptrs(csr_rowptrs_)
+            , ijv_rowidxs_sorted(ijv_rowidxs_sorted_)
+            , nrows(nrows_)
+            , nnz(nnz_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i = idx; i < nnz-1; i += stride) {
+                I curr_row = ijv_rowidxs_sorted[i];
+                I next_row = ijv_rowidxs_sorted[i+1];
+                for(I r = curr_row; r < next_row; r++) csr_rowptrs[r+1] = i+1;
+            }
+            if(idx == stride-1) {
+                if(nnz > 0) {
+                    I lastrow = ijv_rowidxs_sorted[nnz-1];
+                    for(I r = lastrow; r < nrows; r++) csr_rowptrs[r+1] = nnz;
+
+                    I firstrow = ijv_rowidxs_sorted[0];
+                    for(I r = 0; r <= firstrow; r++) csr_rowptrs[r] = 0;
+                } else {
+                    csr_rowptrs[0] = 0;
+                }
+            }
+        }
+    };
+
+
+
+    template<typename I>
+    struct functor_src_ptrs_to_sorted_dst_idxs
+    {
+        I * ptrs;
+        I * sorted_idxs;
+        functor_src_ptrs_to_sorted_dst_idxs(I * ptrs_, I * sorted_idxs_)
+            : ptrs(ptrs_)
+            , sorted_idxs(sorted_idxs_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I ip = item.get_group_linear_id();
+            I start = ptrs[ip] + item.get_local_linear_id();
+            I end = ptrs[ip+1];
+            for(I i = start; i < end; i += item.get_local_range().size()) {
+                sorted_idxs[i] = ip;
+            }
+        }
+    };
+
+
+
+    template<typename T, typename I>
+    struct functor_permutation
+    {
+        T * output;
+        T const * input;
+        I const * map;
+        I count;
+        functor_permutation(T * output_, T const * input_, I const * map_, I count_)
+            : output(output_)
+            , input(input_)
+            , map(map_)
+            , count(count_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i = idx; i < count; i += stride) {
+                output[i] = input[map[i]];
+            }
+        }
+    };
+
+
+
+    struct comparator_zip_first
+    {
+        template<typename L, typename R>
+        bool operator()(const L & l, const R & r) const
+        {
+            return std::get<0>(l) < std::get<0>(r);
+        }
+    };
+}
 
 
 

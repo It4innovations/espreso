@@ -14,82 +14,38 @@ namespace operations {
 
 
 
-template<typename U, bool doA, bool doB>
-struct functor_do_tria_popullatedfirst
-{
-    U * X;
-    size_t ld_X;
-    U alpha;
-    U * A;
-    size_t ld_A;
-    U beta;
-    U * B;
-    size_t ld_B;
-    size_t size_primary;
-    size_t size_secdary;
-    functor_do_tria_popullatedfirst(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
-        : X(X_)
-        , ld_X(ld_X_)
-        , alpha(alpha_)
-        , A(A_)
-        , ld_A(ld_A_)
-        , beta(beta_)
-        , B(B_)
-        , ld_B(ld_B_)
-        , size_primary(size_primary_)
-        , size_secdary(size_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
-            U * sub_X = X + ld_X * ip;
-            U * sub_A = A + ld_A * ip;
-            U * sub_B = B + ld_B * ip;
-            for(size_t is = item.get_local_linear_id(); is <= ip; is += item.get_local_range().size()) {
-                if constexpr( doA &&  doB) sub_X[is] = alpha * sub_A[is] + beta * sub_B[is];
-                if constexpr( doA && !doB) sub_X[is] = alpha * sub_A[is];
-                if constexpr(!doA &&  doB) sub_X[is] = beta * sub_B[is];
-                if constexpr(!doA && !doB) sub_X[is] = U{0};
-            }
-        }
-    }
-};
-
-
-
-template<typename U, bool doA, bool doB>
-struct functor_do_tria_emptyfirst
-{
-    U * X;
-    size_t ld_X;
-    U alpha;
-    U * A;
-    size_t ld_A;
-    U beta;
-    U * B;
-    size_t ld_B;
-    size_t size_primary;
-    size_t size_secdary;
-    functor_do_tria_emptyfirst(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
-        : X(X_)
-        , ld_X(ld_X_)
-        , alpha(alpha_)
-        , A(A_)
-        , ld_A(ld_A_)
-        , beta(beta_)
-        , B(B_)
-        , ld_B(ld_B_)
-        , size_primary(size_primary_)
-        , size_secdary(size_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
-            U * sub_X = X + ld_X * ip;
-            U * sub_A = A + ld_A * ip;
-            U * sub_B = B + ld_B * ip;
-            size_t warpSize = item.get_sub_group().get_max_local_range()[0];
-            size_t start = (ip / warpSize) * warpSize;
-            for(size_t is = start + item.get_local_linear_id(); is < size_secdary; is += item.get_local_range().size()) {
-                if(is >= ip) {
+namespace {
+    template<typename U, bool doA, bool doB>
+    struct functor_do_tria_popullatedfirst
+    {
+        U * X;
+        size_t ld_X;
+        U alpha;
+        U * A;
+        size_t ld_A;
+        U beta;
+        U * B;
+        size_t ld_B;
+        size_t size_primary;
+        size_t size_secdary;
+        functor_do_tria_popullatedfirst(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
+            : X(X_)
+            , ld_X(ld_X_)
+            , alpha(alpha_)
+            , A(A_)
+            , ld_A(ld_A_)
+            , beta(beta_)
+            , B(B_)
+            , ld_B(ld_B_)
+            , size_primary(size_primary_)
+            , size_secdary(size_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
+                U * sub_X = X + ld_X * ip;
+                U * sub_A = A + ld_A * ip;
+                U * sub_B = B + ld_B * ip;
+                for(size_t is = item.get_local_linear_id(); is <= ip; is += item.get_local_range().size()) {
                     if constexpr( doA &&  doB) sub_X[is] = alpha * sub_A[is] + beta * sub_B[is];
                     if constexpr( doA && !doB) sub_X[is] = alpha * sub_A[is];
                     if constexpr(!doA &&  doB) sub_X[is] = beta * sub_B[is];
@@ -97,50 +53,96 @@ struct functor_do_tria_emptyfirst
                 }
             }
         }
-    }
-};
+    };
 
 
 
-template<typename U, bool doA, bool doB>
-struct functor_do_full
-{
-    U * X;
-    size_t ld_X;
-    U alpha;
-    U * A;
-    size_t ld_A;
-    U beta;
-    U * B;
-    size_t ld_B;
-    size_t size_primary;
-    size_t size_secdary;
-    functor_do_full(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
-        : X(X_)
-        , ld_X(ld_X_)
-        , alpha(alpha_)
-        , A(A_)
-        , ld_A(ld_A_)
-        , beta(beta_)
-        , B(B_)
-        , ld_B(ld_B_)
-        , size_primary(size_primary_)
-        , size_secdary(size_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
-            U * sub_X = X + ld_X * ip;
-            U * sub_A = A + ld_A * ip;
-            U * sub_B = B + ld_B * ip;
-            for(size_t is = item.get_local_linear_id(); is < size_secdary; is += item.get_local_range().size()) {
-                if constexpr( doA &&  doB) sub_X[is] = alpha * sub_A[is] + beta * sub_B[is];
-                if constexpr( doA && !doB) sub_X[is] = alpha * sub_A[is];
-                if constexpr(!doA &&  doB) sub_X[is] = beta * sub_B[is];
-                if constexpr(!doA && !doB) sub_X[is] = U{0};
+    template<typename U, bool doA, bool doB>
+    struct functor_do_tria_emptyfirst
+    {
+        U * X;
+        size_t ld_X;
+        U alpha;
+        U * A;
+        size_t ld_A;
+        U beta;
+        U * B;
+        size_t ld_B;
+        size_t size_primary;
+        size_t size_secdary;
+        functor_do_tria_emptyfirst(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
+            : X(X_)
+            , ld_X(ld_X_)
+            , alpha(alpha_)
+            , A(A_)
+            , ld_A(ld_A_)
+            , beta(beta_)
+            , B(B_)
+            , ld_B(ld_B_)
+            , size_primary(size_primary_)
+            , size_secdary(size_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
+                U * sub_X = X + ld_X * ip;
+                U * sub_A = A + ld_A * ip;
+                U * sub_B = B + ld_B * ip;
+                size_t warpSize = item.get_sub_group().get_max_local_range()[0];
+                size_t start = (ip / warpSize) * warpSize;
+                for(size_t is = start + item.get_local_linear_id(); is < size_secdary; is += item.get_local_range().size()) {
+                    if(is >= ip) {
+                        if constexpr( doA &&  doB) sub_X[is] = alpha * sub_A[is] + beta * sub_B[is];
+                        if constexpr( doA && !doB) sub_X[is] = alpha * sub_A[is];
+                        if constexpr(!doA &&  doB) sub_X[is] = beta * sub_B[is];
+                        if constexpr(!doA && !doB) sub_X[is] = U{0};
+                    }
+                }
             }
         }
-    }
-};
+    };
+
+
+
+    template<typename U, bool doA, bool doB>
+    struct functor_do_full
+    {
+        U * X;
+        size_t ld_X;
+        U alpha;
+        U * A;
+        size_t ld_A;
+        U beta;
+        U * B;
+        size_t ld_B;
+        size_t size_primary;
+        size_t size_secdary;
+        functor_do_full(U * X_, size_t ld_X_, U alpha_, U * A_, size_t ld_A_, U beta_, U * B_, size_t ld_B_, size_t size_primary_, size_t size_secdary_)
+            : X(X_)
+            , ld_X(ld_X_)
+            , alpha(alpha_)
+            , A(A_)
+            , ld_A(ld_A_)
+            , beta(beta_)
+            , B(B_)
+            , ld_B(ld_B_)
+            , size_primary(size_primary_)
+            , size_secdary(size_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            for(size_t ip = item.get_group_linear_id(); ip < size_primary; ip += item.get_group_range().size()) {
+                U * sub_X = X + ld_X * ip;
+                U * sub_A = A + ld_A * ip;
+                U * sub_B = B + ld_B * ip;
+                for(size_t is = item.get_local_linear_id(); is < size_secdary; is += item.get_local_range().size()) {
+                    if constexpr( doA &&  doB) sub_X[is] = alpha * sub_A[is] + beta * sub_B[is];
+                    if constexpr( doA && !doB) sub_X[is] = alpha * sub_A[is];
+                    if constexpr(!doA &&  doB) sub_X[is] = beta * sub_B[is];
+                    if constexpr(!doA && !doB) sub_X[is] = U{0};
+                }
+            }
+        }
+    };
+}
 
 
 

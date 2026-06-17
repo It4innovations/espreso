@@ -21,264 +21,266 @@ namespace operations {
 
 
 
-template<typename T, typename I>
-struct functor_calc_start_end_ptrs
-{
-    I * src_ptrs;
-    I * src_idxs;
-    I * start_ptrs;
-    I * end_ptrs;
-    size_t start_primary;
-    size_t start_secdary;
-    size_t end_secdary;
-    functor_calc_start_end_ptrs(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
-        : src_ptrs(src_ptrs_)
-        , src_idxs(src_idxs_)
-        , start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , start_primary(start_primary_)
-        , start_secdary(start_secdary_)
-        , end_secdary(end_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I prim_dst = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that cuda executes them first
-        I prim_src = prim_dst + start_primary;
+namespace {
+    template<typename T, typename I>
+    struct functor_calc_start_end_ptrs
+    {
+        I * src_ptrs;
+        I * src_idxs;
+        I * start_ptrs;
+        I * end_ptrs;
+        size_t start_primary;
+        size_t start_secdary;
+        size_t end_secdary;
+        functor_calc_start_end_ptrs(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
+            : src_ptrs(src_ptrs_)
+            , src_idxs(src_idxs_)
+            , start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , start_primary(start_primary_)
+            , start_secdary(start_secdary_)
+            , end_secdary(end_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I prim_dst = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that cuda executes them first
+            I prim_src = prim_dst + start_primary;
 
-        I start = src_ptrs[prim_src];
-        I end = src_ptrs[prim_src+1];
-        if(item.get_local_linear_id() == 0) {
-            start_ptrs[prim_dst] = start;
-            end_ptrs[prim_dst] = end;
-        }
-        group_barrier(item.get_group());
-        for(I i = start + item.get_local_linear_id(); i < end-1; i += item.get_local_range().size()) {
-            I secdary_curr = src_idxs[i];
-            I secdary_next = src_idxs[i+1];
-            if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
-                start_ptrs[prim_dst] = i+1;
+            I start = src_ptrs[prim_src];
+            I end = src_ptrs[prim_src+1];
+            if(item.get_local_linear_id() == 0) {
+                start_ptrs[prim_dst] = start;
+                end_ptrs[prim_dst] = end;
             }
-            if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
-                end_ptrs[prim_dst] = i+1;
-            }
-        }
-        group_barrier(item.get_group());
-        if(item.get_local_linear_id() == 0) {
-            if(start != end) {
-                if(end_secdary <= src_idxs[start]) {
-                    end_ptrs[prim_dst] = start;
+            group_barrier(item.get_group());
+            for(I i = start + item.get_local_linear_id(); i < end-1; i += item.get_local_range().size()) {
+                I secdary_curr = src_idxs[i];
+                I secdary_next = src_idxs[i+1];
+                if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
+                    start_ptrs[prim_dst] = i+1;
                 }
-                if(start_secdary > src_idxs[end-1]) {
-                    start_ptrs[prim_dst] = end;
+                if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
+                    end_ptrs[prim_dst] = i+1;
                 }
             }
+            group_barrier(item.get_group());
+            if(item.get_local_linear_id() == 0) {
+                if(start != end) {
+                    if(end_secdary <= src_idxs[start]) {
+                        end_ptrs[prim_dst] = start;
+                    }
+                    if(start_secdary > src_idxs[end-1]) {
+                        start_ptrs[prim_dst] = end;
+                    }
+                }
+            }
         }
-    }
-};
+    };
 
 
 
-template<typename I>
-struct functor_calc_nnz_per_prim
-{
-    I * ptrs_start;
-    I * ptrs_end;
-    I * nnz_per_prim;
-    I count;
-    functor_calc_nnz_per_prim(I * ptrs_start_, I * ptrs_end_, I * nnz_per_prim_, I count_)
-        : ptrs_start(ptrs_start_)
-        , ptrs_end(ptrs_end_)
-        , nnz_per_prim(nnz_per_prim_)
-        , count(count_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i = idx; i < count; i += stride) {
-            nnz_per_prim[i] = ptrs_end[i] - ptrs_start[i];
+    template<typename I>
+    struct functor_calc_nnz_per_prim
+    {
+        I * ptrs_start;
+        I * ptrs_end;
+        I * nnz_per_prim;
+        I count;
+        functor_calc_nnz_per_prim(I * ptrs_start_, I * ptrs_end_, I * nnz_per_prim_, I count_)
+            : ptrs_start(ptrs_start_)
+            , ptrs_end(ptrs_end_)
+            , nnz_per_prim(nnz_per_prim_)
+            , count(count_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i = idx; i < count; i += stride) {
+                nnz_per_prim[i] = ptrs_end[i] - ptrs_start[i];
+            }
         }
-    }
-};
+    };
 
 
 
-template<typename T, typename I, bool PRUNE_SECDARY>
-struct functor_calc_dst_idxs_vals
-{
-    I * map_ipd_start;
-    I * map_ipd_end;
-    I * map_isi_isd;
-    I * src_idxs;
-    T * src_vals;
-    I * dst_ptrs;
-    I * dst_idxs;
-    T * dst_vals;
-    I start_primary;
-    I start_secdary;
-    functor_calc_dst_idxs_vals(I * map_ipd_start_, I * map_ipd_end_, I * map_isi_isd_, I * src_idxs_, T * src_vals_, I * dst_ptrs_, I * dst_idxs_, T * dst_vals_, I start_primary_, I start_secdary_)
-        : map_ipd_start(map_ipd_start_)
-        , map_ipd_end(map_ipd_end_)
-        , map_isi_isd(map_isi_isd_)
-        , src_idxs(src_idxs_)
-        , src_vals(src_vals_)
-        , dst_ptrs(dst_ptrs_)
-        , dst_idxs(dst_idxs_)
-        , dst_vals(dst_vals_)
-        , start_primary(start_primary_)
-        , start_secdary(start_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I ipd = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that cuda executes them first
+    template<typename T, typename I, bool PRUNE_SECDARY>
+    struct functor_calc_dst_idxs_vals
+    {
+        I * map_ipd_start;
+        I * map_ipd_end;
+        I * map_isi_isd;
+        I * src_idxs;
+        T * src_vals;
+        I * dst_ptrs;
+        I * dst_idxs;
+        T * dst_vals;
+        I start_primary;
+        I start_secdary;
+        functor_calc_dst_idxs_vals(I * map_ipd_start_, I * map_ipd_end_, I * map_isi_isd_, I * src_idxs_, T * src_vals_, I * dst_ptrs_, I * dst_idxs_, T * dst_vals_, I start_primary_, I start_secdary_)
+            : map_ipd_start(map_ipd_start_)
+            , map_ipd_end(map_ipd_end_)
+            , map_isi_isd(map_isi_isd_)
+            , src_idxs(src_idxs_)
+            , src_vals(src_vals_)
+            , dst_ptrs(dst_ptrs_)
+            , dst_idxs(dst_idxs_)
+            , dst_vals(dst_vals_)
+            , start_primary(start_primary_)
+            , start_secdary(start_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I ipd = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that cuda executes them first
 
-        I src_start = map_ipd_start[ipd];
-        // I src_end = map_ipd_end[ipd];
-        I dst_start = dst_ptrs[ipd];
-        I dst_end = dst_ptrs[ipd+1];
-        I nnz_prim = dst_end - dst_start;
-        for(I i = item.get_local_linear_id(); i < nnz_prim; i += item.get_local_range().size()) {
-            I i_dst = dst_start + i;
-            I i_src = src_start + i;
-            I iss = src_idxs[i_src];
-            I isi = iss - start_secdary;
-            I isd;
-            if constexpr(PRUNE_SECDARY) isd = map_isi_isd[isi];
-            else isd = isi;
-            T val = src_vals[i_src];
-            dst_idxs[i_dst] = isd;
-            dst_vals[i_dst] = val;
+            I src_start = map_ipd_start[ipd];
+            // I src_end = map_ipd_end[ipd];
+            I dst_start = dst_ptrs[ipd];
+            I dst_end = dst_ptrs[ipd+1];
+            I nnz_prim = dst_end - dst_start;
+            for(I i = item.get_local_linear_id(); i < nnz_prim; i += item.get_local_range().size()) {
+                I i_dst = dst_start + i;
+                I i_src = src_start + i;
+                I iss = src_idxs[i_src];
+                I isi = iss - start_secdary;
+                I isd;
+                if constexpr(PRUNE_SECDARY) isd = map_isi_isd[isi];
+                else isd = isi;
+                T val = src_vals[i_src];
+                dst_idxs[i_dst] = isd;
+                dst_vals[i_dst] = val;
+            }
         }
-    }
-};
+    };
 
 
 
-template<typename I>
-struct functor_mark_nonempty_primary
-{
-    I size_primary;
-    I * start_ptrs;
-    I * end_ptrs;
-    I * marks;
-    functor_mark_nonempty_primary(I size_primary_, I * start_ptrs_, I * end_ptrs_, I * marks_)
-        : size_primary(size_primary_)
-        , start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , marks(marks_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I ip = idx; ip < size_primary; ip += stride) {
+    template<typename I>
+    struct functor_mark_nonempty_primary
+    {
+        I size_primary;
+        I * start_ptrs;
+        I * end_ptrs;
+        I * marks;
+        functor_mark_nonempty_primary(I size_primary_, I * start_ptrs_, I * end_ptrs_, I * marks_)
+            : size_primary(size_primary_)
+            , start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , marks(marks_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I ip = idx; ip < size_primary; ip += stride) {
+                I start = start_ptrs[ip];
+                I end = end_ptrs[ip];
+                marks[ip] = ((start == end) ? 0 : 1);
+            }
+        }
+    };
+
+
+
+    template<typename I>
+    struct functor_mark_nonempty_secdary
+    {
+        I * start_ptrs;
+        I * end_ptrs;
+        I * src_idxs;
+        I * marks;
+        I start_secdary;
+        functor_mark_nonempty_secdary(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, I * marks_, I start_secdary_)
+            : start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , src_idxs(src_idxs_)
+            , marks(marks_)
+            , start_secdary(start_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I ip = item.get_group_linear_id();
+
             I start = start_ptrs[ip];
             I end = end_ptrs[ip];
-            marks[ip] = ((start == end) ? 0 : 1);
-        }
-    }
-};
-
-
-
-template<typename I>
-struct functor_mark_nonempty_secdary
-{
-    I * start_ptrs;
-    I * end_ptrs;
-    I * src_idxs;
-    I * marks;
-    I start_secdary;
-    functor_mark_nonempty_secdary(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, I * marks_, I start_secdary_)
-        : start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , src_idxs(src_idxs_)
-        , marks(marks_)
-        , start_secdary(start_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I ip = item.get_group_linear_id();
-
-        I start = start_ptrs[ip];
-        I end = end_ptrs[ip];
-        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
-            I iss = src_idxs[i];
-            I isi = iss - start_secdary;
-            marks[isi] = 1;
-        }
-    }
-};
-
-
-
-template<typename I>
-struct functor_calc_map_ixd_ixi
-{
-    I * preceeding_nonempty_primary;
-    I * map_ipd_ipi;
-    I * nonempty_interm_primary;
-    I size_primary_sub;
-    functor_calc_map_ixd_ixi(I * preceeding_nonempty_primary_, I * map_ipd_ipi_, I * nonempty_interm_primary_, I size_primary_sub_)
-        : preceeding_nonempty_primary(preceeding_nonempty_primary_)
-        , map_ipd_ipi(map_ipd_ipi_)
-        , nonempty_interm_primary(nonempty_interm_primary_)
-        , size_primary_sub(size_primary_sub_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I ipi = idx; ipi < size_primary_sub; ipi += stride) {
-            if(nonempty_interm_primary[ipi] != 0) {
-                I ipd = preceeding_nonempty_primary[ipi];
-                map_ipd_ipi[ipd] = ipi;
+            for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
+                I iss = src_idxs[i];
+                I isi = iss - start_secdary;
+                marks[isi] = 1;
             }
         }
-    }
-};
+    };
 
 
 
-template<typename I>
-struct functor_inverse_map
-{
-    I * map_src;
-    I * map_dst;
-    I count;
-    functor_inverse_map(I * map_src_, I * map_dst_, I count_)
-        : map_src(map_src_)
-        , map_dst(map_dst_)
-        , count(count_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i_src = idx; i_src < count; i_src += stride) {
-            I i_dst = map_src[i_src];
-            map_dst[i_dst] = i_src;
+    template<typename I>
+    struct functor_calc_map_ixd_ixi
+    {
+        I * preceeding_nonempty_primary;
+        I * map_ipd_ipi;
+        I * nonempty_interm_primary;
+        I size_primary_sub;
+        functor_calc_map_ixd_ixi(I * preceeding_nonempty_primary_, I * map_ipd_ipi_, I * nonempty_interm_primary_, I size_primary_sub_)
+            : preceeding_nonempty_primary(preceeding_nonempty_primary_)
+            , map_ipd_ipi(map_ipd_ipi_)
+            , nonempty_interm_primary(nonempty_interm_primary_)
+            , size_primary_sub(size_primary_sub_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I ipi = idx; ipi < size_primary_sub; ipi += stride) {
+                if(nonempty_interm_primary[ipi] != 0) {
+                    I ipd = preceeding_nonempty_primary[ipi];
+                    map_ipd_ipi[ipd] = ipi;
+                }
+            }
         }
-    }
-};
+    };
 
 
 
-template<typename T, typename I>
-struct functor_do_map
-{
-    T * src;
-    T * dst;
-    I * map_dst_to_src;
-    I count;
-    functor_do_map(T * src_, T * dst_, I * map_dst_to_src_, I count_)
-        : src(src_)
-        , dst(dst_)
-        , map_dst_to_src(map_dst_to_src_)
-        , count(count_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i_dst = idx; i_dst < count; i_dst += stride) {
-            I i_src = map_dst_to_src[i_dst];
-            dst[i_dst] = src[i_src];
+    template<typename I>
+    struct functor_inverse_map
+    {
+        I * map_src;
+        I * map_dst;
+        I count;
+        functor_inverse_map(I * map_src_, I * map_dst_, I count_)
+            : map_src(map_src_)
+            , map_dst(map_dst_)
+            , count(count_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i_src = idx; i_src < count; i_src += stride) {
+                I i_dst = map_src[i_src];
+                map_dst[i_dst] = i_src;
+            }
         }
-    }
-};
+    };
+
+
+
+    template<typename T, typename I>
+    struct functor_do_map
+    {
+        T * src;
+        T * dst;
+        I * map_dst_to_src;
+        I count;
+        functor_do_map(T * src_, T * dst_, I * map_dst_to_src_, I count_)
+            : src(src_)
+            , dst(dst_)
+            , map_dst_to_src(map_dst_to_src_)
+            , count(count_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i_dst = idx; i_dst < count; i_dst += stride) {
+                I i_src = map_dst_to_src[i_dst];
+                dst[i_dst] = src[i_src];
+            }
+        }
+    };
+}
 
 
 

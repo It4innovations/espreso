@@ -13,28 +13,30 @@ namespace operations {
 
 
 
-template<typename T, typename I>
-struct functor_do_subvector
-{
-    T * src;
-    T * dst;
-    I * map;
-    I dst_size;
-    functor_do_subvector(T * src_, T * dst_, I * map_, I dst_size_)
-        : src(src_)
-        , dst(dst_)
-        , map(map_)
-        , dst_size(dst_size_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i_dst = idx; i_dst < dst_size; i_dst += stride) {
-            I i_src = map[i_dst];
-            dst[i_dst] = src[i_src];
+namespace {
+    template<typename T, typename I>
+    struct functor_do_subvector
+    {
+        T * src;
+        T * dst;
+        I * map;
+        I dst_size;
+        functor_do_subvector(T * src_, T * dst_, I * map_, I dst_size_)
+            : src(src_)
+            , dst(dst_)
+            , map(map_)
+            , dst_size(dst_size_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i_dst = idx; i_dst < dst_size; i_dst += stride) {
+                I i_src = map[i_dst];
+                dst[i_dst] = src[i_src];
+            }
         }
-    }
-};
+    };
+}
 
 
 

@@ -21,107 +21,109 @@ namespace operations {
 
 
 
-template<typename T, typename I>
-struct functor_calc_start_end_ptrs_and_nnzperprim
-{
-    I * src_ptrs;
-    I * src_idxs;
-    I * start_ptrs;
-    I * end_ptrs;
-    I * nnz_per_prim;
-    size_t start_primary;
-    size_t start_secdary;
-    size_t end_secdary;
-    functor_calc_start_end_ptrs_and_nnzperprim(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, I * nnz_per_prim_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
-        : src_ptrs(src_ptrs_)
-        , src_idxs(src_idxs_)
-        , start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , nnz_per_prim(nnz_per_prim_)
-        , start_primary(start_primary_)
-        , start_secdary(start_secdary_)
-        , end_secdary(end_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        sycl::group g = item.get_group();
-        I prim_dst = g.get_group_linear_range() - g.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they get executed first
-        I prim_src = prim_dst + start_primary;
+namespace {
+    template<typename T, typename I>
+    struct functor_calc_start_end_ptrs_and_nnzperprim
+    {
+        I * src_ptrs;
+        I * src_idxs;
+        I * start_ptrs;
+        I * end_ptrs;
+        I * nnz_per_prim;
+        size_t start_primary;
+        size_t start_secdary;
+        size_t end_secdary;
+        functor_calc_start_end_ptrs_and_nnzperprim(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, I * nnz_per_prim_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
+            : src_ptrs(src_ptrs_)
+            , src_idxs(src_idxs_)
+            , start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , nnz_per_prim(nnz_per_prim_)
+            , start_primary(start_primary_)
+            , start_secdary(start_secdary_)
+            , end_secdary(end_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            sycl::group g = item.get_group();
+            I prim_dst = g.get_group_linear_range() - g.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they get executed first
+            I prim_src = prim_dst + start_primary;
 
-        I start = src_ptrs[prim_src];
-        I end = src_ptrs[prim_src+1];
-        if(g.get_local_linear_id() == 0) {
-            start_ptrs[prim_dst] = start;
-            end_ptrs[prim_dst] = end;
-        }
-        group_barrier(g);
-        for(I i = start + g.get_local_linear_id(); i < end-1; i += g.get_local_linear_range()) {
-            I secdary_curr = src_idxs[i];
-            I secdary_next = src_idxs[i+1];
-            if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
-                start_ptrs[prim_dst] = i+1;
+            I start = src_ptrs[prim_src];
+            I end = src_ptrs[prim_src+1];
+            if(g.get_local_linear_id() == 0) {
+                start_ptrs[prim_dst] = start;
+                end_ptrs[prim_dst] = end;
             }
-            if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
-                end_ptrs[prim_dst] = i+1;
-            }
-        }
-        group_barrier(g);
-        if(g.get_local_linear_id() == 0) {
-            if(start != end) {
-                if(end_secdary <= src_idxs[start]) {
-                    end_ptrs[prim_dst] = start;
+            group_barrier(g);
+            for(I i = start + g.get_local_linear_id(); i < end-1; i += g.get_local_linear_range()) {
+                I secdary_curr = src_idxs[i];
+                I secdary_next = src_idxs[i+1];
+                if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
+                    start_ptrs[prim_dst] = i+1;
                 }
-                if(start_secdary > src_idxs[end-1]) {
-                    start_ptrs[prim_dst] = end;
+                if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
+                    end_ptrs[prim_dst] = i+1;
                 }
             }
-            nnz_per_prim[prim_dst] = end_ptrs[prim_dst] - start_ptrs[prim_dst];
+            group_barrier(g);
+            if(g.get_local_linear_id() == 0) {
+                if(start != end) {
+                    if(end_secdary <= src_idxs[start]) {
+                        end_ptrs[prim_dst] = start;
+                    }
+                    if(start_secdary > src_idxs[end-1]) {
+                        start_ptrs[prim_dst] = end;
+                    }
+                }
+                nnz_per_prim[prim_dst] = end_ptrs[prim_dst] - start_ptrs[prim_dst];
+            }
         }
-    }
-};
+    };
 
 
 
-template<typename T, typename I>
-struct functor_calc_dst_idxs_vals
-{
-    I * src_start_ptrs;
-    I * src_end_ptrs;
-    I * src_idxs;
-    T * src_vals;
-    I * dst_ptrs;
-    I * dst_idxs;
-    T * dst_vals;
-    I start_primary;
-    I start_secdary;
-    functor_calc_dst_idxs_vals(I * src_start_ptrs_, I * src_end_ptrs_, I * src_idxs_, T * src_vals_, I * dst_ptrs_, I * dst_idxs_, T * dst_vals_, I start_primary_, I start_secdary_)
-        : src_start_ptrs(src_start_ptrs_)
-        , src_end_ptrs(src_end_ptrs_)
-        , src_idxs(src_idxs_)
-        , src_vals(src_vals_)
-        , dst_ptrs(dst_ptrs_)
-        , dst_idxs(dst_idxs_)
-        , dst_vals(dst_vals_)
-        , start_primary(start_primary_)
-        , start_secdary(start_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        sycl::group g = item.get_group();
-        I prim_dst = g.get_group_linear_range() - g.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they get executed first
+    template<typename T, typename I>
+    struct functor_calc_dst_idxs_vals
+    {
+        I * src_start_ptrs;
+        I * src_end_ptrs;
+        I * src_idxs;
+        T * src_vals;
+        I * dst_ptrs;
+        I * dst_idxs;
+        T * dst_vals;
+        I start_primary;
+        I start_secdary;
+        functor_calc_dst_idxs_vals(I * src_start_ptrs_, I * src_end_ptrs_, I * src_idxs_, T * src_vals_, I * dst_ptrs_, I * dst_idxs_, T * dst_vals_, I start_primary_, I start_secdary_)
+            : src_start_ptrs(src_start_ptrs_)
+            , src_end_ptrs(src_end_ptrs_)
+            , src_idxs(src_idxs_)
+            , src_vals(src_vals_)
+            , dst_ptrs(dst_ptrs_)
+            , dst_idxs(dst_idxs_)
+            , dst_vals(dst_vals_)
+            , start_primary(start_primary_)
+            , start_secdary(start_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            sycl::group g = item.get_group();
+            I prim_dst = g.get_group_linear_range() - g.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they get executed first
 
-        I src_start = src_start_ptrs[prim_dst];
-        I src_end = src_end_ptrs[prim_dst];
-        I dst_start = dst_ptrs[prim_dst];
-        for(I i_src = src_start + g.get_local_linear_id(); i_src < src_end; i_src += g.get_local_linear_range()) {
-            I offset = i_src - src_start;
-            I i_dst = dst_start + offset;
-            I iss = src_idxs[i_src];
-            I isd = iss - start_secdary;
-            T val = src_vals[i_src];
-            dst_idxs[i_dst] = isd;
-            dst_vals[i_dst] = val;
+            I src_start = src_start_ptrs[prim_dst];
+            I src_end = src_end_ptrs[prim_dst];
+            I dst_start = dst_ptrs[prim_dst];
+            for(I i_src = src_start + g.get_local_linear_id(); i_src < src_end; i_src += g.get_local_linear_range()) {
+                I offset = i_src - src_start;
+                I i_dst = dst_start + offset;
+                I iss = src_idxs[i_src];
+                I isd = iss - start_secdary;
+                T val = src_vals[i_src];
+                dst_idxs[i_dst] = isd;
+                dst_vals[i_dst] = val;
+            }
         }
-    }
-};
+    };
+}
 
 
 

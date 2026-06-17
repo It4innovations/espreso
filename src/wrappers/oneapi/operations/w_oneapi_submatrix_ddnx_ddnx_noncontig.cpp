@@ -14,53 +14,55 @@ namespace operations {
 
 
 
-template<typename T, typename I, bool SUB_PRIMARY, bool SUB_SECDARY>
-struct functor_do_submatrix
-{
-    size_t size_dst_primary;
-    size_t size_dst_secdary;
-    T * src;
-    size_t ld_src;
-    T * dst;
-    size_t ld_dst;
-    I * map_primary;
-    I * map_secdary;
-    functor_do_submatrix(size_t size_dst_primary_, size_t size_dst_secdary_, T * src_, size_t ld_src_, T * dst_, size_t ld_dst_, I * map_primary_, I * map_secdary_)
-        : size_dst_primary(size_dst_primary_)
-        , size_dst_secdary(size_dst_secdary_)
-        , src(src_)
-        , ld_src(ld_src_)
-        , dst(dst_)
-        , ld_dst(ld_dst_)
-        , map_primary(map_primary_)
-        , map_secdary(map_secdary_)
-    {}
-    void operator()(sycl::nd_item<2> item) const {
-        sycl::group g = item.get_group();
-        I ipd_start = g.get_group_id(0) * g.get_local_range(0) + g.get_local_id(0);
-        I ipd_stride = g.get_local_range(0) * g.get_group_range(0);
-        I isd_start = g.get_group_id(1) * g.get_local_range(1) + g.get_local_id(1);
-        I isd_stride = g.get_local_range(1) * g.get_group_range(1);
+namespace {
+    template<typename T, typename I, bool SUB_PRIMARY, bool SUB_SECDARY>
+    struct functor_do_submatrix
+    {
+        size_t size_dst_primary;
+        size_t size_dst_secdary;
+        T * src;
+        size_t ld_src;
+        T * dst;
+        size_t ld_dst;
+        I * map_primary;
+        I * map_secdary;
+        functor_do_submatrix(size_t size_dst_primary_, size_t size_dst_secdary_, T * src_, size_t ld_src_, T * dst_, size_t ld_dst_, I * map_primary_, I * map_secdary_)
+            : size_dst_primary(size_dst_primary_)
+            , size_dst_secdary(size_dst_secdary_)
+            , src(src_)
+            , ld_src(ld_src_)
+            , dst(dst_)
+            , ld_dst(ld_dst_)
+            , map_primary(map_primary_)
+            , map_secdary(map_secdary_)
+        {}
+        void operator()(sycl::nd_item<2> item) const {
+            sycl::group g = item.get_group();
+            I ipd_start = g.get_group_id(0) * g.get_local_range(0) + g.get_local_id(0);
+            I ipd_stride = g.get_local_range(0) * g.get_group_range(0);
+            I isd_start = g.get_group_id(1) * g.get_local_range(1) + g.get_local_id(1);
+            I isd_stride = g.get_local_range(1) * g.get_group_range(1);
 
-        for(I ipd = ipd_start; ipd < size_dst_primary; ipd += ipd_stride) {
-            I ips = ipd;
-            if constexpr(SUB_PRIMARY) {
-                ips = map_primary[ipd];
-            }
-
-            T * dst_prim = dst + ipd * ld_dst;
-            T * src_prim = src + ips * ld_src;
-
-            for(I isd = isd_start; isd < size_dst_secdary; isd += isd_stride) {
-                I iss = isd;
-                if constexpr(SUB_SECDARY) {
-                    iss = map_secdary[isd];
+            for(I ipd = ipd_start; ipd < size_dst_primary; ipd += ipd_stride) {
+                I ips = ipd;
+                if constexpr(SUB_PRIMARY) {
+                    ips = map_primary[ipd];
                 }
-                dst_prim[isd] = src_prim[iss];
+
+                T * dst_prim = dst + ipd * ld_dst;
+                T * src_prim = src + ips * ld_src;
+
+                for(I isd = isd_start; isd < size_dst_secdary; isd += isd_stride) {
+                    I iss = isd;
+                    if constexpr(SUB_SECDARY) {
+                        iss = map_secdary[isd];
+                    }
+                    dst_prim[isd] = src_prim[iss];
+                }
             }
         }
-    }
-};
+    };
+}
 
 
 

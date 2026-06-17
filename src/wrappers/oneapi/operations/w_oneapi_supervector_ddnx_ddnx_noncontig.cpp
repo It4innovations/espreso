@@ -14,30 +14,32 @@ namespace operations {
 
 
 
-template<typename T, typename I, typename OP>
-struct functor_do_supervector
-{
-    T * src;
-    T * dst;
-    I * map;
-    I src_size;
-    OP op;
-    functor_do_supervector(T * src_, T * dst_, I * map_, I src_size_, OP op_)
-        : src(src_)
-        , dst(dst_)
-        , map(map_)
-        , src_size(src_size_)
-        , op(op_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I idx = item.get_global_linear_id();
-        I stride = item.get_global_range().size();
-        for(I i_src = idx; i_src < src_size; i_src += stride) {
-            I i_dst = map[i_src];
-            op(dst[i_dst], src[i_src]);
+namespace {
+    template<typename T, typename I, typename OP>
+    struct functor_do_supervector
+    {
+        T * src;
+        T * dst;
+        I * map;
+        I src_size;
+        OP op;
+        functor_do_supervector(T * src_, T * dst_, I * map_, I src_size_, OP op_)
+            : src(src_)
+            , dst(dst_)
+            , map(map_)
+            , src_size(src_size_)
+            , op(op_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I idx = item.get_global_linear_id();
+            I stride = item.get_global_range().size();
+            for(I i_src = idx; i_src < src_size; i_src += stride) {
+                I i_dst = map[i_src];
+                op(dst[i_dst], src[i_src]);
+            }
         }
-    }
-};
+    };
+}
 
 
 

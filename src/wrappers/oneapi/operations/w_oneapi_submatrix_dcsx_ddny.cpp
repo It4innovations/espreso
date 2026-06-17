@@ -16,102 +16,104 @@ namespace operations {
 
 
 
-template<typename T, typename I>
-struct functor_calc_start_end_ptrs
-{
-    I * src_ptrs;
-    I * src_idxs;
-    I * start_ptrs;
-    I * end_ptrs;
-    size_t start_primary;
-    size_t start_secdary;
-    size_t end_secdary;
-    functor_calc_start_end_ptrs(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
-        : src_ptrs(src_ptrs_)
-        , src_idxs(src_idxs_)
-        , start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , start_primary(start_primary_)
-        , start_secdary(start_secdary_)
-        , end_secdary(end_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I prim_dst = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they are executed first
-        I prim_src = prim_dst + start_primary;
+namespace {
+    template<typename T, typename I>
+    struct functor_calc_start_end_ptrs
+    {
+        I * src_ptrs;
+        I * src_idxs;
+        I * start_ptrs;
+        I * end_ptrs;
+        size_t start_primary;
+        size_t start_secdary;
+        size_t end_secdary;
+        functor_calc_start_end_ptrs(I * src_ptrs_, I * src_idxs_, I * start_ptrs_, I * end_ptrs_, size_t start_primary_, size_t start_secdary_, size_t end_secdary_)
+            : src_ptrs(src_ptrs_)
+            , src_idxs(src_idxs_)
+            , start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , start_primary(start_primary_)
+            , start_secdary(start_secdary_)
+            , end_secdary(end_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I prim_dst = item.get_group_range().size() - item.get_group_linear_id() - 1; // because my matrices are heavier towards the bottom, so assign the longest blocks with blockIdx.x=0, and hope that they are executed first
+            I prim_src = prim_dst + start_primary;
 
-        I start = src_ptrs[prim_src];
-        I end = src_ptrs[prim_src+1];
-        if(item.get_local_linear_id() == 0) {
-            start_ptrs[prim_dst] = start;
-            end_ptrs[prim_dst] = end;
-        }
-        group_barrier(item.get_group());
-        for(I i = start + item.get_local_linear_id(); i < end-1; i += item.get_local_range().size()) {
-            I secdary_curr = src_idxs[i];
-            I secdary_next = src_idxs[i+1];
-            if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
-                start_ptrs[prim_dst] = i+1;
+            I start = src_ptrs[prim_src];
+            I end = src_ptrs[prim_src+1];
+            if(item.get_local_linear_id() == 0) {
+                start_ptrs[prim_dst] = start;
+                end_ptrs[prim_dst] = end;
             }
-            if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
-                end_ptrs[prim_dst] = i+1;
-            }
-        }
-        group_barrier(item.get_group());
-        if(item.get_local_linear_id() == 0) {
-            if(start != end) {
-                if(end_secdary <= src_idxs[start]) {
-                    end_ptrs[prim_dst] = start;
+            group_barrier(item.get_group());
+            for(I i = start + item.get_local_linear_id(); i < end-1; i += item.get_local_range().size()) {
+                I secdary_curr = src_idxs[i];
+                I secdary_next = src_idxs[i+1];
+                if(secdary_curr < start_secdary && start_secdary <= secdary_next) {
+                    start_ptrs[prim_dst] = i+1;
                 }
-                if(start_secdary > src_idxs[end-1]) {
-                    start_ptrs[prim_dst] = end;
+                if(secdary_curr < end_secdary && end_secdary <= secdary_next) {
+                    end_ptrs[prim_dst] = i+1;
                 }
             }
-        }
-    }
-};
-
-
-
-template<typename T, typename I, bool SAME_ORDER>
-struct functor_submatrix_csx_dny_vals
-{
-    I * start_ptrs;
-    I * end_ptrs;
-    I * src_idxs;
-    T * src_vals;
-    T * dst_vals;
-    I dst_ld;
-    I src_secdary_start;
-    functor_submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_secdary_start_)
-        : start_ptrs(start_ptrs_)
-        , end_ptrs(end_ptrs_)
-        , src_idxs(src_idxs_)
-        , src_vals(src_vals_)
-        , dst_vals(dst_vals_)
-        , dst_ld(dst_ld_)
-        , src_secdary_start(src_secdary_start_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        I ipi = item.get_group_linear_id();
-        I start = start_ptrs[ipi];
-        I end = end_ptrs[ipi];
-        for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
-            I iss = src_idxs[i];
-            I isi = iss - src_secdary_start;
-            T val = src_vals[i];
-            if constexpr(SAME_ORDER) {
-                I ipd = ipi;
-                I isd = isi;
-                dst_vals[ipd * dst_ld + isd] = val;
-            }
-            else {
-                I ipd = isi;
-                I isd = ipi;
-                dst_vals[ipd * dst_ld + isd] = val;
+            group_barrier(item.get_group());
+            if(item.get_local_linear_id() == 0) {
+                if(start != end) {
+                    if(end_secdary <= src_idxs[start]) {
+                        end_ptrs[prim_dst] = start;
+                    }
+                    if(start_secdary > src_idxs[end-1]) {
+                        start_ptrs[prim_dst] = end;
+                    }
+                }
             }
         }
-    }
-};
+    };
+
+
+
+    template<typename T, typename I, bool SAME_ORDER>
+    struct functor_submatrix_csx_dny_vals
+    {
+        I * start_ptrs;
+        I * end_ptrs;
+        I * src_idxs;
+        T * src_vals;
+        T * dst_vals;
+        I dst_ld;
+        I src_secdary_start;
+        functor_submatrix_csx_dny_vals(I * start_ptrs_, I * end_ptrs_, I * src_idxs_, T * src_vals_, T * dst_vals_, I dst_ld_, I src_secdary_start_)
+            : start_ptrs(start_ptrs_)
+            , end_ptrs(end_ptrs_)
+            , src_idxs(src_idxs_)
+            , src_vals(src_vals_)
+            , dst_vals(dst_vals_)
+            , dst_ld(dst_ld_)
+            , src_secdary_start(src_secdary_start_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            I ipi = item.get_group_linear_id();
+            I start = start_ptrs[ipi];
+            I end = end_ptrs[ipi];
+            for(I i = start + item.get_local_linear_id(); i < end; i += item.get_local_range().size()) {
+                I iss = src_idxs[i];
+                I isi = iss - src_secdary_start;
+                T val = src_vals[i];
+                if constexpr(SAME_ORDER) {
+                    I ipd = ipi;
+                    I isd = isi;
+                    dst_vals[ipd * dst_ld + isd] = val;
+                }
+                else {
+                    I ipd = isi;
+                    I isd = ipi;
+                    dst_vals[ipd * dst_ld + isd] = val;
+                }
+            }
+        }
+    };
+}
 
 
 

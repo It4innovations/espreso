@@ -15,34 +15,36 @@ namespace operations {
 
 
 
-template<typename T, typename I, bool SAME_ORDER>
-struct kernel_functor_sp2dn
-{
-    I * sparse_ptrs;
-    I * sparse_idxs;
-    T * sparse_vals;
-    T * dense_vals;
-    I dense_ld;
-    kernel_functor_sp2dn(I*sp, I*si, T*sv, T*dv, I ld)
-        : sparse_ptrs(sp)
-        , sparse_idxs(si)
-        , sparse_vals(sv)
-        , dense_vals(dv)
-        , dense_ld(ld)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        sycl::group g = item.get_group();
-        I ip = g.get_group_linear_id();
-        I start = sparse_ptrs[ip];
-        I end = sparse_ptrs[ip+1];
-        for(I i = start + g.get_local_linear_id(); i < end; i += g.get_local_linear_range()) {
-            I is = sparse_idxs[i];
-            T val = sparse_vals[i];
-            if constexpr( SAME_ORDER) dense_vals[ip * dense_ld + is] = val;
-            if constexpr(!SAME_ORDER) dense_vals[is * dense_ld + ip] = val;
+namespace {
+    template<typename T, typename I, bool SAME_ORDER>
+    struct kernel_functor_sp2dn
+    {
+        I * sparse_ptrs;
+        I * sparse_idxs;
+        T * sparse_vals;
+        T * dense_vals;
+        I dense_ld;
+        kernel_functor_sp2dn(I*sp, I*si, T*sv, T*dv, I ld)
+            : sparse_ptrs(sp)
+            , sparse_idxs(si)
+            , sparse_vals(sv)
+            , dense_vals(dv)
+            , dense_ld(ld)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            sycl::group g = item.get_group();
+            I ip = g.get_group_linear_id();
+            I start = sparse_ptrs[ip];
+            I end = sparse_ptrs[ip+1];
+            for(I i = start + g.get_local_linear_id(); i < end; i += g.get_local_linear_range()) {
+                I is = sparse_idxs[i];
+                T val = sparse_vals[i];
+                if constexpr( SAME_ORDER) dense_vals[ip * dense_ld + is] = val;
+                if constexpr(!SAME_ORDER) dense_vals[is * dense_ld + ip] = val;
+            }
         }
-    }
-};
+    };
+}
 
 
 

@@ -14,45 +14,47 @@ namespace operations {
 
 
 
-template<typename T, typename I, bool PERM_PRIMARY, bool PERM_SECDARY>
-struct permute_functor
-{
-    T * src;
-    T * dst;
-    I * perm_primary_dst_to_src;
-    I * perm_secdary_dst_to_src;
-    size_t ld_dst;
-    size_t ld_src;
-    size_t size_secdary;
-    permute_functor(T * src_, size_t ld_src_, T * dst_, size_t ld_dst_, size_t size_secdary_, I * perm_primary_dst_to_src_, I * perm_secdary_dst_to_src_)
-        : src(src_)
-        , dst(dst_)
-        , perm_primary_dst_to_src(perm_primary_dst_to_src_)
-        , perm_secdary_dst_to_src(perm_secdary_dst_to_src_)
-        , ld_dst(ld_dst_)
-        , ld_src(ld_src_)
-        , size_secdary(size_secdary_)
-    {}
-    void operator()(sycl::nd_item<1> item) const {
-        sycl::group g = item.get_group();
-        I ipd = g.get_group_linear_id();
-        I ips = ipd;
-        if constexpr(PERM_PRIMARY) {
-            ips = perm_primary_dst_to_src[ipd];
-        }
-        
-        T * dstprim = dst + ipd * ld_dst;
-        T * srcprim = src + ips * ld_src;
-
-        for(I isd = g.get_local_linear_id(); isd < size_secdary; isd += g.get_local_linear_range()) {
-            I iss = isd;
-            if constexpr(PERM_SECDARY) {
-                iss = perm_secdary_dst_to_src[isd];
+namespace {
+    template<typename T, typename I, bool PERM_PRIMARY, bool PERM_SECDARY>
+    struct permute_functor
+    {
+        T * src;
+        T * dst;
+        I * perm_primary_dst_to_src;
+        I * perm_secdary_dst_to_src;
+        size_t ld_dst;
+        size_t ld_src;
+        size_t size_secdary;
+        permute_functor(T * src_, size_t ld_src_, T * dst_, size_t ld_dst_, size_t size_secdary_, I * perm_primary_dst_to_src_, I * perm_secdary_dst_to_src_)
+            : src(src_)
+            , dst(dst_)
+            , perm_primary_dst_to_src(perm_primary_dst_to_src_)
+            , perm_secdary_dst_to_src(perm_secdary_dst_to_src_)
+            , ld_dst(ld_dst_)
+            , ld_src(ld_src_)
+            , size_secdary(size_secdary_)
+        {}
+        void operator()(sycl::nd_item<1> item) const {
+            sycl::group g = item.get_group();
+            I ipd = g.get_group_linear_id();
+            I ips = ipd;
+            if constexpr(PERM_PRIMARY) {
+                ips = perm_primary_dst_to_src[ipd];
             }
-            dstprim[isd] = srcprim[iss];
+            
+            T * dstprim = dst + ipd * ld_dst;
+            T * srcprim = src + ips * ld_src;
+
+            for(I isd = g.get_local_linear_id(); isd < size_secdary; isd += g.get_local_linear_range()) {
+                I iss = isd;
+                if constexpr(PERM_SECDARY) {
+                    iss = perm_secdary_dst_to_src[isd];
+                }
+                dstprim[isd] = srcprim[iss];
+            }
         }
-    }
-};
+    };
+}
 
 
 
