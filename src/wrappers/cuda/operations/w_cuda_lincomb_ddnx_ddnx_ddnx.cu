@@ -130,24 +130,19 @@ void w_cuda_lincomb_ddnx_ddnx_ddnx<T>::internal_perform_submit(gpu::mgm::queue &
 
 
 
-#define INSTANTIATE_T_I(T,I) \
+#define INSTANTIATE_T(T) \
 template class w_cuda_lincomb_ddnx_ddnx_ddnx<T>;
 
-    #define INSTANTIATE_T(T) \
-    INSTANTIATE_T_I(T,int32_t) \
-    /* INSTANTIATE_T_I(T,int64_t) */
+    #define INSTANTIATE \
+    /* INSTANTIATE_T(float) */ \
+    INSTANTIATE_T(double) \
+    /* INSTANTIATE_T(std::complex<float>) */ \
+    INSTANTIATE_T(std::complex<double>)
 
-        #define INSTANTIATE \
-        /* INSTANTIATE_T(float) */ \
-        INSTANTIATE_T(double) \
-        /* INSTANTIATE_T(std::complex<float>) */ \
-        INSTANTIATE_T(std::complex<double>)
+        INSTANTIATE
 
-            INSTANTIATE
-
-        #undef INSTANTIATE
-    #undef INSTANTIATE_T
-#undef INSTANTIATE_T_I
+    #undef INSTANTIATE
+#undef INSTANTIATE_T
 
 
 

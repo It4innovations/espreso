@@ -61,13 +61,13 @@ void trsm_csx_dny_dny<T,I>::perform()
     if(X == B) { // in-place
         MatrixDenseData_new<T> Y;
         Y.set_and_alloc(X->nrows, X->ncols, X->order, AllocatorCPU_new::get_singleton());
-        trsm_csx_dny_dny<T,I>::do_all(A, &Y, B);
+        trsm_csx_dny_dny<T,I>::do_all(A, B, &Y);
         copy_dnx<T>::do_all(&Y, X);
         Y.clear();
     }
     else {
         spblas::handle_trsm handle;
-        math::spblas::trsm(*A, *X, *B, handle, 'A');
+        math::spblas::trsm(*A, *B, *X, handle, 'A');
     }
 
     stacktimer::pop();

@@ -7,6 +7,7 @@
 #include "basis/utilities/stacktimer.h"
 #include "math/operations/pivots_trails_csx.h"
 #include "math/operations/auxiliary/tri_partition_herk.h"
+#include "gpu/operations/lincomb_ddnx_ddnx_ddnx.h"
 
 
 
@@ -166,15 +167,6 @@ void herk_ddnx_ddny_tri<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_n
     if(cfg.strategy == 'Q') {
         d_A_top_dummy = d_A_top->get_submatrix_view(0, 0, 0, d_A_top->ncols);
 
-        op_scale_C = herk_ddnx_ddny<T>::make();
-        op_scale_C->set_handles(handle_dnblas);
-        op_scale_C->set_matrix_A(&d_A_top_dummy);
-        op_scale_C->set_matrix_C(d_C);
-        op_scale_C->set_coefficients(Treal{0}, beta);
-        op_scale_C->set_mode(math::blas::herk_mode::AhA);
-        op_scale_C->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
-        wss_tmp_perform = std::max(wss_tmp_perform, op_scale_C->get_wss_tmp_perform());
-
         op_chunks_squares.resize(num_chunks);
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::preprocess_submit chunk %zu", ch);
@@ -230,7 +222,7 @@ void herk_ddnx_ddny_tri<T,I>::perform_submit(gpu::mgm::queue & q, AllocatorSingl
     }
     if(cfg.strategy == 'Q') {
         d_A_top_dummy = d_A_top->get_submatrix_view(0, 0, 0, d_A_top->ncols);
-        op_scale_C->perform_submit(q, ator_tmp_perform);
+        gpu::operations::lincomb_ddnx_ddnx_ddnx<T>::submit_all(q, d_C, beta, d_C, T{0}, nullptr);
         for(size_t ch = 0; ch < num_chunks; ch++) {
             stacktimer::info("herk_ddnx_ddny_tri::perform_submit chunk %zu", ch);
 

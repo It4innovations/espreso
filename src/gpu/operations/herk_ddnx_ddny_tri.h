@@ -77,7 +77,6 @@ private:
     std::vector<gpu_herk_tri_chunk_stairs<T,I>> op_chunks_stairs;
     std::vector<gpu_herk_tri_chunk_squares<T,I>> op_chunks_squares;
     MatrixDenseView_new<T> d_A_top_dummy;
-    std::unique_ptr<herk_ddnx_ddny<T>> op_scale_C;
 };
 
 

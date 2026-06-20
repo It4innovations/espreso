@@ -266,7 +266,7 @@ void schur_hcsx_ddny_manual_simple<T,I>::internal_preprocess_submit(gpu::mgm::qu
     data->op_d_herk->set_handles(handle_dnblas);
     data->op_d_herk->set_matrix_A(&data->d_X_dn);
     data->op_d_herk->set_matrix_C(d_sc);
-    data->op_d_herk->set_coefficients(-alpha, (h_A22 == nullptr) ? 0 : alpha);
+    data->op_d_herk->set_coefficients(-alpha, 0);
     data->op_d_herk->set_mode(math::blas::herk_mode::AhA);
     data->op_d_herk->preprocess_submit(q, ator_persistent, ator_tmp_preprocess);
     wss_tmp_perform_overlap = std::max(wss_tmp_perform_overlap, data->op_d_herk->get_wss_tmp_perform());

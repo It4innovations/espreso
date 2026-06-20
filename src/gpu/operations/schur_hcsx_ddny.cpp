@@ -168,6 +168,8 @@ void schur_hcsx_ddny<T,I>::preprocess_submit(gpu::mgm::queue & q, Allocator_new 
 template<typename T, typename I>
 size_t schur_hcsx_ddny<T,I>::get_wss_tmp_perform()
 {
+    if(!called_preprocess) eslog::error("preprocess has not been called\n");
+
     return wss_tmp_perform;
 }
 

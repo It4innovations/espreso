@@ -273,6 +273,7 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
             size_t wss_mv = ator_ws_gpu_tmp.get_remaining_capacity();
             void * ws_mv = ator_ws_gpu_tmp.alloc(wss_mv);
             std::vector<AllocatorSinglePointer_new> ators_wss_tmp = allocator_split_uniform(&ator_ws_gpu_tmp, ws_mv, wss_mv, fetigpu->n_queues);
+            std::vector<std::mutex> queue_mtxs(fetigpu->n_queues);
 
             // scatter
             gpu::kernels::DCmap_scatter_new(q_tmp, *x_cluster_to_use, xs_vec, d_D2C);
@@ -288,6 +289,8 @@ void dualop_explicit_applicator<T,I>::apply(VectorDenseView_new<T> & x_cluster, 
                 size_t qi = di % fetigpu->n_queues;
                 gpu::mgm::queue & q = fetigpu->queues[qi];
                 gpu::dnblas::handle & hd = fetigpu->handles_dnblas[qi];
+
+                std::lock_guard lock(queue_mtxs[qi]);
 
                 MatrixDenseView_new<T> * F_to_use = ((Fs_mem == 'G') ? Fs[di] : &Fs_2[di]);
                 size_t n_dofs_interface = n_dofs_interfaces[di];
