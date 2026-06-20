@@ -3,9 +3,8 @@
 
 #include "wrappers/cuda/operations/w_cuda_submatrix_dcsx_dcsx.h"
 
-#include <cub/device/device_scan.cuh>
-
 #include "wrappers/cuda/common_cuda_mgm.h"
+#include "gpu/operations/scan_dvec_dvec.h"
 
 
 
@@ -91,13 +90,7 @@ void w_cuda_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue
         CHECK(cudaPeekAtLastError());
     }
 
-    {
-        size_t wss_tmp_scan = 0;
-        CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, dst_size_primary + 1, q->stream));
-        void * ws_tmp_scan = ator_tmp_preprocess->alloc(wss_tmp_scan);
-        CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp_scan, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, dst_size_primary + 1, q->stream));
-        ator_tmp_preprocess->free(ws_tmp_scan);
-    }
+    scan_dvec_dvec<I>::submit_all(q, &dst_ptrs, &dst_ptrs, '+', 'E', ator_tmp_preprocess);
 
     I dst_nnz_tmp;
     CHECK(cudaMemcpyAsync(&dst_nnz_tmp, &dst_ptrs.vals[dst_size_primary], sizeof(I), cudaMemcpyDefault, q->stream));

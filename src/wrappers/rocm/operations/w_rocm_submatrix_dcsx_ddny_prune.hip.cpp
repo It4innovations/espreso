@@ -3,9 +3,8 @@
 
 #include "wrappers/rocm/operations/w_rocm_submatrix_dcsx_ddny_prune.h"
 
-#include <rocprim/rocprim.hpp>
-
 #include "wrappers/rocm/common_rocm_mgm.h"
+#include "gpu/operations/scan_dvec_dvec.h"
 
 
 
@@ -200,13 +199,7 @@ void w_rocm_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         VectorDenseData_new<I> preceeding_nonempty_primary;
         preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
-        {
-            size_t wss_tmp_scan = 0;
-            CHECK(rocprim::exclusive_scan(nullptr, wss_tmp_scan, nonempty_interm_primary.vals, preceeding_nonempty_primary.vals, I{0}, size_primary_sub + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-            ator_tmp_preprocess->scope(wss_tmp_scan, [&](void * ws_tmp_scan){
-                CHECK(rocprim::exclusive_scan(ws_tmp_scan, wss_tmp_scan, nonempty_interm_primary.vals, preceeding_nonempty_primary.vals, I{0}, size_primary_sub + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-            });
-        }
+        scan_dvec_dvec<I>::submit_all(q, &nonempty_interm_primary, &preceeding_nonempty_primary, '+', 'E', ator_tmp_preprocess);
 
         I prn_size_primary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_primary_tmp, &preceeding_nonempty_primary.vals[size_primary_sub], 1);
@@ -260,13 +253,7 @@ void w_rocm_submatrix_dcsx_ddny_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         VectorDenseData_new<I> preceeding_nonempty_secdary;
         preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
-        {
-            size_t wss_tmp_scan = 0;
-            CHECK(rocprim::exclusive_scan(nullptr, wss_tmp_scan, nonempty_interm_secdary.vals, preceeding_nonempty_secdary.vals, I{0}, size_secdary_sub + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-            ator_tmp_preprocess->scope(wss_tmp_scan, [&](void * ws_tmp_scan){
-                CHECK(rocprim::exclusive_scan(ws_tmp_scan, wss_tmp_scan, nonempty_interm_secdary.vals, preceeding_nonempty_secdary.vals, I{0}, size_secdary_sub + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-            });
-        }
+        scan_dvec_dvec<I>::submit_all(q, &nonempty_interm_secdary, &preceeding_nonempty_secdary, '+', 'E', ator_tmp_preprocess);
 
         I prn_size_secdary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_secdary_tmp, &preceeding_nonempty_secdary.vals[size_secdary_sub], 1);

@@ -4,8 +4,7 @@
 #include "wrappers/rocm/operations/w_rocm_submatrix_dcsx_dcsx.h"
 
 #include "wrappers/rocm/common_rocm_mgm.h"
-
-#include <rocprim/rocprim.hpp>
+#include "gpu/operations/scan_dvec_dvec.h"
 
 
 
@@ -91,13 +90,7 @@ void w_rocm_submatrix_dcsx_dcsx<T,I>::internal_preprocess_submit(gpu::mgm::queue
         CHECK(hipPeekAtLastError());
     }
 
-    {
-        size_t wss_tmp_scan = 0;
-        CHECK(rocprim::exclusive_scan(nullptr, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, I{0}, dst_size_primary + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-        void * ws_tmp_scan = ator_tmp_preprocess->alloc(wss_tmp_scan);
-        CHECK(rocprim::exclusive_scan(ws_tmp_scan, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, I{0}, dst_size_primary + 1, [] __device__ (I a, I b){return a+b;}, q->stream));
-        ator_tmp_preprocess->free(ws_tmp_scan);
-    }
+    scan_dvec_dvec<I>::submit_all(q, &dst_ptrs, &dst_ptrs, '+', 'E', ator_tmp_preprocess);
 
     I dst_nnz_tmp;
     CHECK(hipMemcpyAsync(&dst_nnz_tmp, &dst_ptrs.vals[dst_size_primary], sizeof(I), hipMemcpyDefault, q->stream));

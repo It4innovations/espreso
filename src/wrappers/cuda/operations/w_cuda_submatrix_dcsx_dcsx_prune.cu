@@ -3,9 +3,8 @@
 
 #include "wrappers/cuda/operations/w_cuda_submatrix_dcsx_dcsx_prune.h"
 
-#include <cub/device/device_scan.cuh>
-
 #include "wrappers/cuda/common_cuda_mgm.h"
+#include "gpu/operations/scan_dvec_dvec.h"
 
 
 
@@ -196,13 +195,7 @@ void w_cuda_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         VectorDenseData_new<I> preceeding_nonempty_primary;
         preceeding_nonempty_primary.set_and_alloc(size_primary_sub + 1, ator_tmp_preprocess);
 
-        {
-            size_t wss_tmp_scan = 0;
-            CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_tmp_scan, nonempty_interm_primary.vals, preceeding_nonempty_primary.vals, size_primary_sub + 1, q->stream));
-            ator_tmp_preprocess->scope(wss_tmp_scan, [&](void * ws_tmp_scan){
-                CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp_scan, wss_tmp_scan, nonempty_interm_primary.vals, preceeding_nonempty_primary.vals, size_primary_sub + 1, q->stream));
-            });
-        }
+        scan_dvec_dvec<I>::submit_all(q, &nonempty_interm_primary, &preceeding_nonempty_primary, '+', 'E', ator_tmp_preprocess);
 
         I prn_size_primary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_primary_tmp, &preceeding_nonempty_primary.vals[size_primary_sub], 1);
@@ -256,13 +249,7 @@ void w_cuda_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
         VectorDenseData_new<I> preceeding_nonempty_secdary;
         preceeding_nonempty_secdary.set_and_alloc(size_secdary_sub + 1, ator_tmp_preprocess);
 
-        {
-            size_t wss_tmp_scan = 0;
-            CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_tmp_scan, nonempty_interm_secdary.vals, preceeding_nonempty_secdary.vals, size_secdary_sub + 1, q->stream));
-            ator_tmp_preprocess->scope(wss_tmp_scan, [&](void * ws_tmp_scan){
-                CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp_scan, wss_tmp_scan, nonempty_interm_secdary.vals, preceeding_nonempty_secdary.vals, size_secdary_sub + 1, q->stream));
-            });
-        }
+        scan_dvec_dvec<I>::submit_all(q, &nonempty_interm_secdary, &preceeding_nonempty_secdary, '+', 'E', ator_tmp_preprocess);
 
         I prn_size_secdary_tmp;
         gpu::mgm::template copy_submit<I>(q, &prn_size_secdary_tmp, &preceeding_nonempty_secdary.vals[size_secdary_sub], 1);
@@ -288,13 +275,7 @@ void w_cuda_submatrix_dcsx_dcsx_prune<T,I>::internal_preprocess_submit(gpu::mgm:
     calc_nnz_per_prim<I><<<4,256,0,q->stream>>>(map_ipd_start.vals, map_ipd_end.vals, dst_ptrs.vals, prn_size_primary);
     CHECK(cudaPeekAtLastError());
 
-    {
-        size_t wss_tmp_scan = 0;
-        CHECK(cub::DeviceScan::ExclusiveSum(nullptr, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, prn_size_primary + 1, q->stream));
-        ator_tmp_preprocess->scope(wss_tmp_scan, [&](void * ws_tmp_scan){
-            CHECK(cub::DeviceScan::ExclusiveSum(ws_tmp_scan, wss_tmp_scan, dst_ptrs.vals, dst_ptrs.vals, prn_size_primary + 1, q->stream));
-        });
-    }
+    scan_dvec_dvec<I>::submit_all(q, &dst_ptrs, &dst_ptrs, '+', 'E', ator_tmp_preprocess);
 
     I dst_nnz_tmp;
     gpu::mgm::template copy_submit<I>(q, &dst_nnz_tmp, &dst_ptrs.vals[prn_size_primary], 1);
