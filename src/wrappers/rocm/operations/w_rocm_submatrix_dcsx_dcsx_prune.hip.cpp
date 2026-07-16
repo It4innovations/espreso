@@ -4,6 +4,7 @@
 #include "wrappers/rocm/operations/w_rocm_submatrix_dcsx_dcsx_prune.h"
 
 #include "wrappers/rocm/common_rocm_mgm.h"
+#include "gpu/operations/scan_dvec_dvec.h"
 
 
 

@@ -27,7 +27,7 @@ void w_rocm_scan_dvec_dvec<T>::internal_preprocess_submit(gpu::mgm::queue & q, A
         done = true;
     }
     if(op == '+' && mode == 'I') {
-        CHECK(rocprim::inclusive_scan(nullptr, wss_tmp_perform, (T*)nullptr, (T*)nullptr, T{0}, dst->size, [] __device__ (T a, T b){return a+b;}, q->stream));
+        CHECK(rocprim::inclusive_scan(nullptr, wss_tmp_perform, (T*)nullptr, (T*)nullptr, dst->size, [] __device__ (T a, T b){return a+b;}, q->stream));
         done = true;
     }
 
@@ -48,7 +48,7 @@ void w_rocm_scan_dvec_dvec<T>::internal_perform_submit(gpu::mgm::queue & q, Allo
         done = true;
     }
     if(op == '+' && mode == 'I') {
-        CHECK(rocprim::inclusive_scan(ator_tmp_perform->get_pointer(), wss_tmp_perform, src->vals, dst->vals, T{0}, dst->size, [] __device__ (T a, T b){return a+b;}, q->stream));
+        CHECK(rocprim::inclusive_scan(ator_tmp_perform->get_pointer(), wss_tmp_perform, src->vals, dst->vals, dst->size, [] __device__ (T a, T b){return a+b;}, q->stream));
         done = true;
     }
 
