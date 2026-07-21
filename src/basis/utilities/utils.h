@@ -153,7 +153,7 @@ namespace utils {
     template<typename I>
     I divide_round_up(I numerator, I denominator)
     {
-        return (numerator - 1) / denominator + 1;
+        return (numerator + denominator - 1) / denominator;
     }
 
     template<typename T>
