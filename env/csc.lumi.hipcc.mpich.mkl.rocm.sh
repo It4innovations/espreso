@@ -68,6 +68,6 @@ export ESPRESO_USE_WRAPPER_GPU=rocm
 
 
 
-# always use slurm options --gpus-per-task=1 --cpus-per-task=7
-# salloc --account=project_465000572 --partition=standard-g --ntasks=8 --gpus-per-task=1 --cpus-per-task=7  --time=8:00:00
+# always use slurm options --gpus-per-task=1 --cpus-per-task=7 --mem-per-gpu=60G
+# salloc --account=project_465000572 --partition=standard-g --ntasks=8 --gpus-per-task=1 --cpus-per-task=7 --mem-per-gpu=60G --time=8:00:00
 # srun -n 8 ./build/espreso -c path/to/espreso.ecf
