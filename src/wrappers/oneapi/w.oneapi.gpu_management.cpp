@@ -353,7 +353,7 @@ namespace mgm {
 
     void memset_submit(queue & q, void * ptr, size_t num_bytes, char val)
     {
-        q->q.fill(ptr, val, num_bytes);
+        q->q.memset(ptr, val, num_bytes);
     }
 
 }
