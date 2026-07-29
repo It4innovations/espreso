@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-prefix="${1}-${3}"
+prefix="${1}"
 compiler_C="${2}"
 metis_int_size="${3}"
 
@@ -42,17 +42,21 @@ internal_install()
 internal_source()
 {
     prepend_to_CPATH="${install_dir}/include"
-    prepend_to_LIBRARY_PATH="${install_dir}/lib64"
-    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib64"
+    prepend_to_LIBRARY_PATH="${install_dir}/lib"
+    prepend_to_LD_LIBRARY_PATH="${install_dir}/lib"
     export CPATH="${prepend_to_CPATH}:${CPATH}"
     export LIBRARY_PATH="${prepend_to_LIBRARY_PATH}:${LIBRARY_PATH}"
     export LD_LIBRARY_PATH="${prepend_to_LD_LIBRARY_PATH}:${LD_LIBRARY_PATH}"
+    export LIBRARY_PATH="${prepend_to_LIBRARY_PATH}64:${LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="${prepend_to_LD_LIBRARY_PATH}64:${LD_LIBRARY_PATH}"
     export METIS_DIR="${install_dir}"
     if [ "${ESPRESO_DEPENDENCIES_PRINT_VAR_UPDATE}" != "" ]
     then
         echo "          CPATH+=${prepend_to_CPATH}"
         echo "   LIBRARY_PATH+=${prepend_to_LIBRARY_PATH}"
         echo "LD_LIBRARY_PATH+=${prepend_to_LD_LIBRARY_PATH}"
+        echo "   LIBRARY_PATH+=${prepend_to_LIBRARY_PATH}64"
+        echo "LD_LIBRARY_PATH+=${prepend_to_LD_LIBRARY_PATH}64"
     fi
 }
 
