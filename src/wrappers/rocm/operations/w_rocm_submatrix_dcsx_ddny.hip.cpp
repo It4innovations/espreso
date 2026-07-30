@@ -124,7 +124,13 @@ void w_rocm_submatrix_dcsx_ddny<T,I>::internal_perform_submit(gpu::mgm::queue & 
         do_custom_fill<T><<< bpg, tpb, 0, q->stream >>>(M_dst->vals, M_dst->get_size_primary(), M_dst->get_size_secdary(), M_dst->ld, 0);
         CHECK(hipPeekAtLastError());
     } else {
-        CHECK(hipMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
+        // CHECK(hipMemset2DAsync(M_dst->vals, M_dst->ld * sizeof(T), 0, M_dst->get_size_secdary() * sizeof(T), M_dst->get_size_primary(), q->stream));
+        // here I had this issue: https://github.com/ROCm/hip/issues/3907
+        // manual fill is a workaround
+        size_t tpb = 256;
+        size_t bpg = M_dst->get_size_primary() / 4 + 1;
+        do_custom_fill<T><<< bpg, tpb, 0, q->stream >>>(M_dst->vals, M_dst->get_size_primary(), M_dst->get_size_secdary(), M_dst->ld, 0);
+        CHECK(hipPeekAtLastError());
     }
 
     size_t sub_size_primary = primary_end - primary_start;
