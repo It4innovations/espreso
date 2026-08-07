@@ -17,17 +17,11 @@ module load partition/G
 module load rocm/6.4.4
 module load lumi-CrayPath
 
-if [ ! -d "dependencies/oneAPI-2025.3.1/install" ]
-then
-    echo "intel toolkit not installed in dependencies, please install it manually"
-    return 1
-fi
-source dependencies/oneAPI-2025.3.1/install/mkl/latest/env/vars.sh
-
 
 
 . env/dependencies/_prologue.sh
 . env/dependencies/cmake.sh "${build_name}" x86_64
+. env/dependencies/intel_toolkit.sh "generic" 2026.0.0 "mkl"
 . env/dependencies/hwloc.sh "${build_name}" hipcc
 . env/dependencies/gklib.sh "${build_name}" hipcc
 . env/dependencies/metis.sh "${build_name}" hipcc 32
