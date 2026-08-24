@@ -37,6 +37,7 @@ if [ "${do_download}" == 1 ]
 then
     if [ ! -d "${software_dir}" ]
     then
+        echo "Starting download of ${software_name}"
         (
             set -e
             internal_download
@@ -44,6 +45,7 @@ then
             echo "Download of ${software_name} failed" >&2
             export ESPRESO_DEPENDENCIES_FAIL+="Download ${software_name}:"
         }
+        echo "Finished download of ${software_name}"
     fi
 fi
 
@@ -53,6 +55,7 @@ if [ "${do_install}" == 1 ]
 then
     if [ ! -d "${install_dir}" ]
     then
+        echo "Starting installation of ${software_name}"
         (
             set -e
             if [ ! -d "${software_dir}" ]
@@ -67,6 +70,7 @@ then
             echo "Install of ${software_name} failed" >&2
             export ESPRESO_DEPENDENCIES_FAIL+="Install ${software_name}:"
         }
+        echo "Finished installation of ${software_name}"
     fi
 fi
 
@@ -82,6 +86,7 @@ then
             echo "  Please install ${software_name} first" >&2
             false
         else
+            # echo "Sourcing ${software_name}"
             internal_source
         fi
     } || {
