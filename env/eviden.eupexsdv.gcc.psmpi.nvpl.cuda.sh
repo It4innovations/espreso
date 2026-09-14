@@ -15,35 +15,22 @@ fi
 
 
 
-module load mpi/psmpi-5.13.0-1
+module load mpi/psmpi-5.13.1-1
 
 
 
-# CUDA compiler runtime
-cuda_root="/opt/nvidia/hpc_sdk/Linux_aarch64/25.7/cuda/12.9"
+# CUDA compiler runtime and math libraries
+cuda_root="/opt/software/easybuild/2025b/software/CUDA/12.9.1"
 export PATH="${cuda_root}/bin:${PATH}"
 export LIBRARY_PATH="${cuda_root}/lib64:${LIBRARY_PATH}"
 export LD_LIBRARY_PATH="${cuda_root}/lib64:${LD_LIBRARY_PATH}"
 export CPATH="${cuda_root}/include:${CPATH}"
 
-# CUDA libraries
-cudalibs_root="/opt/nvidia/hpc_sdk/Linux_aarch64/25.7/math_libs/12.9"
-export LIBRARY_PATH="${cudalibs_root}/lib64:${LIBRARY_PATH}"
-export LD_LIBRARY_PATH="${cudalibs_root}/lib64:${LD_LIBRARY_PATH}"
-export CPATH="${cudalibs_root}/include:${CPATH}"
-
-# BLAS and LAPACK from nvidia (NVPL)
-nvpl_root="/opt/nvidia/hpc_sdk/Linux_aarch64/25.7/math_libs/nvpl"
-export LIBRARY_PATH="${nvpl_root}/lib:${LIBRARY_PATH}"
-export LD_LIBRARY_PATH="${nvpl_root}/lib:${LD_LIBRARY_PATH}"
-export CPATH="${nvpl_root}/include:${CPATH}"
-export CMAKE_PREFIX_PATH="${nvpl_root}:${CMAKE_PREFIX_PATH}"
 
 
-
-ESPRESO_DEPENDENCIES_STAGE="${ESPRESO_DEPENDENCIES_STAGE:-all}"
 . env/dependencies/_prologue.sh
 . env/dependencies/cmake.sh "${build_name}" aarch64
+. env/dependencies/nvpl.sh "${build_name}"
 . env/dependencies/suitesparse.sh "${build_name}" gcc gfortran "-DBLAS_LIBRARIES=libnvpl_blas_lp64_seq.so -DLAPACK_LIBRARIES=libnvpl_lapack_lp64_seq.so"
 . env/dependencies/gklib.sh "${build_name}" gcc
 . env/dependencies/metis.sh "${build_name}" gcc 32
@@ -60,6 +47,7 @@ export CUDA_SCALE_LAUNCH_QUEUES="4x"
 
 export CXX=mpic++
 export CXXFLAGS+=" -fmax-errors=1"
+export CXXFLAGS+=" -DESPRESO_STACKTIMER_ENABLE"
 
 export OMP_PLACES=cores
 export OMP_PROC_BIND=spread
@@ -77,4 +65,7 @@ export ESPRESO_USE_WRAPPER_GPU=cuda
 
 
 
-# srun -n 4 -c 72 ./build/espreso -c benchmarks/my/heat_3d.ecf
+# alloc compute nodes:
+#   salloc --nodes 1 --ntasks-per-node 4 --cpus-per-task 72 --time 1:00:00
+# from login node, in a slurm job:
+#   srun -n 4 -c 72 ./build/espreso -c espreso.ecf
