@@ -61,7 +61,7 @@ template<typename T, typename I>
 class solver_csx_mklpardiso : public solver_csx<T,I>
 {
 public:
-    solver_csx_mklpardiso() { eslog::error("suitesparse/cholmod wrapper is not available\n"); }
+    solver_csx_mklpardiso() { eslog::error("mkl wrapper is not available\n"); }
     virtual ~solver_csx_mklpardiso() = default;
 };
 

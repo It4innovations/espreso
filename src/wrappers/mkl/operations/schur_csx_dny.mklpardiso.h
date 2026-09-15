@@ -67,7 +67,7 @@ template<typename T, typename I>
 class schur_csx_dny_mklpardiso : public schur_csx_dny<T,I>
 {
 public:
-    schur_csx_dny_mklpardiso() { eslog::error("operation schur_csx_dny_mklpardiso is not available\n"); }
+    schur_csx_dny_mklpardiso() { eslog::error("mkl wrapper is not available\n"); }
     virtual ~schur_csx_dny_mklpardiso() = default;
 };
 
